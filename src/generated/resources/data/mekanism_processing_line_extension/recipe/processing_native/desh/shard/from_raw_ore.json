@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ad_astra"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_injecting",
+  "chemical_input": {
+    "amount": 1,
+    "chemical": "mekanism:hydrogen_chloride"
+  },
+  "item_input": {
+    "count": 3,
+    "tag": "c:raw_materials/desh"
+  },
+  "output": {
+    "count": 2,
+    "tag": "c:shards/desh"
+  },
+  "per_tick_usage": true,
+  "scale": "injection"
+}

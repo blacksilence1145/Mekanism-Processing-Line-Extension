@@ -1,0 +1,20 @@
+{
+  "type": "mekanism_processing_line_extension:extracting",
+  "chemical_input": {
+    "amount": 200,
+    "chemical": "mekanismelements:aqua_regia"
+  },
+  "fluid_input": {
+    "amount": 200,
+    "tag": "minecraft:lava"
+  },
+  "item_input": {
+    "count": 3,
+    "tag": "c:raw_materials/gold"
+  },
+  "output": {
+    "count": 50,
+    "id": "mekanism_processing_line_extension:dirty_gold_crystal"
+  },
+  "scale": "leaching"
+}

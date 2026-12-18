@@ -1,0 +1,16 @@
+{
+  "type": "mekanism_processing_line_extension:processing",
+  "chemical_input": {
+    "amount": 300,
+    "chemical": "mekanismgenerators:fusion_fuel"
+  },
+  "item_input": {
+    "count": 1,
+    "tag": "c:pellets/lead"
+  },
+  "item_output": {
+    "count": 10,
+    "id": "mekanism_processing_line_extension:lead_fragment"
+  },
+  "scale": "stellarator"
+}

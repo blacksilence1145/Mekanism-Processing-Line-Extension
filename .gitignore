@@ -1,0 +1,24 @@
+# ---- Gradle / 构建产物 ----
+build/
+.gradle/
+run/
+*.log
+build-*.log
+
+# ---- 第三方依赖 jar（体积大且受各自许可约束，不入库）----
+# 需要的 jar 见 README「构建」一节
+libs/*.jar
+libs/**/*.jar
+
+# ---- 本地临时目录 ----
+_ref_tex/
+_ref_extract/
+_smelt_extract/
+*.zip
+
+# ---- IDE / 系统 ----
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

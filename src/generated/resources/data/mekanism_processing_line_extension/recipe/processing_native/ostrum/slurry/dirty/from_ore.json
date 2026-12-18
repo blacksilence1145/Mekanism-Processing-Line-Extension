@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ad_astra"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_dissolution",
+  "chemical_input": {
+    "amount": 1,
+    "chemical": "mekanism:sulfuric_acid"
+  },
+  "item_input": {
+    "count": 1,
+    "tag": "c:ores/ostrum"
+  },
+  "output": {
+    "amount": 200,
+    "id": "mekanism_processing_line_extension:dirty_ostrum"
+  },
+  "per_tick_usage": true,
+  "scale": "dissolution"
+}

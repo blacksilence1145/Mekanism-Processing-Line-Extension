@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "adastraplanets"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_purifying",
+  "chemical_input": {
+    "amount": 1,
+    "chemical": "mekanism:oxygen"
+  },
+  "item_input": {
+    "count": 1,
+    "tag": "c:ores/cassinium"
+  },
+  "output": {
+    "count": 1,
+    "tag": "c:clumps/cassinium"
+  },
+  "per_tick_usage": true,
+  "scale": "purification"
+}

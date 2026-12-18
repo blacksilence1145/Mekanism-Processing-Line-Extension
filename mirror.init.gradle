@@ -1,0 +1,39 @@
+// 把不可达的 maven.neoforged.net 全部重写到 forgecdn 镜像（区分 /releases 与 /mojang-meta）
+def MIRROR_RELEASES = 'https://neoforged.forgecdn.net/releases/'
+def MIRROR_MOJANG_META = 'https://neoforged.forgecdn.net/mojang-meta/'
+
+def rewriteRepo = { repo ->
+    try {
+        if (repo instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository) {
+            def u = repo.url.toString()
+            if (u.contains('maven.neoforged.net')) {
+                if (u.contains('mojang-meta')) {
+                    repo.url = MIRROR_MOJANG_META
+                } else {
+                    repo.url = MIRROR_RELEASES
+                }
+            }
+        }
+    } catch (Throwable ignored) {
+    }
+}
+
+settingsEvaluated { settings ->
+    settings.pluginManagement.repositories.all(rewriteRepo)
+    settings.pluginManagement.repositories.whenObjectAdded(rewriteRepo)
+    settings.buildscript.repositories.all(rewriteRepo)
+    settings.buildscript.repositories.whenObjectAdded(rewriteRepo)
+    settings.dependencyResolutionManagement.repositories.all(rewriteRepo)
+    settings.dependencyResolutionManagement.repositories.whenObjectAdded(rewriteRepo)
+}
+
+allprojects { p ->
+    p.buildscript.repositories.all(rewriteRepo)
+    p.buildscript.repositories.whenObjectAdded(rewriteRepo)
+    p.repositories.all(rewriteRepo)
+    p.repositories.whenObjectAdded(rewriteRepo)
+    p.afterEvaluate {
+        p.repositories.all(rewriteRepo)
+        p.buildscript.repositories.all(rewriteRepo)
+    }
+}

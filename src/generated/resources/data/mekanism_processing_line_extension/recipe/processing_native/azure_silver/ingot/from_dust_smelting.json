@@ -1,0 +1,20 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "silentgear"
+    }
+  ],
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 0.35,
+  "ingredient": {
+    "count": 1,
+    "tag": "c:dusts/azure_silver"
+  },
+  "result": {
+    "count": 1,
+    "id": "silentgear:azure_silver_ingot"
+  }
+}

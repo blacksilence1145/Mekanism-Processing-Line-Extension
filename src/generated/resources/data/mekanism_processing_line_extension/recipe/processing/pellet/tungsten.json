@@ -1,0 +1,32 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:or",
+      "values": [
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "anvilcraft"
+        },
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "neoecoae"
+        }
+      ]
+    }
+  ],
+  "type": "mekanism:nucleosynthesizing",
+  "chemical_input": {
+    "amount": 1,
+    "chemical": "mekanism_processing_line_extension:tungsten_plasma"
+  },
+  "duration": 200,
+  "item_input": {
+    "count": 1,
+    "tag": "c:dusts/fluorite"
+  },
+  "output": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:tungsten_pellet"
+  },
+  "per_tick_usage": false
+}

@@ -1,0 +1,71 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+issueTrackerURL = "https://example.invalid/mekanism_processing_line_extension/issues"
+
+[[mods]]
+modId="mekanism_processing_line_extension"
+version = "1.0.0"
+displayName="Mekanism: Processing Line Extension"
+authors = "WSQ"
+description = '''通用机械：倍矿产线（Mekanism: Processing Line Extension）。
+
+在 Mekanism 原生倍矿体系基础上扩展：
+- 四套各最多 17 级的工厂系列与三台单体机；
+- 按来源模组加载最多 55 种矿石，默认最高 3250 倍；
+- 可选的 Mek-Energistics 3.1.0 样板自动化接入与公共 API。
+
+倍率、能耗与储罐容量均可在配置中调整。
+'''
+
+[[dependencies.mekanism_processing_line_extension]]
+modId="neoforge"
+type = "required"
+versionRange = "[21.1,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.mekanism_processing_line_extension]]
+modId="minecraft"
+type = "required"
+versionRange = "[1.21.1]"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.mekanism_processing_line_extension]]
+modId="mekanism"
+type = "required"
+versionRange = "[10.7.19,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.mekanism_processing_line_extension]]
+modId="mekmm"
+type = "optional"
+versionRange = "[1.4.2,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.mekanism_processing_line_extension]]
+modId="mekanismelements"
+type = "required"
+versionRange = "[3.0,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.mekanism_processing_line_extension]]
+modId="mekanism_extras"
+type = "optional"
+versionRange = "[1.4.1,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.mekanism_processing_line_extension]]
+modId="mekenergistics"
+type = "optional"
+versionRange = "[3.1.0,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[mixins]]
+config="mekanism_processing_line_extension.mixins.json"

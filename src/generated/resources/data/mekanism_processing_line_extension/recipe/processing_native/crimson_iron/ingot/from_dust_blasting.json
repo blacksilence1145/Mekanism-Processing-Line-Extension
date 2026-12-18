@@ -1,0 +1,20 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "silentgear"
+    }
+  ],
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "cookingtime": 100,
+  "experience": 0.35,
+  "ingredient": {
+    "count": 1,
+    "tag": "c:dusts/crimson_iron"
+  },
+  "result": {
+    "count": 1,
+    "id": "silentgear:crimson_iron_ingot"
+  }
+}

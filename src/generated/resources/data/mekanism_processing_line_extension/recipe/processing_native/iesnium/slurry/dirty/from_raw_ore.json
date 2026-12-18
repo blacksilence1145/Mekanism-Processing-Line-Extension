@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "occultism"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_dissolution",
+  "chemical_input": {
+    "amount": 1,
+    "chemical": "mekanism:sulfuric_acid"
+  },
+  "item_input": {
+    "count": 3,
+    "tag": "c:raw_materials/iesnium"
+  },
+  "output": {
+    "amount": 400,
+    "id": "mekanism_processing_line_extension:dirty_iesnium"
+  },
+  "per_tick_usage": true,
+  "scale": "dissolution"
+}

@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "adastraplanets"
+    }
+  ],
+  "type": "mekanism:nucleosynthesizing",
+  "chemical_input": {
+    "amount": 1,
+    "chemical": "mekanism_processing_line_extension:tempestine_plasma"
+  },
+  "duration": 200,
+  "item_input": {
+    "count": 1,
+    "tag": "c:dusts/fluorite"
+  },
+  "output": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:tempestine_pellet"
+  },
+  "per_tick_usage": false
+}

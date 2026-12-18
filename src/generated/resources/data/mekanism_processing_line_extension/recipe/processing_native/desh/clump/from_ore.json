@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ad_astra"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_purifying",
+  "chemical_input": {
+    "amount": 1,
+    "chemical": "mekanism:oxygen"
+  },
+  "item_input": {
+    "count": 1,
+    "tag": "c:ores/desh"
+  },
+  "output": {
+    "count": 1,
+    "tag": "c:clumps/desh"
+  },
+  "per_tick_usage": true,
+  "scale": "purification"
+}

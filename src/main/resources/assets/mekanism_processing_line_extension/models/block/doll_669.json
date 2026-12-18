@@ -1,0 +1,7 @@
+{
+  "parent": "mekanism_processing_line_extension:block/doll_658",
+  "textures": {
+    "1": "mekanism_processing_line_extension:block/models/doll_669",
+    "particle": "mekanism_processing_line_extension:block/models/doll_669"
+  }
+}
