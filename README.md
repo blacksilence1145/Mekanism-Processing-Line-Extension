@@ -1,6 +1,6 @@
 # 通用机械：倍矿产线（Mekanism: Processing Line Extension）
 
-**版本 1.0.0**  
+**版本 1.0.1**  
 Minecraft 1.21.1 · NeoForge 21.1.266+ · Mekanism 10.7.19+
 
 本模组是 Mekanism 的倍矿产线扩展：在原生五倍矿流程之外，拓展了一系列新的倍矿流程。默认最高可将 1 个矿石放大到 **3250 倍**产出（倍率可在配置中调整），并提供四套共 17 级工厂、三台单体机、55 种矿石定义，以及可选的 Mek-Energistics 样板自动化接入。
@@ -44,7 +44,7 @@ Minecraft 1.21.1 · NeoForge 21.1.266+ · Mekanism 10.7.19+
 | **化学品输入限制** | 仿星器/高能反应工厂只接受 stellarator 配方的化学品（当前为氘氚燃料）；托卡马克/等离子化工厂只接受 tokamak 配方的化学品（当前为反物质）；浸出/再处理按各自配方缓存校验 |
 | **自动平分** | GUI 内提供「自动平分」标签页，按槽位平均分配矿词标签物品 |
 | **JEI** | 浸出、等离子化、高能反应等配方页；槽位、化学/流体 gauge、进度箭头与悬停用量与机器 GUI 一致 |
-| **KubeJS** | 支持 `event.custom` 自定义 `extracting` 与 `processing` 配方 |
+| **KubeJS** | 支持 `event.custom` 自定义 `leaching`、`cracking` 与 `plasma_ionizing` 配方 |
 | **Mek-Energistics** | 可选接入 ME 3.1.0 的 `IMePatternAutomationHost`；样板供应、被动合成、输出接口三张升级卡可用；开放 `com.mppl.api.v1` 公共 API |
 | **Invtweaks 兼容** | 在本模组的机器 GUI 中，将 Invtweaks 的外部整理/堆叠按钮放到 GUI 右上角外侧，避免遮挡进度箭头 |
 | **玩偶** | 创造栏内提供 `doll_658`–`doll_670` 共 13 个可含水静态玩偶 |
@@ -126,7 +126,7 @@ ME 的原生 ME 工厂方块由 Mek-Energistics 上游注册；本模组只提�
 ```js
 ServerEvents.recipes(event => {
   event.custom({
-    type: 'mekanism_processing_line_extension:extracting',
+    type: 'mekanism_processing_line_extension:leaching',
     fluid_input:    { amount: 200, tag: 'minecraft:lava' },
     chemical_input: { amount: 200, chemical: 'mekanismelements:aqua_regia' },
     item_input:     { count: 1, tag: 'mekanism_processing_line_extension:fragments/copper' },
@@ -134,6 +134,8 @@ ServerEvents.recipes(event => {
   }).id('kubejs:my_leaching_recipe')
 })
 ```
+
+`leaching` 用于浸出系列，`cracking` 用于高能反应（仿星器）系列，`plasma_ionizing` 用于等离子化（托卡马克）系列。
 
 本模组的残片使用私有标签 `mekanism_processing_line_extension:fragments/<ore>`，不会与 NeoVitae 等其他模组的 `c:fragments/<material>` 交叉消耗。
 

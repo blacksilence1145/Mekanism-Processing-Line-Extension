@@ -4,6 +4,7 @@ import com.mppl.api.v1.MPPLApi;
 import com.mppl.api.v1.MPPLMachineHost;
 import com.mppl.recipe.ProcessingRecipe;
 import com.mppl.recipe.ProcessingRecipeCache;
+import com.mppl.registration.MPPLRegistration;
 import mekanism.api.Action;
 import mekanism.api.AutomationType;
 import mekanism.api.IContentsListener;
@@ -76,8 +77,8 @@ public class TileEntityMiniatureStellarator extends TileEntityConfigurableMachin
         this.inputTank = BasicChemicalTank.create(com.mppl.MPPLConfig.STELLARATOR_TANK_CAPACITY.get(),
                 // create(capacity, canExtract, canInsert, validator, listener)
                 chemical -> true,
-                chemical -> ProcessingRecipeCache.isInputChemical(chemical, "stellarator"),
-                chemical -> ProcessingRecipeCache.isInputChemical(chemical, "stellarator"),
+                chemical -> ProcessingRecipeCache.isInputChemical(MPPLRegistration.CRACKING_TYPE.get(), chemical),
+                chemical -> ProcessingRecipeCache.isInputChemical(MPPLRegistration.CRACKING_TYPE.get(), chemical),
                 listener);
         builder.addTank(inputTank);
         return builder.build();
@@ -97,7 +98,7 @@ public class TileEntityMiniatureStellarator extends TileEntityConfigurableMachin
         // 布局（参考 Mek 加压反应室 / 同位素离心机）：
         // 能量槽左上角(8,18) → 化学品 gauge(26,14) → 物品输入(52,30) → 箭头 → 输出(112,30)，额外槽在输入下方(52,54)
         this.energySlot = EnergyInventorySlot.fillOrConvert(energyContainer, this::getLevel, listener, 7, 14);
-        this.itemInputSlot = InputInventorySlot.at(item -> ProcessingRecipeCache.isInputItem(item), listener, 55, 34);
+        this.itemInputSlot = InputInventorySlot.at(item -> ProcessingRecipeCache.isInputItem(MPPLRegistration.CRACKING_TYPE.get(), item), listener, 55, 34);
         // 额外槽放在化学品 gauge 左侧：x 与输电口（7,14）对齐，底部与 gauge（14+58）对齐
         this.extraSlot = ChemicalInventorySlot.fill(inputTank, listener, 7, 55);
         this.itemOutputSlot = OutputInventorySlot.at(listener, 113, 34);
@@ -127,7 +128,7 @@ public class TileEntityMiniatureStellarator extends TileEntityConfigurableMachin
 
         ItemStack input = itemInputSlot.getStack();
         ChemicalStack chemical = inputTank.getStack();
-        ProcessingRecipe recipe = ProcessingRecipeCache.find(chemical, input);
+        ProcessingRecipe recipe = ProcessingRecipeCache.find(MPPLRegistration.CRACKING_TYPE.get(), chemical, input);
         if (recipe == null || recipe.itemOutput().isEmpty() || recipe.chemicalInput().isEmpty()) {
             progress = 0;
             return false;

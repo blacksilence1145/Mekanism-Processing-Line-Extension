@@ -45,7 +45,7 @@ public class ExtractingRecipeCategory extends net.minecraft.client.gui.component
 
     public static final mezz.jei.api.recipe.RecipeType<ExtractingRecipe> TYPE =
             new mezz.jei.api.recipe.RecipeType<>(
-                    ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID, "extracting"),
+                    ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID, "leaching"),
                     ExtractingRecipe.class);
 
     private static final int WIDTH = 176;
@@ -154,7 +154,7 @@ public class ExtractingRecipeCategory extends net.minecraft.client.gui.component
 
     @Override
     public Component getTitle() {
-        return Component.translatable("jei." + MPPLRegistration.MODID + ".extracting");
+        return Component.translatable("jei." + MPPLRegistration.MODID + ".leaching");
     }
 
     @Override

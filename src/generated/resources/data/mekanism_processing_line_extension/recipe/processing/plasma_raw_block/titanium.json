@@ -5,7 +5,7 @@
       "modid": "anvilcraft"
     }
   ],
-  "type": "mekanism_processing_line_extension:processing",
+  "type": "mekanism_processing_line_extension:plasma_ionizing",
   "chemical_input": {
     "amount": 10,
     "chemical": "mekanism:antimatter"

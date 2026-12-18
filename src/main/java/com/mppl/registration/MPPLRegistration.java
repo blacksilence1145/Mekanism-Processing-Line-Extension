@@ -195,20 +195,31 @@ public final class MPPLRegistration {
     public static ContainerTypeRegistryObject<MekanismTileContainer<TileEntityMiniatureStellarator>> STELLARATOR_CONTAINER;
     private static Machine<TileEntityMiniatureStellarator> stellaratorType;
 
-    public static final DeferredHolder<RecipeType<?>, RecipeType<ExtractingRecipe>> EXTRACTING_TYPE =
-            RECIPE_TYPES.register("extracting",
-                    () -> RecipeType.simple(ResourceLocation.fromNamespaceAndPath(MODID, "extracting")));
+    /** 浸出系列配方类型。 */
+    public static final DeferredHolder<RecipeType<?>, RecipeType<ExtractingRecipe>> LEACHING_TYPE =
+            RECIPE_TYPES.register("leaching",
+                    () -> RecipeType.simple(ResourceLocation.fromNamespaceAndPath(MODID, "leaching")));
 
-    public static final DeferredHolder<RecipeSerializer<?>, ExtractingRecipeSerializer> EXTRACTING_SERIALIZER =
-            RECIPE_SERIALIZERS.register("extracting", ExtractingRecipeSerializer::new);
+    public static final DeferredHolder<RecipeSerializer<?>, ExtractingRecipeSerializer> LEACHING_SERIALIZER =
+            RECIPE_SERIALIZERS.register("leaching", ExtractingRecipeSerializer::new);
 
-    /** 倍产线通用配方类型（微缩托卡马克 / 微缩仿星器 / 后续机器共用） */
-    public static final DeferredHolder<RecipeType<?>, RecipeType<ProcessingRecipe>> PROCESSING_TYPE =
-            RECIPE_TYPES.register("processing",
-                    () -> RecipeType.simple(ResourceLocation.fromNamespaceAndPath(MODID, "processing")));
+    /** 仿星器 / 高能反应系列配方类型。 */
+    public static final DeferredHolder<RecipeType<?>, RecipeType<ProcessingRecipe>> CRACKING_TYPE =
+            RECIPE_TYPES.register("cracking",
+                    () -> RecipeType.simple(ResourceLocation.fromNamespaceAndPath(MODID, "cracking")));
 
-    public static final DeferredHolder<RecipeSerializer<?>, ProcessingRecipeSerializer> PROCESSING_SERIALIZER =
-            RECIPE_SERIALIZERS.register("processing", ProcessingRecipeSerializer::new);
+    public static final DeferredHolder<RecipeSerializer<?>, ProcessingRecipeSerializer> CRACKING_SERIALIZER =
+            RECIPE_SERIALIZERS.register("cracking",
+                    () -> new ProcessingRecipeSerializer(MPPLRegistration.CRACKING_TYPE::get));
+
+    /** 托卡马克 / 等离子化系列配方类型。 */
+    public static final DeferredHolder<RecipeType<?>, RecipeType<ProcessingRecipe>> PLASMA_IONIZING_TYPE =
+            RECIPE_TYPES.register("plasma_ionizing",
+                    () -> RecipeType.simple(ResourceLocation.fromNamespaceAndPath(MODID, "plasma_ionizing")));
+
+    public static final DeferredHolder<RecipeSerializer<?>, ProcessingRecipeSerializer> PLASMA_IONIZING_SERIALIZER =
+            RECIPE_SERIALIZERS.register("plasma_ionizing",
+                    () -> new ProcessingRecipeSerializer(MPPLRegistration.PLASMA_IONIZING_TYPE::get));
 
     // 新矿种管线：Mek 原生配方的标签输出/倍率缩放版本
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<? extends mekanism.api.recipes.basic.BasicEnrichingRecipe>> TAG_ENRICHING_SERIALIZER =

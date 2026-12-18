@@ -33,7 +33,7 @@ public class CEJeiPlugin implements IModPlugin {
 
     public static final mezz.jei.api.recipe.RecipeType<ProcessingRecipe> STELLARATOR_TYPE =
             new mezz.jei.api.recipe.RecipeType<>(
-                    ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID, "fragment_cracking"),
+                    ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID, "cracking"),
                     ProcessingRecipe.class);
 
     /** MekanismElements 的无限矿石再处理分类（UID 与原模组一致，只追加催化剂） */
@@ -73,7 +73,7 @@ public class CEJeiPlugin implements IModPlugin {
                         true, false, gauge("red"), gauge("blue")),
                 // 微缩仿星器：化学入 + 物品入（+额外槽）-> 物品出
                 new ProcessingRecipeCategory(guiHelper, STELLARATOR_TYPE,
-                        Component.translatable("jei." + MPPLRegistration.MODID + ".fragment_cracking"),
+                        Component.translatable("jei." + MPPLRegistration.MODID + ".cracking"),
                         new ItemStack(MPPLRegistration.STELLARATOR.get()),
                         false, true, gauge("red"), gauge("blue")));
     }
@@ -87,17 +87,16 @@ public class CEJeiPlugin implements IModPlugin {
         List<ProcessingRecipe> cracking = new ArrayList<>();
         if (level != null) {
             for (RecipeHolder<com.mppl.recipe.ExtractingRecipe> holder
-                    : level.getRecipeManager().getAllRecipesFor(MPPLRegistration.EXTRACTING_TYPE.get())) {
+                    : level.getRecipeManager().getAllRecipesFor(MPPLRegistration.LEACHING_TYPE.get())) {
                 extracting.add(holder.value());
             }
             for (RecipeHolder<ProcessingRecipe> holder
-                    : level.getRecipeManager().getAllRecipesFor(MPPLRegistration.PROCESSING_TYPE.get())) {
-                ProcessingRecipe recipe = holder.value();
-                if (recipe.chemicalOutput().isPresent()) {
-                    plasma.add(recipe);
-                } else if (recipe.itemOutput().isPresent()) {
-                    cracking.add(recipe);
-                }
+                    : level.getRecipeManager().getAllRecipesFor(MPPLRegistration.PLASMA_IONIZING_TYPE.get())) {
+                plasma.add(holder.value());
+            }
+            for (RecipeHolder<ProcessingRecipe> holder
+                    : level.getRecipeManager().getAllRecipesFor(MPPLRegistration.CRACKING_TYPE.get())) {
+                cracking.add(holder.value());
             }
         }
         registration.addRecipes(ExtractingRecipeCategory.TYPE, extracting);

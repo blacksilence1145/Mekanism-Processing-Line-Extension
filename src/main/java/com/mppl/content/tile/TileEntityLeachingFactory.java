@@ -4,6 +4,7 @@ import com.mppl.api.v1.MPPLApi;
 import com.mppl.api.v1.MPPLMachineHost;
 import com.mppl.content.ExtractingTier;
 import com.mppl.content.FactorySeries;
+import com.mppl.registration.MPPLRegistration;
 import com.mppl.recipe.ProcessingRecipe;
 import com.mppl.recipe.ProcessingRecipeCache;
 import com.mppl.recipe.ReprocessingRecipeCache;
@@ -407,14 +408,14 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
             }
             case STELLARATOR -> {
                 this.inputTank = BasicChemicalTank.create(capacity, chemical -> true,
-                        chemical -> ProcessingRecipeCache.isInputChemical(chemical, "stellarator"),
-                        chemical -> ProcessingRecipeCache.isInputChemical(chemical, "stellarator"), listener);
+                        chemical -> ProcessingRecipeCache.isInputChemical(MPPLRegistration.CRACKING_TYPE.get(), chemical),
+                        chemical -> ProcessingRecipeCache.isInputChemical(MPPLRegistration.CRACKING_TYPE.get(), chemical), listener);
                 builder.addTank(inputTank);
             }
             case TOKAMAK -> {
                 this.inputTank = BasicChemicalTank.create(capacity, chemical -> true,
-                        chemical -> ProcessingRecipeCache.isInputChemical(chemical, "tokamak"),
-                        chemical -> ProcessingRecipeCache.isInputChemical(chemical, "tokamak"), listener);
+                        chemical -> ProcessingRecipeCache.isInputChemical(MPPLRegistration.PLASMA_IONIZING_TYPE.get(), chemical),
+                        chemical -> ProcessingRecipeCache.isInputChemical(MPPLRegistration.PLASMA_IONIZING_TYPE.get(), chemical), listener);
                 // 每列一条化学品输出 gauge，储罐容量与输入相同（10000 × 并行数，MEKE/EME 为平方）
                 this.outputTanks = new IChemicalTank[Math.max(1, extractingTier().processes())];
                 builder.addTank(inputTank);
@@ -464,7 +465,8 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
             this.energySlot = EnergyInventorySlot.fillOrConvert(energyContainer, this::getLevel, listener,
                     FACTORY_ENERGY_X, FACTORY_ENERGY_Y);
             java.util.function.Predicate<ItemStack> validator = switch (factorySeries()) {
-                case STELLARATOR, TOKAMAK -> ProcessingRecipeCache::isInputItem;
+                case STELLARATOR -> item -> ProcessingRecipeCache.isInputItem(MPPLRegistration.CRACKING_TYPE.get(), item);
+                case TOKAMAK -> item -> ProcessingRecipeCache.isInputItem(MPPLRegistration.PLASMA_IONIZING_TYPE.get(), item);
                 case REPROCESSING -> ReprocessingRecipeCache::isInputItem;
                 default -> ExtractingRecipeCache::isInputItem;
             };
@@ -708,7 +710,7 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
     private boolean processStellarator(int i) {
         ItemStack input = itemInputs[i].getStack();
         ChemicalStack chemical = inputTank.getStack();
-        ProcessingRecipe recipe = ProcessingRecipeCache.find(chemical, input);
+        ProcessingRecipe recipe = ProcessingRecipeCache.find(MPPLRegistration.CRACKING_TYPE.get(), chemical, input);
         if (recipe == null || recipe.itemOutput().isEmpty() || recipe.chemicalInput().isEmpty()) {
             progresses[i] = 0;
             return false;
@@ -745,7 +747,7 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
     private boolean processTokamak(int i) {
         ItemStack input = itemInputs[i].getStack();
         ChemicalStack chemical = inputTank.getStack();
-        ProcessingRecipe recipe = ProcessingRecipeCache.find(chemical, input);
+        ProcessingRecipe recipe = ProcessingRecipeCache.find(MPPLRegistration.PLASMA_IONIZING_TYPE.get(), chemical, input);
         if (recipe == null || recipe.chemicalOutput().isEmpty() || recipe.chemicalInput().isEmpty()) {
             progresses[i] = 0;
             return false;

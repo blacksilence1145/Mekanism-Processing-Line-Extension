@@ -200,13 +200,13 @@ public final class MPPLCommonEvents {
             // 粗矿系列数值自检：粗矿 3 个 -> 2 倍原矿产量；粗矿块 1 个 -> 6 倍产量
             checkRawRatios(event.getServer().getRecipeManager());
 
-            // 找出不属于本模组 processing/ 目录的 extracting 配方（JEI 计数比我们多 1 条）
+            // 找出不属于本模组 processing/ 目录的 leaching 配方（JEI 计数比我们多 1 条）
             try {
-                var extractingType = MPPLRegistration.EXTRACTING_TYPE.get();
-                for (var holder : event.getServer().getRecipeManager().getAllRecipesFor(extractingType)) {
+                var leachingType = MPPLRegistration.LEACHING_TYPE.get();
+                for (var holder : event.getServer().getRecipeManager().getAllRecipesFor(leachingType)) {
                     var id = holder.id();
                     if (!id.getPath().startsWith("processing/")) {
-                        MPPLMod.LOGGER.info("[selftest] foreign extracting recipe: {}", id);
+                        MPPLMod.LOGGER.info("[selftest] foreign leaching recipe: {}", id);
                     }
                 }
             } catch (Throwable error) {
@@ -333,11 +333,12 @@ public final class MPPLCommonEvents {
                     shaped++;
                 }
             }
-            int extracting = recipeManager.getAllRecipesFor(MPPLRegistration.EXTRACTING_TYPE.get()).size();
-            int processing = recipeManager.getAllRecipesFor(MPPLRegistration.PROCESSING_TYPE.get()).size();
+            int leaching = recipeManager.getAllRecipesFor(MPPLRegistration.LEACHING_TYPE.get()).size();
+            int cracking = recipeManager.getAllRecipesFor(MPPLRegistration.CRACKING_TYPE.get()).size();
+            int plasmaIonizing = recipeManager.getAllRecipesFor(MPPLRegistration.PLASMA_IONIZING_TYPE.get()).size();
             boolean kubejsCustom = recipeManager.getRecipeIds().anyMatch(id -> id.getPath().contains("mppl_kubejs_compat_test"));
-            MPPLMod.LOGGER.info("[selftest] recipes: shaped={} extracting={} processing={} kubejsCustomFound={}",
-                    shaped, extracting, processing, kubejsCustom);
+            MPPLMod.LOGGER.info("[selftest] recipes: shaped={} leaching={} cracking={} plasma_ionizing={} kubejsCustomFound={}",
+                    shaped, leaching, cracking, plasmaIonizing, kubejsCustom);
             // B 阶段配方链验算（copper）：1 原矿 -> 325mb 等离子体 -> 325 球 -> 3250 残片 -> 3250 污浊晶体 -> ... -> 3250 锭
             try {
                 var rl = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mekanism_processing_line_extension",
@@ -471,7 +472,7 @@ public final class MPPLCommonEvents {
             if (testLevel.getBlockEntity(ionizerPos) instanceof TileEntityPlasmaIonizer ionizer) {
                 logCapabilities(testLevel, ionizerPos, "plasma_ionizer",
                         new ChemicalStack(mekanism.common.registries.MekanismChemicals.ANTIMATTER.get(), 100));
-                var recipes = ProcessingRecipeCache.all().stream()
+                var recipes = ProcessingRecipeCache.all(MPPLRegistration.PLASMA_IONIZING_TYPE.get()).stream()
                         .filter(r -> r.chemicalOutput().isPresent()
                                 && r.itemInput().getRepresentations().stream()
                                         .anyMatch(s -> !s.isEmpty() && s.getItem() != net.minecraft.world.item.Items.BARRIER))
@@ -498,7 +499,7 @@ public final class MPPLCommonEvents {
             testLevel.setBlockAndUpdate(stellaratorPos, MPPLRegistration.STELLARATOR.get().defaultBlockState());
             if (testLevel.getBlockEntity(stellaratorPos) instanceof TileEntityMiniatureStellarator stellarator) {
                 logCapabilities(testLevel, stellaratorPos, "stellarator", null);
-                var recipes = ProcessingRecipeCache.all().stream()
+                var recipes = ProcessingRecipeCache.all(MPPLRegistration.CRACKING_TYPE.get()).stream()
                         .filter(r -> r.itemOutput().isPresent()
                                 && r.itemInput().getRepresentations().stream()
                                         .anyMatch(s -> !s.isEmpty() && s.getItem() != net.minecraft.world.item.Items.BARRIER))
@@ -532,7 +533,7 @@ public final class MPPLCommonEvents {
                         MPPLRegistration.FACTORY_MACHINES.get(com.mppl.content.FactorySeries.STELLARATOR)
                                 .get(ExtractingTier.BASIC).get().defaultBlockState());
                 if (testLevel.getBlockEntity(highEnergyPos) instanceof TileEntityLeachingFactory heTile) {
-                    var heRecipe = ProcessingRecipeCache.all().stream()
+                    var heRecipe = ProcessingRecipeCache.all(MPPLRegistration.CRACKING_TYPE.get()).stream()
                             .filter(r -> r.itemOutput().isPresent() && r.chemicalInput().isPresent()
                                     && r.itemInput().getRepresentations().stream()
                                             .anyMatch(s -> !s.isEmpty() && s.getItem() != net.minecraft.world.item.Items.BARRIER))
@@ -562,7 +563,7 @@ public final class MPPLCommonEvents {
                         MPPLRegistration.FACTORY_MACHINES.get(com.mppl.content.FactorySeries.TOKAMAK)
                                 .get(ExtractingTier.BASIC).get().defaultBlockState());
                 if (testLevel.getBlockEntity(plasmaFactoryPos) instanceof TileEntityLeachingFactory pfTile) {
-                    var pfRecipe = ProcessingRecipeCache.all().stream()
+                    var pfRecipe = ProcessingRecipeCache.all(MPPLRegistration.PLASMA_IONIZING_TYPE.get()).stream()
                             .filter(r -> r.chemicalOutput().isPresent() && r.chemicalInput().isPresent()
                                     && r.itemInput().getRepresentations().stream()
                                             .anyMatch(s -> !s.isEmpty() && s.getItem() != net.minecraft.world.item.Items.BARRIER))

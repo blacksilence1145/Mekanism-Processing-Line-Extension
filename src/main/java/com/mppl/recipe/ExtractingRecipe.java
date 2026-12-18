@@ -130,11 +130,11 @@ public class ExtractingRecipe implements Recipe<RecipeInput> {
 
     @Override
     public RecipeSerializer<?> getSerializer() {
-        return MPPLRegistration.EXTRACTING_SERIALIZER.get();
+        return MPPLRegistration.LEACHING_SERIALIZER.get();
     }
 
     @Override
     public RecipeType<?> getType() {
-        return MPPLRegistration.EXTRACTING_TYPE.get();
+        return MPPLRegistration.LEACHING_TYPE.get();
     }
 }

@@ -5,7 +5,7 @@
       "modid": "undergarden"
     }
   ],
-  "type": "mekanism_processing_line_extension:processing",
+  "type": "mekanism_processing_line_extension:plasma_ionizing",
   "chemical_input": {
     "amount": 5,
     "chemical": "mekanism:antimatter"

@@ -81,8 +81,8 @@ public class TileEntityPlasmaIonizer extends TileEntityConfigurableMachine imple
         // create(capacity, canExtract, canInsert, validator, listener) —— 能抽出在前、能注入在后
         this.inputTank = BasicChemicalTank.create(com.mppl.MPPLConfig.TOKAMAK_TANK_CAPACITY.get(),
                 chemical -> true,
-                chemical -> ProcessingRecipeCache.isInputChemical(chemical, "tokamak"),
-                chemical -> ProcessingRecipeCache.isInputChemical(chemical, "tokamak"),
+                chemical -> ProcessingRecipeCache.isInputChemical(MPPLRegistration.PLASMA_IONIZING_TYPE.get(), chemical),
+                chemical -> ProcessingRecipeCache.isInputChemical(MPPLRegistration.PLASMA_IONIZING_TYPE.get(), chemical),
                 listener);
         // 输出罐：可被抽出、只允许机器自身注入（internalOnly），外部管道灌不进来
         this.outputTank = BasicChemicalTank.output(com.mppl.MPPLConfig.TOKAMAK_TANK_CAPACITY.get(), listener);
@@ -103,7 +103,7 @@ public class TileEntityPlasmaIonizer extends TileEntityConfigurableMachine imple
     protected IInventorySlotHolder getInitialInventory(IContentsListener listener) {
         InventorySlotHelper builder = InventorySlotHelper.forSideWithConfig(this);
         this.energySlot = EnergyInventorySlot.fillOrConvert(energyContainer, this::getLevel, listener, 7, 14);
-        this.itemInputSlot = InputInventorySlot.at(item -> ProcessingRecipeCache.isInputItem(item), listener, 55, 34);
+        this.itemInputSlot = InputInventorySlot.at(item -> ProcessingRecipeCache.isInputItem(MPPLRegistration.PLASMA_IONIZING_TYPE.get(), item), listener, 55, 34);
         builder.addSlot(energySlot);
         builder.addSlot(itemInputSlot);
         return builder.build();
@@ -125,7 +125,7 @@ public class TileEntityPlasmaIonizer extends TileEntityConfigurableMachine imple
 
         ItemStack input = itemInputSlot.getStack();
         ChemicalStack chemical = inputTank.getStack();
-        ProcessingRecipe recipe = ProcessingRecipeCache.find(chemical, input);
+        ProcessingRecipe recipe = ProcessingRecipeCache.find(MPPLRegistration.PLASMA_IONIZING_TYPE.get(), chemical, input);
         if (recipe == null || recipe.chemicalOutput().isEmpty() || recipe.chemicalInput().isEmpty()) {
             progress = 0;
             return false;

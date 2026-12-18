@@ -5,7 +5,7 @@
       "modid": "adastraplanets"
     }
   ],
-  "type": "mekanism_processing_line_extension:extracting",
+  "type": "mekanism_processing_line_extension:leaching",
   "chemical_input": {
     "amount": 200,
     "chemical": "mekanismelements:aqua_regia"

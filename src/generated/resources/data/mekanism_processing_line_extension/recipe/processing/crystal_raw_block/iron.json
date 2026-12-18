@@ -1,5 +1,5 @@
 {
-  "type": "mekanism_processing_line_extension:extracting",
+  "type": "mekanism_processing_line_extension:leaching",
   "chemical_input": {
     "amount": 400,
     "chemical": "mekanismelements:aqua_regia"

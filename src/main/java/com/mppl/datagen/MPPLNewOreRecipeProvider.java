@@ -37,25 +37,25 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
             String id = ore.id();
             // ---- 本模组管线 ----
             futures.add(write(cache, recipePath, "processing/crystal_from_ore/" + id,
-                    extracting(ore, ore.sourceTag(), 1, 200, 25, "leaching")));
+                    leaching(ore, ore.sourceTag(), 1, 200, 25, "leaching")));
             futures.add(write(cache, recipePath, "processing/crystal_raw/" + id,
-                    extracting(ore, "c:raw_materials/" + id, 3, 200, 50, "leaching")));
+                    leaching(ore, "c:raw_materials/" + id, 3, 200, 50, "leaching")));
             futures.add(write(cache, recipePath, "processing/crystal_raw_block/" + id,
-                    extracting(ore, "c:storage_blocks/raw_" + id, 1, 400, 150, "leaching")));
+                    leaching(ore, "c:storage_blocks/raw_" + id, 1, 400, 150, "leaching")));
             futures.add(write(cache, recipePath, "processing/crystal_from_fragment/" + id,
-                    extracting(ore, MPPLRegistration.MODID + ":fragments/" + id, 1, 200, 1, null)));
+                    leaching(ore, MPPLRegistration.MODID + ":fragments/" + id, 1, 200, 1, null)));
             futures.add(write(cache, recipePath, "processing/pellet/" + id, pellet(ore)));
             futures.add(write(cache, recipePath, "processing/fragment/" + id,
-                    processingItem(ore, "c:pellets/" + id, 1, "mekanismgenerators:fusion_fuel", 300,
+                    cracking(ore, "c:pellets/" + id, 1, "mekanismgenerators:fusion_fuel", 300,
                             ore.fragmentName(), 10, "stellarator")));
             futures.add(write(cache, recipePath, "processing/plasma/" + id,
-                    processingChemical(ore, ore.sourceTag(), 1, "mekanism:antimatter", 5,
+                    plasmaIonizing(ore, ore.sourceTag(), 1, "mekanism:antimatter", 5,
                             ore.plasmaName(), 325, "tokamak")));
             futures.add(write(cache, recipePath, "processing/plasma_raw/" + id,
-                    processingChemical(ore, "c:raw_materials/" + id, 3, "mekanism:antimatter", 5,
+                    plasmaIonizing(ore, "c:raw_materials/" + id, 3, "mekanism:antimatter", 5,
                             ore.plasmaName(), 650, "tokamak")));
             futures.add(write(cache, recipePath, "processing/plasma_raw_block/" + id,
-                    processingChemical(ore, "c:storage_blocks/raw_" + id, 1, "mekanism:antimatter", 10,
+                    plasmaIonizing(ore, "c:storage_blocks/raw_" + id, 1, "mekanism:antimatter", 10,
                             ore.plasmaName(), 1950, "tokamak")));
             futures.add(write(cache, recipePath, "processing/slurry/" + id, ourSlurry(ore)));
 
@@ -165,8 +165,8 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
         json.add("neoforge:conditions", conditions);
     }
 
-    private static JsonObject extracting(OreKind ore, String inputTag, int inputCount, int fluidAmount, int outputCount, String scale) {
-        JsonObject json = condition(ore, "mekanism_processing_line_extension:extracting");
+    private static JsonObject leaching(OreKind ore, String inputTag, int inputCount, int fluidAmount, int outputCount, String scale) {
+        JsonObject json = condition(ore, "mekanism_processing_line_extension:leaching");
         json.add("fluid_input", tagFluid("minecraft:lava", fluidAmount));
         json.add("chemical_input", chemicalInput("mekanismelements:aqua_regia", fluidAmount));
         json.add("item_input", tagIngredient(inputTag, inputCount));
@@ -187,9 +187,9 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
         return json;
     }
 
-    private static JsonObject processingItem(OreKind ore, String itemTag, int itemCount, String chemicalId,
+    private static JsonObject cracking(OreKind ore, String itemTag, int itemCount, String chemicalId,
                                              int chemicalAmount, String outputId, int outputCount, String scale) {
-        JsonObject json = condition(ore, "mekanism_processing_line_extension:processing");
+        JsonObject json = condition(ore, "mekanism_processing_line_extension:cracking");
         json.add("chemical_input", chemicalInput(chemicalId, chemicalAmount));
         json.add("item_input", tagIngredient(itemTag, itemCount));
         json.add("item_output", itemOutput(MPPLRegistration.MODID, outputId, outputCount));
@@ -197,9 +197,9 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
         return json;
     }
 
-    private static JsonObject processingChemical(OreKind ore, String itemTag, int itemCount, String chemicalId,
+    private static JsonObject plasmaIonizing(OreKind ore, String itemTag, int itemCount, String chemicalId,
                                                  int chemicalAmount, String outputId, int outputAmount, String scale) {
-        JsonObject json = condition(ore, "mekanism_processing_line_extension:processing");
+        JsonObject json = condition(ore, "mekanism_processing_line_extension:plasma_ionizing");
         json.add("chemical_input", chemicalInput(chemicalId, chemicalAmount));
         json.add("item_input", tagIngredient(itemTag, itemCount));
         json.add("chemical_output", chemicalOutput(MPPLRegistration.MODID, outputId, outputAmount));

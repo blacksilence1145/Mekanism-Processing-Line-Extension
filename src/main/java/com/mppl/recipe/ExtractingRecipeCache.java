@@ -37,7 +37,7 @@ public final class ExtractingRecipeCache {
             return;
         }
         List<ExtractingRecipe> recipes = new ArrayList<>();
-        for (RecipeHolder<ExtractingRecipe> holder : manager.getAllRecipesFor(MPPLRegistration.EXTRACTING_TYPE.get())) {
+        for (RecipeHolder<ExtractingRecipe> holder : manager.getAllRecipesFor(MPPLRegistration.LEACHING_TYPE.get())) {
             recipes.add(holder.value());
         }
 

@@ -5,7 +5,7 @@ issueTrackerURL = "https://example.invalid/mekanism_processing_line_extension/is
 
 [[mods]]
 modId="mekanism_processing_line_extension"
-version = "1.0.0"
+version = "1.0.1"
 displayName="Mekanism: Processing Line Extension"
 authors = "WSQ"
 description = '''通用机械：倍矿产线（Mekanism: Processing Line Extension）。

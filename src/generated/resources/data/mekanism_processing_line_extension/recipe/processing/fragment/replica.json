@@ -5,7 +5,7 @@
       "modid": "replication"
     }
   ],
-  "type": "mekanism_processing_line_extension:processing",
+  "type": "mekanism_processing_line_extension:cracking",
   "chemical_input": {
     "amount": 300,
     "chemical": "mekanismgenerators:fusion_fuel"

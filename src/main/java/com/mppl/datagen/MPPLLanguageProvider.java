@@ -22,9 +22,9 @@ public class MPPLLanguageProvider extends LanguageProvider {
         add("itemGroup." + MPPLRegistration.MODID, chinese ? "通用机械：倍矿产线" : "Mekanism: Processing Line Extension");
         add("itemGroup." + MPPLRegistration.MODID + ".more_intermediates",
                 chinese ? "更多中间产物" : "More Intermediates");
-        add("jei." + MPPLRegistration.MODID + ".extracting", chinese ? "浸出" : "Leaching");
+        add("jei." + MPPLRegistration.MODID + ".leaching", chinese ? "浸出" : "Leaching");
         add("jei." + MPPLRegistration.MODID + ".plasma_ionizing", chinese ? "等离子化" : "Plasma Ionizing");
-        add("jei." + MPPLRegistration.MODID + ".fragment_cracking", chinese ? "高能反应" : "High-Energy Reaction");
+        add("jei." + MPPLRegistration.MODID + ".cracking", chinese ? "高能反应" : "High-Energy Reaction");
 
         for (ExtractingTier tier : ExtractingTier.values()) {
             add("block." + MPPLRegistration.MODID + "." + tier.blockName(), name(tier));

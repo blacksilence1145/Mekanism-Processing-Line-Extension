@@ -137,7 +137,7 @@ public final class MPPLClientEvents {
             // 验证 gauge 悬停文本：Mek 的 ChemicalStackRenderer 会带上配方用量
             try {
                 var processing = mc.level.getRecipeManager()
-                        .getAllRecipesFor(MPPLRegistration.PROCESSING_TYPE.get()).stream()
+                        .getAllRecipesFor(MPPLRegistration.CRACKING_TYPE.get()).stream()
                         .map(net.minecraft.world.item.crafting.RecipeHolder::value)
                         .filter(r -> r.chemicalInput().isPresent())
                         .findFirst().orElse(null);
@@ -158,10 +158,10 @@ public final class MPPLClientEvents {
             // 验证浸出配方的液体表示（tag 是否含 flowing 变体 → JEI 轮播导致「熔岩消失」）
             try {
                 mc.level.getRecipeManager()
-                        .getAllRecipesFor(MPPLRegistration.EXTRACTING_TYPE.get()).stream()
+                        .getAllRecipesFor(MPPLRegistration.LEACHING_TYPE.get()).stream()
                         .map(net.minecraft.world.item.crafting.RecipeHolder::value)
                         .findFirst().ifPresent(first -> MPPLMod.LOGGER.info(
-                                "[selftest] extracting fluid reps = {}",
+                                "[selftest] leaching fluid reps = {}",
                                 first.fluidInput().getRepresentations().stream()
                                         .map(f -> f.getFluid() + "@" + f.getAmount())
                                         .collect(java.util.stream.Collectors.toList())));
