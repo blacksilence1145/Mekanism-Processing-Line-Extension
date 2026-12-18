@@ -107,7 +107,6 @@ Ad Astra 与 Ad Astra Planets 矿种由本模组注册 Mek 原生五倍链中间
 
 - **仿星器系列**：输入罐只接受 `stellarator` 配方实际使用的化学品（当前为 `mekanismgenerators:fusion_fuel` 氘氚燃料）；
 - **托卡马克系列**：输入罐只接受 `tokamak` 配方实际使用的化学品（当前为 `mekanism:antimatter` 反物质）；
-- **浸出 / 再处理**：分别按 `ExtractingRecipeCache` / `ReprocessingRecipeCache` 的实际输入化学品校验；
 - 输入罐同时设置 `canInsert` 与静态 `validator`，管道、化学品容器槽与自动化注入都会拒绝错误化学品；化学品槽位跟随输入罐校验。
 
 ### Mek-Energistics（可选）
