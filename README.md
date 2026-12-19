@@ -1,6 +1,6 @@
 # 通用机械：倍矿产线（Mekanism: Processing Line Extension）
 
-**版本 1.0.1**  
+**版本 1.0.2**  
 Minecraft 1.21.1 · NeoForge 21.1.266+ · Mekanism 10.7.19+
 
 本模组是 Mekanism 的倍矿产线扩展：在原生五倍矿流程之外，拓展了一系列新的倍矿流程。默认最高可将 1 个矿石放大到 **3250 倍**产出（倍率可在配置中调整），并提供四套共 17 级工厂、三台单体机、55 种矿石定义，以及可选的 Mek-Energistics 样板自动化接入。
@@ -58,7 +58,7 @@ Minecraft 1.21.1 · NeoForge 21.1.266+ · Mekanism 10.7.19+
 - **Mekanism Extras**：ultimate → absolute → supreme → cosmic → infinite
 - **EvolvedMekanismExtras**：absolute_overclocked → supreme_quantum → cosmic_dense → infinite_multiversal
 
-MEKE / EME 工厂支持并行升级（`upgrade_stack`，每级并行操作数 ×2）与创造升级（`upgrade_creative`，瞬间完成且不耗能）。等离子化工厂（TOKAMAK 系列）的 MEKE / EME 等级不支持堆叠升级，但普通升级与创造升级仍然保留。
+四套工厂（浸出、高能反应、等离子化、再处理）的 MEKE / EME 等级都支持并行升级（`upgrade_stack`，每级并行操作数 ×2，8 级为 256×）与创造升级（`upgrade_creative`，瞬间完成且不耗能）。安装堆叠升级后，每个处理列会按并行操作数批量消耗输入/能量并批量产出，提示框显示与 MEKE 工厂一致的「并行」倍率；创造升级不耗能。
 
 ### 处理流程与默认数值
 
@@ -156,6 +156,7 @@ ServerEvents.recipes(event => {
 | `machines.reprocessingUsage` | 500 | 再处理工厂每 tick 能耗（J/t） |
 | `machines.reprocessingStorage` | 40000 | 再处理工厂储能基准（J）；工厂 = 并行数 × 该值 |
 | `machines.reprocessingTankCapacity` | 10000 | 再处理工厂储罐容量基准（mB） |
+| `general.oreDictionary` | 全部 55 种矿（`iron`、`copper`、`desh` 等） | 矿物辞典：只有列表中的矿石 id 会注册整套倍矿配方与全部中间产物；列表外的矿不注册本模组的配方和中间产物。修改后需重启游戏 |
 | `general.recipeOutputPriority` | `["minecraft","kubejs","alltheores","neoecoae","modern_industrialization"]` | 标签输出配方的物品命名空间优先级；靠前优先，本模组固定最后 |
 | `multipliers.reprocessingMultiplier` | 10 | 1 污浊粉 → 多少份粉 |
 | `multipliers.tokamakMultiplier` | 3250 | 托卡马克倍矿系数；需为 `stellaratorRatio` 的整数倍，否则向下取整 |
@@ -166,7 +167,13 @@ ServerEvents.recipes(event => {
 | `multipliers.injectionMultiplier` | 4 | Mek 化学压射室倍矿系数 |
 | `multipliers.dissolutionMultiplier` | 5 | Mek 化学溶解室倍矿系数 |
 
-数值在运行期读取；修改配置后请重新加载配置或重进世界，倍矿配方才会按新数值重建。游戏内可通过「模组列表 → 本模组 → Config」打开 NeoForge 的 `ConfigurationScreen` 配置界面。
+数值在运行期读取；修改数值类配置后请重新加载配置或重进世界，倍矿配方才会按新数值重建；`general.oreDictionary` 在注册阶段读取，修改后必须重启游戏。游戏内可通过「模组列表 → 本模组 → Config」打开 NeoForge 的 `ConfigurationScreen` 配置界面。
+
+### 系数为 0 与矿物辞典
+
+- 任一 `multipliers.*` 系数设为 0 时，对应机器的原矿 / 粗矿 / 粗矿块配方不注册，避免生成产出为 0 的配方；其它机器的中间产物配方（如 `from_shard`、`from_crystal`、富集/压射/提纯/溶解的中间产物转换）仍保留。
+- 高能反应（仿星器）与再处理机器没有原矿输入配方，它们的配方产出全部由对应系数控制；系数为 0 时这两种机器的配方整体不注册。托卡马克系数为 0 时，高能反应系数会自动按 0 处理（配置里的原值不改写），因此整条等离子体 / 高能链关闭。
+- 矿物辞典外的矿石不仅不注册本模组配方，也不注册本模组添加的物品/化学品中间产物；来源模组自身的物品和配方（如果存在）不受影响。`recipeOutputPriority` / 系数仍可在运行期通过配置重载生效（矿石辞典除外）。
 
 ## 构建
 

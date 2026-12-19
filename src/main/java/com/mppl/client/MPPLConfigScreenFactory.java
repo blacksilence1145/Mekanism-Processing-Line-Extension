@@ -14,6 +14,7 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
  * <p>打开方式：模组列表里本模组的「Config」按钮。分组/条目来自
  * {@code config/mekanism_processing_line_extension-common.toml}：
  * <ul>
+ *   <li>general：矿物辞典（oreDictionary）与标签输出优先级；</li>
  *   <li>machines：机器能耗 / 储能 / 基础 tick；</li>
  *   <li>multipliers：托卡马克倍矿系数、仿星器高能反应系数、浸出倍矿系数、Mek 四台倍矿机器系数。</li>
  * </ul>

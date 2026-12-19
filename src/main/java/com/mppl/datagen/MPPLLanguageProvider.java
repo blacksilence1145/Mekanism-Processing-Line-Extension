@@ -93,12 +93,18 @@ public class MPPLLanguageProvider extends LanguageProvider {
 
         // 游戏内「模组配置」界面（NeoForge ConfigurationScreen）
         add(MPPLRegistration.MODID + ".configuration.title", chinese ? "通用机械：倍矿产线 配置" : "Mekanism: Processing Line Extension Config");
+        add(MPPLRegistration.MODID + ".configuration.general", chinese ? "通用设置" : "General");
+        add(MPPLRegistration.MODID + ".configuration.general.tooltip", chinese ? "矿物辞典与标签输出优先级" : "Ore dictionary and tagged output priority");
         add(MPPLRegistration.MODID + ".configuration.machines", chinese ? "机器数值" : "Machine Values");
         add(MPPLRegistration.MODID + ".configuration.machines.tooltip", chinese ? "机器能耗、储能与基础处理 tick" : "Machine energy, storage and base tick");
         add(MPPLRegistration.MODID + ".configuration.multipliers", chinese ? "倍矿系数" : "Ore Multipliers");
         add(MPPLRegistration.MODID + ".configuration.multipliers.tooltip", chinese
                 ? "各倍矿产线的倍矿系数（改 Mek 配方系数后需要 /reload 才会重算）"
                 : "Ore multipliers for each processing line (/reload needed for Mek recipe overrides)");
+        addConfig("general.oreDictionary",
+                chinese ? "矿物辞典" : "Ore Dictionary",
+                chinese ? "只有列表中的矿石 id 会注册整套倍矿配方与全部中间产物；列表外的矿不注册本模组的配方和中间产物（修改后需重启游戏）"
+                        : "Only ore ids in this list register the full ore-processing recipes and all intermediates; ores outside the list get no MPPL recipes or intermediates (restart required)");
         addConfig("general.recipeOutputPriority",
                 chinese ? "配方输出优先级" : "Recipe Output Priority",
                 chinese ? "标签输出配方的物品选择优先级（列表靠前优先；未列出的命名空间排后；本模组作为最后兜底）"
@@ -135,22 +141,28 @@ public class MPPLLanguageProvider extends LanguageProvider {
         addConfig("machines.reprocessingTankCapacity", chinese ? "再处理工厂储罐容量基准 (mB)" : "Reprocessing Factory Tank Capacity Base (mB)",
                 chinese ? "再处理工厂储罐容量基准（mB）：工厂 = 该值 × 并行数（MEKE/EME 为并行数²）" : "Tank capacity base (mB) for infinity ore reprocessing factories; factories = this × processes (squared for MEKE/EME)");
         addConfig("multipliers.reprocessingMultiplier", chinese ? "再处理系数 (x)" : "Reprocessing Multiplier (x)",
-                chinese ? "无限矿石再处理：1 污浊粉 → 多少份粉（催化剂 1000 mB 气态海水，默认 10）"
-                        : "Infinity ore reprocessing: dusts per dirty dust (1000 mB gaseous seawater catalyst, default 10)");
+                chinese ? "无限矿石再处理：1 污浊粉 → 多少份粉（催化剂 1000 mB 气态海水，默认 10）；设为 0 时不注册再处理配方"
+                        : "Infinity ore reprocessing: dusts per dirty dust (1000 mB gaseous seawater catalyst, default 10); 0 disables reprocessing recipes");
         addConfig("multipliers.tokamakMultiplier", chinese ? "托卡马克倍矿系数 (x)" : "Tokamak Multiplier (x)",
-                chinese ? "1 原矿最终得到多少锭；必须是高能反应系数的整数倍" : "Ingots per ore; must be a multiple of the stellarator ratio");
+                chinese ? "1 原矿最终得到多少锭；必须是高能反应系数的整数倍；设为 0 时不注册原矿/粗矿/粗矿块配方，高能反应系数也自动视为 0"
+                        : "Ingots per ore; must be a multiple of the stellarator ratio; 0 disables ore/raw/raw-block recipes and also forces the high-energy ratio to 0");
         addConfig("multipliers.stellaratorRatio", chinese ? "高能反应系数 (残片/球)" : "High-Energy Ratio (fragments/pellet)",
-                chinese ? "1 球 → 多少残片" : "Fragments per pellet");
+                chinese ? "1 球 → 多少残片；设为 0 时不注册高能反应（cracking）配方" : "Fragments per pellet; 0 disables high-energy cracking recipes");
         addConfig("multipliers.leachingMultiplier", chinese ? "浸出倍矿系数 (x)" : "Leaching Multiplier (x)",
-                chinese ? "1 原矿 → 多少污浊晶体" : "Dirty crystals per ore");
+                chinese ? "1 原矿 → 多少污浊晶体；设为 0 时不注册该机器的原矿/粗矿/粗矿块配方（残片→晶体等中间产物配方仍保留）"
+                        : "Dirty crystals per ore; 0 disables this machine's ore/raw/raw-block recipes (intermediate recipes such as fragment→crystal remain)");
         addConfig("multipliers.enrichmentMultiplier", chinese ? "富集仓倍矿系数 (x)" : "Enrichment Multiplier (x)",
-                chinese ? "Mek 富集仓：1 原矿 → 多少粉（覆写原版配方）" : "Mek enrichment chamber: dust per ore (overrides Mek recipes)");
+                chinese ? "Mek 富集仓：1 原矿 → 多少粉（覆写原版配方）；设为 0 时不注册该机器的原矿/粗矿/粗矿块配方（中间产物配方仍保留）"
+                        : "Mek enrichment chamber: dust per ore (overrides Mek recipes); 0 disables this machine's ore/raw/raw-block recipes (intermediate recipes remain)");
         addConfig("multipliers.purificationMultiplier", chinese ? "提纯仓倍矿系数 (x)" : "Purification Multiplier (x)",
-                chinese ? "Mek 提纯仓：1 原矿 → 多少碎块（覆写原版配方）" : "Mek purification chamber: clumps per ore (overrides Mek recipes)");
+                chinese ? "Mek 提纯仓：1 原矿 → 多少碎块（覆写原版配方）；设为 0 时不注册该机器的原矿/粗矿/粗矿块配方（中间产物配方仍保留）"
+                        : "Mek purification chamber: clumps per ore (overrides Mek recipes); 0 disables this machine's ore/raw/raw-block recipes (intermediate recipes remain)");
         addConfig("multipliers.injectionMultiplier", chinese ? "化学压射室倍矿系数 (x)" : "Injection Multiplier (x)",
-                chinese ? "Mek 化学压射室：1 原矿 → 多少碎片（覆写原版配方）" : "Mek injection chamber: shards per ore (overrides Mek recipes)");
+                chinese ? "Mek 化学压射室：1 原矿 → 多少碎片（覆写原版配方）；设为 0 时不注册该机器的原矿/粗矿/粗矿块配方（中间产物配方仍保留）"
+                        : "Mek injection chamber: shards per ore (overrides Mek recipes); 0 disables this machine's ore/raw/raw-block recipes (intermediate recipes remain)");
         addConfig("multipliers.dissolutionMultiplier", chinese ? "化学溶解室倍矿系数 (x)" : "Dissolution Multiplier (x)",
-                chinese ? "Mek 化学溶解室：1 原矿 → 多少份污浊浆液（每份 200mB，覆写原版配方）" : "Mek dissolution chamber: slurry units per ore (200 mB each, overrides Mek recipes)");
+                chinese ? "Mek 化学溶解室：1 原矿 → 多少份污浊浆液（每份 200mB，覆写原版配方）；设为 0 时不注册该机器的原矿/粗矿/粗矿块配方（中间产物配方仍保留）"
+                        : "Mek dissolution chamber: slurry units per ore (200 mB each, overrides Mek recipes); 0 disables this machine's ore/raw/raw-block recipes (intermediate recipes remain)");
     }
 
     private void addConfig(String path, String name, String tooltip) {

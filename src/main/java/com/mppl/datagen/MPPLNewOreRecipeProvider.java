@@ -123,8 +123,9 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
     private static JsonObject condition(OreKind ore, String type) {
         JsonObject json = new JsonObject();
         json.addProperty("type", type);
+        JsonArray conditions = new JsonArray();
+        conditions.add(oreEnabledCondition(ore));
         if (!ore.requiredMods().isEmpty()) {
-            JsonArray conditions = new JsonArray();
             if (ore.requiredMods().size() == 1) {
                 conditions.add(modLoaded(ore.requiredMods().get(0)));
             } else {
@@ -137,9 +138,29 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
                 or.add("values", values);
                 conditions.add(or);
             }
-            json.add("neoforge:conditions", conditions);
         }
+        json.add("neoforge:conditions", conditions);
         return json;
+    }
+
+    private static JsonObject oreEnabledCondition(OreKind ore) {
+        JsonObject condition = new JsonObject();
+        condition.addProperty("type", MPPLRegistration.MODID + ":ore_enabled");
+        condition.addProperty("ore", ore.id());
+        return condition;
+    }
+
+    private static void addScaleCondition(JsonObject json, String scale) {
+        if (scale == null || scale.isEmpty() || "none".equals(scale)) {
+            return;
+        }
+        JsonArray conditions = json.has("neoforge:conditions")
+                ? json.getAsJsonArray("neoforge:conditions") : new JsonArray();
+        JsonObject condition = new JsonObject();
+        condition.addProperty("type", MPPLRegistration.MODID + ":scale_enabled");
+        condition.addProperty("scale", scale);
+        conditions.add(condition);
+        json.add("neoforge:conditions", conditions);
     }
 
     private static JsonObject modLoaded(String modid) {
@@ -152,6 +173,7 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
     /** 同一矿有多个锭提供者时，低优先级提供者的配方只在更高优先级提供者缺失时才加载。 */
     private static void addProviderConditions(JsonObject json, OreKind ore, int providerIndex) {
         JsonArray conditions = new JsonArray();
+        conditions.add(oreEnabledCondition(ore));
         conditions.add(modLoaded(ore.ingotProviders().get(providerIndex).substring(0,
                 ore.ingotProviders().get(providerIndex).indexOf(':'))));
         for (int higher = 0; higher < providerIndex; higher++) {
@@ -174,6 +196,7 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
         if (scale != null) {
             json.addProperty("scale", scale);
         }
+        addScaleCondition(json, scale);
         return json;
     }
 
@@ -194,6 +217,7 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
         json.add("item_input", tagIngredient(itemTag, itemCount));
         json.add("item_output", itemOutput(MPPLRegistration.MODID, outputId, outputCount));
         json.addProperty("scale", scale);
+        addScaleCondition(json, scale);
         return json;
     }
 
@@ -204,6 +228,7 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
         json.add("item_input", tagIngredient(itemTag, itemCount));
         json.add("chemical_output", chemicalOutput(MPPLRegistration.MODID, outputId, outputAmount));
         json.addProperty("scale", scale);
+        addScaleCondition(json, scale);
         return json;
     }
 
@@ -241,6 +266,7 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
         json.add("output", tagIngredient(outputTag, baseCount));
         json.addProperty("per_tick_usage", true);
         json.addProperty("scale", scale);
+        addScaleCondition(json, scale);
         return json;
     }
 
@@ -252,6 +278,7 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
         json.add("output", tagIngredient(outputTag, baseCount));
         json.addProperty("per_tick_usage", true);
         json.addProperty("scale", scale);
+        addScaleCondition(json, scale);
         return json;
     }
 
@@ -261,6 +288,7 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
         json.add("input", tagIngredient(inputTag, inputCount));
         json.add("output", tagIngredient(outputTag, baseCount));
         json.addProperty("scale", scale);
+        addScaleCondition(json, scale);
         return json;
     }
 
@@ -287,6 +315,7 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
         json.add("output", chemicalOutput(MPPLRegistration.MODID, ore.dirtySlurryName(), baseAmount));
         json.addProperty("per_tick_usage", true);
         json.addProperty("scale", "dissolution");
+        addScaleCondition(json, "dissolution");
         return json;
     }
 

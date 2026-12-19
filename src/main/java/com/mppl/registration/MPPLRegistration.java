@@ -336,7 +336,7 @@ public final class MPPLRegistration {
 
         // 每种矿物的中间产物
         for (OreKind ore : OreKind.values()) {
-            if (!ore.isAvailable()) {
+            if (!ore.isAvailable() || !MPPLConfig.isOreEnabled(ore.id())) {
                 continue;
             }
             ORE_PLASMA.put(ore.id(), CHEMICALS.register(ore.plasmaName(), 0xFF000000 | ore.tint()));
@@ -701,12 +701,10 @@ public final class MPPLRegistration {
             java.util.Set<Upgrade> supported = new java.util.LinkedHashSet<>(java.util.List.of(
                     Upgrade.SPEED, Upgrade.ENERGY, Upgrade.MUFFLING));
             if (extraFamily) {
-                // 等离子化工厂的 MEKE/EME 等级不支持堆叠升级（ExtraUpgrade.STACK）
-                if (series != FactorySeries.TOKAMAK) {
-                    Upgrade stack = com.mppl.content.MekTierCompat.stackUpgrade();
-                    if (stack != null) {
-                        supported.add(stack);
-                    }
+                // 四套工厂（含等离子化工厂）的 MEKE/EME 等级均支持堆叠升级与创造升级。
+                Upgrade stack = com.mppl.content.MekTierCompat.stackUpgrade();
+                if (stack != null) {
+                    supported.add(stack);
                 }
                 Upgrade creative = com.mppl.content.MekTierCompat.creativeUpgrade();
                 if (creative != null) {
@@ -790,5 +788,6 @@ public final class MPPLRegistration {
         TABS.register(modBus);
         RECIPE_TYPES.register(modBus);
         RECIPE_SERIALIZERS.register(modBus);
+        com.mppl.recipe.condition.MPPLRecipeConditions.register(modBus);
     }
 }

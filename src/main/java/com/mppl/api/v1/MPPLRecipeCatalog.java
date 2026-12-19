@@ -64,7 +64,8 @@ public final class MPPLRecipeCatalog {
                 .append(MPPLConfig.injectionMultiplier()).append('|')
                 .append(MPPLConfig.dissolutionMultiplier()).append('|')
                 .append(MPPLConfig.reprocessingMultiplier()).append('|')
-                .append(String.join(",", MPPLConfig.recipeOutputPriority()));
+                .append(String.join(",", MPPLConfig.recipeOutputPriority())).append('|')
+                .append(String.join(",", MPPLConfig.oreDictionary().stream().sorted().toList()));
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
                     .digest(source.toString().getBytes(StandardCharsets.UTF_8));

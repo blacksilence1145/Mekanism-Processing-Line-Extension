@@ -15,6 +15,7 @@ import net.minecraft.core.HolderLookup;
 import com.mppl.recipe.ExtractingRecipe;
 import com.mppl.recipe.ExtractingRecipeCache;
 import mekanism.api.Action;
+import mekanism.api.Upgrade;
 import mekanism.api.AutomationType;
 import mekanism.api.IContentsListener;
 import mekanism.api.chemical.BasicChemicalTank;
@@ -46,10 +47,12 @@ import com.mppl.inventory.slot.CapacityOutputSlot;
 import mekanism.common.lib.transmitter.TransmissionType;
 import mekanism.common.tile.component.TileComponentEjector;
 import mekanism.common.tile.prefab.TileEntityConfigurableMachine;
+import mekanism.common.util.UpgradeUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
@@ -321,6 +324,18 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
         int maxOperations = stack >= 30 ? 1_000_000_000 : (1 << stack);
         return Math.max(1, mekanism.common.util.MekanismUtils.getOperationsPerTick(this,
                 com.mppl.MPPLConfig.BASE_TICKS.get(), maxOperations));
+    }
+
+    /**
+     * 原版 Mekanism 工厂的升级提示默认不回显 MEKE 的 STACK / CREATIVE；
+     * 这里复用 MEKE 的 ExtraUpgradeUtils 逻辑，8 级堆叠等显示与 MEKE 工厂一致。
+     */
+    @Override
+    public List<Component> getInfo(Upgrade upgrade) {
+        List<Component> info = upgrade == Upgrade.SPEED
+                ? UpgradeUtils.getExpScaledInfo(this, upgrade)
+                : UpgradeUtils.getMultScaledInfo(this, upgrade);
+        return MekTierCompat.extraUpgradeInfo(info, this, upgrade);
     }
 
     /** MEKE 创造升级（ExtraUpgrade.CREATIVE）：瞬间完成且不耗能。 */
@@ -731,6 +746,89 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
         };
     }
 
+    /** 当前可用能量可支持多少次并行操作（只计算，不扣能）。 */
+    private int capByEnergy(int operations) {
+        if (operations <= 0 || creativeMode()) {
+            return operations;
+        }
+        long usage = energyContainer.getEnergyPerTick();
+        if (usage <= 0) {
+            return operations;
+        }
+        long byEnergy = energyContainer.getEnergy() / usage;
+        if (byEnergy <= 0) {
+            return 0;
+        }
+        return (int) Math.min(operations, byEnergy);
+    }
+
+    /** 为本次 tick 选定并行操作数并扣除对应能量；返回 0 表示无法启动/继续。 */
+    private int beginOperations(int column, int resourceLimitedOps) {
+        int operations = capByEnergy(resourceLimitedOps);
+        if (operations <= 0) {
+            progresses[column] = 0;
+            return 0;
+        }
+        if (!creativeMode()) {
+            long usage = energyContainer.getEnergyPerTick();
+            if (usage > 0) {
+                long cost;
+                try {
+                    cost = Math.multiplyExact(usage, (long) operations);
+                } catch (ArithmeticException overflow) {
+                    progresses[column] = 0;
+                    return 0;
+                }
+                if (energyContainer.extract(cost, Action.EXECUTE, AutomationType.INTERNAL) < cost) {
+                    progresses[column] = 0;
+                    return 0;
+                }
+            }
+        }
+        return operations;
+    }
+
+    private static int limitBy(int max, long available, long needed) {
+        if (max <= 0 || needed <= 0) {
+            return 0;
+        }
+        return (int) Math.min(max, available / needed);
+    }
+
+    /** 物品输出槽还能容纳多少次本配方输出。 */
+    private static int itemOutputCapacity(IInventorySlot slot, ItemStack output, int requested) {
+        if (slot == null || output.isEmpty() || output.getCount() <= 0 || requested <= 0) {
+            return 0;
+        }
+        ItemStack single = output.copyWithCount(1);
+        ItemStack current = slot.getStack();
+        if (!current.isEmpty() && !ItemStack.isSameItemSameComponents(current, single)) {
+            return 0;
+        }
+        int limit = slot.getLimit(single);
+        int free = limit - (current.isEmpty() ? 0 : current.getCount());
+        if (free <= 0) {
+            return 0;
+        }
+        return Math.min(requested, free / output.getCount());
+    }
+
+    /** 化学品输出罐还能容纳多少次本配方输出。 */
+    private static int chemicalOutputCapacity(IChemicalTank tank, ChemicalStack output, int requested) {
+        if (tank == null || output.isEmpty() || output.getAmount() <= 0 || requested <= 0) {
+            return 0;
+        }
+        ChemicalStack current = tank.getStack();
+        if (!current.isEmpty() && current.getChemical() != output.getChemical()) {
+            return 0;
+        }
+        long free = tank.getNeeded();
+        if (free <= 0) {
+            return 0;
+        }
+        return (int) Math.min(requested, free / output.getAmount());
+    }
+
     private boolean processExtracting(int i) {
         FluidStack fluid = fluidTank.getFluid();
         ChemicalStack chemical = inputTank.getStack();
@@ -748,34 +846,29 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
             progresses[i] = 0;
             return false;
         }
-        if (fluid.getAmount() < neededFluid
-                || chemical.getAmount() < neededChemical
-                || input.getCount() < neededItems) {
-            progresses[i] = 0;
-            return false;
-        }
         ItemStack output = recipe.output();
-        ItemStack remainder = itemOutputs[i].insertItem(output.copy(), Action.SIMULATE, AutomationType.INTERNAL);
-        if (!remainder.isEmpty()) {
+        if (output.isEmpty()) {
             progresses[i] = 0;
             return false;
         }
-
-        if (!creativeMode()) {
-            long usage = energyContainer.getEnergyPerTick();
-            if (energyContainer.extract(usage, Action.EXECUTE, AutomationType.INTERNAL) < usage) {
-                progresses[i] = 0;
-                return false;
-            }
+        int operations = operationsPerTick();
+        operations = limitBy(operations, input.getCount(), neededItems);
+        operations = limitBy(operations, chemical.getAmount(), neededChemical);
+        operations = limitBy(operations, fluid.getAmount(), neededFluid);
+        operations = itemOutputCapacity(itemOutputs[i], output, operations);
+        operations = beginOperations(i, operations);
+        if (operations <= 0) {
+            return false;
         }
 
-        progresses[i] += operationsPerTick();
+        progresses[i] += 1;
         if (progresses[i] >= getTicksRequired()) {
             progresses[i] = 0;
-            fluidTank.shrinkStack((int) neededFluid, Action.EXECUTE);
-            inputTank.extract(neededChemical, Action.EXECUTE, AutomationType.INTERNAL);
-            itemInputs[i].shrinkStack((int) neededItems, Action.EXECUTE);
-            itemOutputs[i].insertItem(output.copy(), Action.EXECUTE, AutomationType.INTERNAL);
+            fluidTank.shrinkStack((int) (neededFluid * operations), Action.EXECUTE);
+            inputTank.extract(neededChemical * operations, Action.EXECUTE, AutomationType.INTERNAL);
+            itemInputs[i].shrinkStack((int) (neededItems * operations), Action.EXECUTE);
+            itemOutputs[i].insertItem(output.copyWithCount(output.getCount() * operations),
+                    Action.EXECUTE, AutomationType.INTERNAL);
         }
         return true;
     }
@@ -791,28 +884,26 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
         long neededChemical = recipe.chemicalInput().get().getNeededAmount(chemical);
         long neededItems = recipe.itemInput().getNeededAmount(input);
         ItemStack output = recipe.itemOutput().get();
-        if (neededChemical <= 0 || neededItems <= 0
-                || chemical.getAmount() < neededChemical || input.getCount() < neededItems) {
+        if (neededChemical <= 0 || neededItems <= 0 || output.isEmpty()) {
             progresses[i] = 0;
             return false;
         }
-        if (!itemOutputs[i].insertItem(output.copy(), Action.SIMULATE, AutomationType.INTERNAL).isEmpty()) {
-            progresses[i] = 0;
+        int operations = operationsPerTick();
+        operations = limitBy(operations, input.getCount(), neededItems);
+        operations = limitBy(operations, chemical.getAmount(), neededChemical);
+        operations = itemOutputCapacity(itemOutputs[i], output, operations);
+        operations = beginOperations(i, operations);
+        if (operations <= 0) {
             return false;
         }
-        if (!creativeMode()) {
-            long usage = energyContainer.getEnergyPerTick();
-            if (energyContainer.extract(usage, Action.EXECUTE, AutomationType.INTERNAL) < usage) {
-                progresses[i] = 0;
-                return false;
-            }
-        }
-        progresses[i] += operationsPerTick();
+
+        progresses[i] += 1;
         if (progresses[i] >= getTicksRequired()) {
             progresses[i] = 0;
-            inputTank.extract(neededChemical, Action.EXECUTE, AutomationType.INTERNAL);
-            itemInputs[i].shrinkStack((int) neededItems, Action.EXECUTE);
-            itemOutputs[i].insertItem(output.copy(), Action.EXECUTE, AutomationType.INTERNAL);
+            inputTank.extract(neededChemical * operations, Action.EXECUTE, AutomationType.INTERNAL);
+            itemInputs[i].shrinkStack((int) (neededItems * operations), Action.EXECUTE);
+            itemOutputs[i].insertItem(output.copyWithCount(output.getCount() * operations),
+                    Action.EXECUTE, AutomationType.INTERNAL);
         }
         return true;
     }
@@ -829,25 +920,26 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
         long neededItems = recipe.itemInput().getNeededAmount(input);
         ChemicalStack output = recipe.chemicalOutput().get();
         IChemicalTank outputTank = outputTanks == null || i >= outputTanks.length ? null : outputTanks[i];
-        if (outputTank == null || neededChemical <= 0 || neededItems <= 0
-                || chemical.getAmount() < neededChemical || input.getCount() < neededItems
-                || outputTank.getNeeded() < output.getAmount()) {
+        if (outputTank == null || neededChemical <= 0 || neededItems <= 0 || output.isEmpty()) {
             progresses[i] = 0;
             return false;
         }
-        if (!creativeMode()) {
-            long usage = energyContainer.getEnergyPerTick();
-            if (energyContainer.extract(usage, Action.EXECUTE, AutomationType.INTERNAL) < usage) {
-                progresses[i] = 0;
-                return false;
-            }
+        int operations = operationsPerTick();
+        operations = limitBy(operations, input.getCount(), neededItems);
+        operations = limitBy(operations, chemical.getAmount(), neededChemical);
+        operations = chemicalOutputCapacity(outputTank, output, operations);
+        operations = beginOperations(i, operations);
+        if (operations <= 0) {
+            return false;
         }
-        progresses[i] += operationsPerTick();
+
+        progresses[i] += 1;
         if (progresses[i] >= getTicksRequired()) {
             progresses[i] = 0;
-            inputTank.extract(neededChemical, Action.EXECUTE, AutomationType.INTERNAL);
-            itemInputs[i].shrinkStack((int) neededItems, Action.EXECUTE);
-            outputTanks[i].insert(output.copy(), Action.EXECUTE, AutomationType.INTERNAL);
+            inputTank.extract(neededChemical * operations, Action.EXECUTE, AutomationType.INTERNAL);
+            itemInputs[i].shrinkStack((int) (neededItems * operations), Action.EXECUTE);
+            outputTank.insert(output.copyWithAmount(output.getAmount() * operations),
+                    Action.EXECUTE, AutomationType.INTERNAL);
         }
         return true;
     }
@@ -863,30 +955,31 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
         }
         long neededItems = recipe.getItemInput().getNeededAmount(input);
         long neededChemical = recipe.getChemicalInput().getNeededAmount(chemical);
-        if (neededItems <= 0 || neededChemical <= 0
-                || input.getCount() < neededItems || chemical.getAmount() < neededChemical) {
+        if (neededItems <= 0 || neededChemical <= 0) {
             progresses[i] = 0;
             return false;
         }
         ItemStack output = recipe.getOutput(input, chemical).copy();
-        if (output.isEmpty()
-                || !itemOutputs[i].insertItem(output.copy(), Action.SIMULATE, AutomationType.INTERNAL).isEmpty()) {
+        if (output.isEmpty()) {
             progresses[i] = 0;
             return false;
         }
-        if (!creativeMode()) {
-            long usage = energyContainer.getEnergyPerTick();
-            if (energyContainer.extract(usage, Action.EXECUTE, AutomationType.INTERNAL) < usage) {
-                progresses[i] = 0;
-                return false;
-            }
+        int operations = operationsPerTick();
+        operations = limitBy(operations, input.getCount(), neededItems);
+        operations = limitBy(operations, chemical.getAmount(), neededChemical);
+        operations = itemOutputCapacity(itemOutputs[i], output, operations);
+        operations = beginOperations(i, operations);
+        if (operations <= 0) {
+            return false;
         }
-        progresses[i] += operationsPerTick();
+
+        progresses[i] += 1;
         if (progresses[i] >= getTicksRequired()) {
             progresses[i] = 0;
-            inputTank.extract(neededChemical, Action.EXECUTE, AutomationType.INTERNAL);
-            itemInputs[i].shrinkStack((int) neededItems, Action.EXECUTE);
-            itemOutputs[i].insertItem(output.copy(), Action.EXECUTE, AutomationType.INTERNAL);
+            inputTank.extract(neededChemical * operations, Action.EXECUTE, AutomationType.INTERNAL);
+            itemInputs[i].shrinkStack((int) (neededItems * operations), Action.EXECUTE);
+            itemOutputs[i].insertItem(output.copyWithCount(output.getCount() * operations),
+                    Action.EXECUTE, AutomationType.INTERNAL);
         }
         return true;
     }

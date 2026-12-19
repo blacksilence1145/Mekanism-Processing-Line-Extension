@@ -3,7 +3,11 @@ package com.mppl.content;
 import mekanism.api.Upgrade;
 import mekanism.common.block.attribute.Attribute;
 import mekanism.common.registration.impl.BlockRegistryObject;
+import mekanism.common.tile.interfaces.IUpgradeTile;
+import net.minecraft.network.chat.Component;
 
+import java.lang.reflect.Method;
+import java.util.List;
 import java.util.function.Supplier;
 
 /**
@@ -32,6 +36,30 @@ public final class MekTierCompat {
     /** MEKE 创造升级（ExtraUpgrade.CREATIVE）；未装 MEKE 时为 null。 */
     public static Upgrade creativeUpgrade() {
         return CREATIVE;
+    }
+
+    /**
+     * 若升级是 MEKE 的 STACK / CREATIVE，则调用 MEKE 的 ExtraUpgradeUtils.getExpScaledInfo
+     * 生成与原版 MEKE 工厂一致的提示行（例如 8 级堆叠 → “并行 256x”）。
+     * 其它升级原样返回；MEKE 缺失/反射失败时也不影响基础提示。
+     */
+    public static List<Component> extraUpgradeInfo(List<Component> info, IUpgradeTile tile, Upgrade upgrade) {
+        if (upgrade != STACK && upgrade != CREATIVE) {
+            return info;
+        }
+        try {
+            Class<?> utils = Class.forName("com.jerry.mekextras.common.util.ExtraUpgradeUtils");
+            Method method = utils.getMethod("getExpScaledInfo", List.class, IUpgradeTile.class, Upgrade.class);
+            Object result = method.invoke(null, info, tile, upgrade);
+            if (result instanceof List<?> list) {
+                @SuppressWarnings("unchecked")
+                List<Component> cast = (List<Component>) list;
+                return cast;
+            }
+        } catch (Throwable ignored) {
+            // MEKE 不可用或版本无此方法：保留基础提示行。
+        }
+        return info;
     }
 
     private static Upgrade resolveUpgrade(String field) {

@@ -61,6 +61,12 @@ public final class MPPLCommonEvents {
     private static BlockPos plasmaFactoryPos;
     private static BlockPos reprocessingPos;
     private static BlockPos mekeFactoryPos;
+    private static BlockPos stackProbePos;
+    private static boolean stackProbeSupported;
+    private static int stackProbeInstalled;
+    private static int stackProbeExpectedOps;
+    private static long stackProbeExpectedOutput;
+    private static String stackProbeTooltip = "";
     private static BlockPos nativeWasherPos;
     private static BlockPos redstonePos;
     private static BlockPos sortingPos;
@@ -624,6 +630,83 @@ public final class MPPLCommonEvents {
                 MPPLMod.LOGGER.warn("[selftest] meke factory place failed: {}", error.toString());
             }
 
+            // MEKE INFINITE 等离子化工厂：直接验证 TOKAMAK 的 STACK 支持、提示行与批量处理
+            try {
+                var tokamakFactories = MPPLRegistration.FACTORY_MACHINES.get(com.mppl.content.FactorySeries.TOKAMAK);
+                if (ExtractingTier.INFINITE.hasTileEntity() && tokamakFactories != null
+                        && tokamakFactories.containsKey(ExtractingTier.INFINITE)) {
+                    stackProbePos = testPos.offset(32, 0, 0);
+                    testLevel.setBlockAndUpdate(stackProbePos,
+                            tokamakFactories.get(ExtractingTier.INFINITE).get().defaultBlockState());
+                    if (testLevel.getBlockEntity(stackProbePos) instanceof TileEntityLeachingFactory probe) {
+                        mekanism.api.Upgrade stackUpgrade = com.mppl.content.MekTierCompat.stackUpgrade();
+                        if (stackUpgrade != null) {
+                            stackProbeSupported = probe.getComponent().supports(stackUpgrade);
+                            probe.getComponent().addUpgrades(stackUpgrade, 8);
+                            probe.recalculateUpgrades(stackUpgrade);
+                            stackProbeInstalled = probe.getComponent().getUpgrades(stackUpgrade);
+                            stackProbeTooltip = probe.getInfo(stackUpgrade).stream()
+                                    .map(net.minecraft.network.chat.Component::getString)
+                                    .collect(java.util.stream.Collectors.joining(" | "));
+                            var recipe = ProcessingRecipeCache.all(MPPLRegistration.PLASMA_IONIZING_TYPE.get()).stream()
+                                    .filter(r -> r.chemicalOutput().isPresent() && r.chemicalInput().isPresent()
+                                            && r.itemInput().getRepresentations().stream()
+                                                    .anyMatch(st -> !st.isEmpty()
+                                                            && st.getItem() != net.minecraft.world.item.Items.BARRIER)
+                                            && r.chemicalInput().get().getRepresentations().stream()
+                                                    .anyMatch(st -> !st.isEmpty()))
+                                    .findFirst().orElse(null);
+                            if (recipe != null) {
+                                ItemStack inputRep = firstUsable(recipe.itemInput().getRepresentations());
+                                long itemPerOp = recipe.itemInput().getNeededAmount(inputRep);
+                                ChemicalStack chemRep = recipe.chemicalInput().get().getRepresentations().stream()
+                                        .filter(st -> !st.isEmpty()).findFirst().orElse(ChemicalStack.EMPTY);
+                                long chemPerOp = recipe.chemicalInput().get().getNeededAmount(chemRep);
+                                ChemicalStack outRep = recipe.chemicalOutput().get();
+                                long outPerOp = outRep.getAmount();
+                                int ops = 256;
+                                if (itemPerOp > 0) {
+                                    ops = (int) Math.min(ops, probe.getItemInputs()[0].getLimit(inputRep) / itemPerOp);
+                                }
+                                if (chemPerOp > 0) {
+                                    ops = (int) Math.min(ops, probe.inputTank.getCapacity() / chemPerOp);
+                                }
+                                if (outPerOp > 0) {
+                                    ops = (int) Math.min(ops, probe.getOutputTanks()[0].getCapacity() / outPerOp);
+                                }
+                                long usage = probe.getEnergyContainer().getEnergyPerTick();
+                                if (usage > 0) {
+                                    ops = (int) Math.min(ops, probe.getEnergyContainer().getMaxEnergy() / usage);
+                                }
+                                for (var slot : probe.getItemInputs()) {
+                                    slot.setStack(ItemStack.EMPTY);
+                                }
+                                for (var tank : probe.getOutputTanks()) {
+                                    tank.setEmpty();
+                                }
+                                probe.inputTank.setEmpty();
+                                if (probe.fluidTank != null) {
+                                    probe.fluidTank.setEmpty();
+                                }
+                                if (ops > 0) {
+                                    probe.getItemInputs()[0].setStack(inputRep.copyWithCount((int) (itemPerOp * ops)));
+                                    probe.inputTank.setStack(chemRep.copyWithAmount(chemPerOp * ops));
+                                    probe.getEnergyContainer().setEnergy(probe.getEnergyContainer().getMaxEnergy());
+                                    stackProbeExpectedOps = ops;
+                                    stackProbeExpectedOutput = outPerOp * ops;
+                                }
+                            }
+                            MPPLMod.LOGGER.info(
+                                    "[selftest] stack probe support={} installed={} ops={} expectedOutput={} tooltip=[{}]",
+                                    stackProbeSupported, stackProbeInstalled,
+                                    stackProbeExpectedOps, stackProbeExpectedOutput, stackProbeTooltip);
+                        }
+                    }
+                }
+            } catch (Throwable error) {
+                MPPLMod.LOGGER.warn("[selftest] stack probe seed failed: {}", error.toString());
+            }
+
             // #4 额外槽分类自检：确认 EXTRA 已注册（GUI 里显示为黄色「额外」）
             if (testLevel.getBlockEntity(stellaratorPos) instanceof TileEntityMiniatureStellarator extraProbe) {
                 MPPLMod.LOGGER.info("[selftest] extra slot {}", extraProbe.describeExtraSlotConfig());
@@ -930,7 +1013,7 @@ public final class MPPLCommonEvents {
         testTicks++;
         // 新工厂的储能较短（再处理工厂 = 并行数 × 40000 J）：自检期间每 tick 补满能量，模拟外部持续供电
         if (testTicks < CHECK_AT_TICK) {
-            for (BlockPos pos : new BlockPos[]{highEnergyPos, plasmaFactoryPos, reprocessingPos}) {
+            for (BlockPos pos : new BlockPos[]{highEnergyPos, plasmaFactoryPos, reprocessingPos, stackProbePos}) {
                 if (pos != null && testLevel.getBlockEntity(pos) instanceof TileEntityLeachingFactory refill) {
                     refill.getEnergyContainer().setEnergy(refill.getEnergyContainer().getMaxEnergy());
                 }
@@ -1151,6 +1234,17 @@ public final class MPPLCommonEvents {
                 MPPLMod.LOGGER.info("[selftest] MEKE factory upgrades supported stack={} creative={} tier={}",
                         stack, creative, mekeTile.extractingTier());
             }
+            if (stackProbePos != null && testLevel.getBlockEntity(stackProbePos) instanceof TileEntityLeachingFactory stackTile) {
+                ChemicalStack output = stackTile.getOutputTanks().length > 0
+                        ? stackTile.getOutputTanks()[0].getStack() : ChemicalStack.EMPTY;
+                boolean pass = stackProbeSupported && stackProbeInstalled == 8 && stackProbeExpectedOps == 256
+                        && output.getAmount() == stackProbeExpectedOutput
+                        && stackProbeTooltip.contains("256");
+                MPPLMod.LOGGER.info(
+                        "[selftest] stack batch {} supported={} installed={} ops={} output={} expected={} tooltip=[{}]",
+                        pass ? "PASS" : "FAIL", stackProbeSupported, stackProbeInstalled,
+                        stackProbeExpectedOps, output, stackProbeExpectedOutput, stackProbeTooltip);
+            }
         } catch (Throwable error) {
             MPPLMod.LOGGER.warn("[selftest] new factory check failed: {}", error.toString());
         }
@@ -1243,7 +1337,7 @@ public final class MPPLCommonEvents {
     }
 
     /** 自检结束（含客户端 GUI 窗口）后清理测试方块 */    private static void cleanup() {
-        for (BlockPos pos : new BlockPos[]{testPos, ionizerPos, stellaratorPos, highEnergyPos, plasmaFactoryPos, reprocessingPos, mekeFactoryPos,
+        for (BlockPos pos : new BlockPos[]{testPos, ionizerPos, stellaratorPos, highEnergyPos, plasmaFactoryPos, reprocessingPos, mekeFactoryPos, stackProbePos,
                 redstonePos, sortingPos, guiTestPos, guiTestPos2, guiTestPos3, guiTestPos4, guiTestPos5,
                 guiTestPos6, guiTestPos7}) {
             if (pos != null) {
@@ -1257,6 +1351,12 @@ public final class MPPLCommonEvents {
         plasmaFactoryPos = null;
         reprocessingPos = null;
         mekeFactoryPos = null;
+        stackProbePos = null;
+        stackProbeSupported = false;
+        stackProbeInstalled = 0;
+        stackProbeExpectedOps = 0;
+        stackProbeExpectedOutput = 0L;
+        stackProbeTooltip = "";
         redstonePos = null;
         sortingPos = null;
         guiTestPos = null;

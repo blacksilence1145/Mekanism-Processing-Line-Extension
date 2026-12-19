@@ -57,11 +57,31 @@ public final class MekRecipeOverrides {
             }
             String kind = matcher.group(2);
             String variant = matcher.group(3);
+            String ore = matcher.group(1);
+            if (!MPPLConfig.isOreEnabled(ore)) {
+                // 不在矿物辞典内的矿：保留来源模组原有配方，本模组不覆写、不注册。
+                continue;
+            }
+            long rawMultiplier = switch (kind) {
+                case "dust" -> MPPLConfig.enrichmentMultiplier();
+                case "clump" -> MPPLConfig.purificationMultiplier();
+                case "shard" -> MPPLConfig.injectionMultiplier();
+                case "slurry/dirty" -> MPPLConfig.dissolutionMultiplier();
+                default -> 1L;
+            };
             JsonElement element = entry.getValue();
             if (!element.isJsonObject()) {
                 continue;
             }
             JsonObject json = element.getAsJsonObject().deepCopy();
+            if (rawMultiplier <= 0L) {
+                // 系数为 0：移除原矿/粗矿/粗矿块配方，且不生成新配方；标记 signature 使
+                // alltheores 的平行重复配方一并移除。中间产物配方（from_shard/from_crystal 等）
+                // 不经过 TARGET，仍保留。
+                result.remove(id);
+                overriddenInputs.add(signature(json));
+                continue;
+            }
             if (!rewrite(json, kind, variant)) {
                 continue;
             }
@@ -226,6 +246,17 @@ public final class MekRecipeOverrides {
             if (ore == null || ore.isEmpty()) {
                 continue;
             }
+            if (!MPPLConfig.isOreEnabled(ore)) {
+                // 矿物辞典外的矿：保留来源模组原配方，本模组不注入/不覆写。
+                continue;
+            }
+            if (multiplier <= 0L) {
+                // 再处理系数为 0：移除原有再处理配方，且不再注入；污浊粉→粉这一步被禁用。
+                result.remove(id);
+                handled.add(ore);
+                count++;
+                continue;
+            }
             if (!json.has("chemical_input") || !json.get("chemical_input").isJsonObject()) {
                 continue;
             }
@@ -253,7 +284,7 @@ public final class MekRecipeOverrides {
         }
         for (String[] extra : EXTRA_REPROCESSING_ORES) {
             String ore = extra[0];
-            if (handled.contains(ore)) {
+            if (!MPPLConfig.isOreEnabled(ore) || multiplier <= 0L || handled.contains(ore)) {
                 continue;
             }
             ResourceLocation newId = ResourceLocation.fromNamespaceAndPath(OUR_NAMESPACE,

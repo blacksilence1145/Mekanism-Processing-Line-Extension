@@ -1,4 +1,14 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "gold"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "tokamak"
+    }
+  ],
   "type": "mekanism_processing_line_extension:plasma_ionizing",
   "chemical_input": {
     "amount": 10,

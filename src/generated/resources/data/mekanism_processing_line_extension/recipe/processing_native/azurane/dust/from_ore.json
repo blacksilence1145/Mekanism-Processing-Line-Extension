@@ -1,8 +1,16 @@
 {
   "neoforge:conditions": [
     {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "azurane"
+    },
+    {
       "type": "neoforge:mod_loaded",
       "modid": "adastraplanets"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "enrichment"
     }
   ],
   "type": "mekanism_processing_line_extension:tag_enriching",

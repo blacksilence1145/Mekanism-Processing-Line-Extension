@@ -1,6 +1,10 @@
 {
   "neoforge:conditions": [
     {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "tungsten"
+    },
+    {
       "type": "neoforge:or",
       "values": [
         {
@@ -12,6 +16,10 @@
           "modid": "neoecoae"
         }
       ]
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "injection"
     }
   ],
   "type": "mekanism_processing_line_extension:tag_injecting",

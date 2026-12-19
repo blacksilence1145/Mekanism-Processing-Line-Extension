@@ -1,4 +1,14 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "osmium"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "leaching"
+    }
+  ],
   "type": "mekanism_processing_line_extension:leaching",
   "chemical_input": {
     "amount": 200,

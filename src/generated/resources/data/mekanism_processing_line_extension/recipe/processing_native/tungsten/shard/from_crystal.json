@@ -1,6 +1,10 @@
 {
   "neoforge:conditions": [
     {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "tungsten"
+    },
+    {
       "type": "neoforge:or",
       "values": [
         {
