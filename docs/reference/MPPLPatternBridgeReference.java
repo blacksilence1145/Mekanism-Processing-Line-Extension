@@ -10,7 +10,7 @@ import net.minecraft.nbt.CompoundTag;
 import java.util.List;
 
 /**
- * REFERENCE SKELETON for Mek-Energistics 3.1.0 bridge authors. This file is documentation,
+ * REFERENCE SKELETON for Mek-Energistics bridge authors (3.1.0+ / 4.0.0-beta1). This file is documentation,
  * not compiled into the MPPL jar. The AE2/ME pattern-item and terminal UI parts are intentionally
  * omitted; their APIs belong to AE2/ME and are added in the Mek-Energistics repository.
  */

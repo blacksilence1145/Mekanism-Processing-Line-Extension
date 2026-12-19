@@ -1,13 +1,13 @@
-# Mek-Energistics 3.1.0 适配与公共 API 参考实现
+# Mek-Energistics 适配与公共 API 参考实现（3.1.0+ / 4.0.0-beta1）
 
-本文件是交给 Mek-Energistics（ME）作者的上游桥接参考说明。ME 原生 ME 工厂方块仍由 ME 上游注册；本模组负责：
+本文件是交给 Mek-Energistics（ME）作者的上游桥接参考说明。Mek-Energistics 4.0.0-beta1 因性能原因移除了上游 ME 工厂方块（下大单时会明显降低 TPS）；本模组不依赖 ME 工厂，只通过 `IMePatternAutomationHost` SPI 接入，因此该移除不影响本模组的兼容性。本模组负责：
 
 - 实现 `com.beipuo.mekenergistics.api.upgrade.IMePatternAutomationHost`（通过仅在 ME 存在时加载的 compat tile 子类）；
 - 在 `@Mod` 构造阶段用方块 ID 调 `MePatternAutomation.registerBlock(...)`；
 - 把四种工厂系列和三台单体机的 I/O 暴露给 ME 的样板自动化 SPI；
-- 发布 `com.mppl.api.v1` 公共 API（机器描述、I/O host、配方目录、配置快照），供 ME 做一键编码/样板终端/未来的 ME 原生变体桥接。
+- 发布 `com.mppl.api.v1` 公共 API（机器描述、I/O host、配方目录、配置快照），供 ME 做一键编码 / 样板终端接入。
 
-`mekenergistics` 在本模组 `neoforge.mods.toml` 中是 **optional** 依赖（`[3.1.0,)`）。ME 不存在时本模组仍加载，ME compat 类和 `IMePatternAutomationHost` 不会被加载。
+`mekenergistics` 在本模组 `neoforge.mods.toml` 中是 **optional** 依赖（`[3.1.0,)`）；当前兼容 3.1.0+ 与 4.0.0-beta1 的 SPI。ME 不存在时本模组仍加载，ME compat 类和 `IMePatternAutomationHost` 不会被加载。
 
 ## 本模组已经完成的 ME SPI 接入
 
@@ -123,6 +123,6 @@ if (!MPPLApi.isPatternSnapshotCurrent(patternTag)) {
 
 参考骨架见 [MPPLPatternBridgeReference.java](reference/MPPLPatternBridgeReference.java)。
 
-## 上游 ME 原生 ME 工厂
+## 上游 ME 工厂（4.0.0-beta1 已移除）
 
-ME 的原生 ME 工厂方块由 ME 的 `CompatMachineCatalog`、`MeMekanismMachine` 等代码注册（3.1.0 没有第三方工厂家族注册 API）。我们的 `MPPLApi.machines()`/`MachineDescriptor` 已准备好给上游读取系列、tier、blockId、processes；但注册 ME 命名空间的 ME 工厂变体必须由 ME 上游完成。
+Mek-Energistics 4.0.0-beta1 因性能原因移除了上游的 ME 工厂方块：在 3.1.0 中这些工厂通过 `CompatMachineCatalog`、`MeMekanismMachine` 等代码提供，4.0.0-beta1 起不再存在。此变更不影响本模组——我们的兼容层只依赖 `IMePatternAutomationHost` SPI 与升级卡注入，不依赖 ME 工厂方块。`MPPLApi.machines()` / `MachineDescriptor` / 配方目录仍可供 ME 或其它桥接方读取机器与配方信息。

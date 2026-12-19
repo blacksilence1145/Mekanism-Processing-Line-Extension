@@ -19,7 +19,7 @@ Minecraft 1.21.1 · NeoForge 21.1.266+ · Mekanism 10.7.19+
 | EvolvedMekanism | 1.3.0+ | 可选；EM 等级 |
 | EvolvedMekanismExtras | 1.2.2+ | 可选；EME 等级 |
 | JEI | 19.x | 可选；配方页 |
-| Mek-Energistics | 3.1.0+ | 可选；样板自动化 SPI 与公共 API |
+| Mek-Energistics | 3.1.0+（含 4.0.0-beta1） | 可选；样板自动化 SPI 与公共 API |
 | Invtweaks | 1.4.0+ | 可选；界面按钮兼容 |
 | AllTheOres / AllTheModium | — | 可选；对应矿石按 `mod_loaded` 条件加载 |
 | Ad Astra / Ad Astra Planets | — | 可选；戴斯、耐热金属、紫金与 23 种 Ad Astra Planets 矿 |
@@ -45,7 +45,7 @@ Minecraft 1.21.1 · NeoForge 21.1.266+ · Mekanism 10.7.19+
 | **自动平分** | GUI 内提供「自动平分」标签页，按槽位平均分配矿词标签物品 |
 | **JEI** | 浸出、等离子化、高能反应等配方页；槽位、化学/流体 gauge、进度箭头与悬停用量与机器 GUI 一致 |
 | **KubeJS** | 支持 `event.custom` 自定义 `leaching`、`cracking` 与 `plasma_ionizing` 配方 |
-| **Mek-Energistics** | 可选接入 ME 3.1.0 的 `IMePatternAutomationHost`；样板供应、被动合成、输出接口三张升级卡可用；开放 `com.mppl.api.v1` 公共 API |
+| **Mek-Energistics** | 可选接入 Mek-Energistics 的 `IMePatternAutomationHost`（3.1.0+，含 4.0.0-beta1）；样板供应、被动合成、输出接口三张升级卡可用；开放 `com.mppl.api.v1` 公共 API |
 | **Invtweaks 兼容** | 在本模组的机器 GUI 中，将 Invtweaks 的外部整理/堆叠按钮放到 GUI 右上角外侧，避免遮挡进度箭头 |
 | **玩偶** | 创造栏内提供 `doll_658`–`doll_670` 共 13 个可含水静态玩偶 |
 
@@ -111,14 +111,14 @@ Ad Astra 与 Ad Astra Planets 矿种由本模组注册 Mek 原生五倍链中间
 
 ### Mek-Energistics（可选）
 
-安装 Mek-Energistics 3.1.0+ 时：
+安装 Mek-Energistics 3.1.0+（4.0.0-beta1 亦可）时：
 
 - 四套工厂系列与三台单体机通过 compat tile 实现 `IMePatternAutomationHost`，并自动注册样板供应器、被动合成、输出接口等升级卡；
 - tile ticker 使用 Mekanism 标准的 `TileEntityMekanism.tickServer` 静态注入，AE 供电与样板 I/O 可正常工作；
 - 提供 `com.mppl.api.v1` 公共 API：机器描述、host I/O、只读配方目录与配置快照；`MPPLMachineHost` 的忙碌查询为 `isMachineBusy()`（避免与 ME / AE2 的同名默认方法冲突）；
 - 详见 [Mek-Energistics 桥接文档](docs/mekenergistics-bridge.md)。
 
-ME 的原生 ME 工厂方块由 Mek-Energistics 上游注册；本模组只提供 SPI、API、tile 与兼容层。样板终端的一键编码、样板写入与过期样板检查属于 ME 侧桥接实现。
+Mek-Energistics 4.0.0-beta1 因性能原因移除了上游的 ME 工厂方块；本模组不依赖 ME 工厂，仍通过 SPI、API、tile 与兼容层接入，不受该变更影响。样板终端的一键编码、样板写入与过期样板检查属于 ME 侧桥接实现。
 
 ## KubeJS 自定义配方
 
