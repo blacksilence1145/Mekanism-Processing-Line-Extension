@@ -572,68 +572,96 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
      */
     private void sortInventory() {
         int columns = itemInputs.length;
-        Map<Item, Integer> totals = new LinkedHashMap<>();
-        Map<Item, ItemStack> prototypes = new LinkedHashMap<>();
+        // Group by item + components so stacks with different NBT never overwrite each other.
+        List<ItemStack> prototypes = new ArrayList<>();
+        List<Integer> totals = new ArrayList<>();
         for (InputInventorySlot slot : itemInputs) {
             ItemStack stack = slot.getStack();
             if (stack.isEmpty()) {
                 continue;
             }
-            totals.merge(stack.getItem(), stack.getCount(), Integer::sum);
-            prototypes.putIfAbsent(stack.getItem(), stack.copyWithCount(1));
+            int group = -1;
+            for (int i = 0; i < prototypes.size(); i++) {
+                if (ItemStack.isSameItemSameComponents(prototypes.get(i), stack)) {
+                    group = i;
+                    break;
+                }
+            }
+            if (group < 0) {
+                prototypes.add(stack.copyWithCount(1));
+                totals.add(stack.getCount());
+            } else {
+                totals.set(group, totals.get(group) + stack.getCount());
+            }
         }
-        if (totals.isEmpty()) {
+        int typeCount = prototypes.size();
+        if (typeCount == 0) {
+            return;
+        }
+        // Each type needs its own column range; if there are more types than columns, leave as-is.
+        if (typeCount > columns) {
             return;
         }
 
         ItemStack[] targets = new ItemStack[columns];
         Arrays.fill(targets, ItemStack.EMPTY);
-        List<Item> types = new ArrayList<>(totals.keySet());
-        int typeCount = types.size();
         for (int t = 0; t < typeCount; t++) {
-            Item item = types.get(t);
-            ItemStack prototype = prototypes.get(item);
-            int remaining = totals.get(item);
+            ItemStack prototype = prototypes.get(t);
+            int remaining = totals.get(t);
             int start = t * columns / typeCount;
             int end = (t + 1) * columns / typeCount;
             if (end <= start) {
-                end = Math.min(columns, start + 1);
+                return;
             }
-            // 组内平分：base + 前 rem 列各 +1
             int groupSize = end - start;
-            int base = remaining / groupSize;
-            int extra = remaining % groupSize;
-            for (int i = start; i < end && remaining > 0; i++) {
-                int want = base + (i - start < extra ? 1 : 0);
+            int totalCapacity = 0;
+            for (int i = start; i < end; i++) {
+                totalCapacity += capacity(itemInputs[i], prototype);
+            }
+            // If this group cannot fit, skip sorting entirely: keeping the current layout is
+            // always better than dropping items.
+            if (remaining > totalCapacity) {
+                return;
+            }
+            // Recipes such as 3 raw ore -> 2x output need their input stack kept together.
+            // Never split a bulk ingredient below its per-operation amount.
+            int batchSize = sortBatchSize(prototype);
+            int fullBatches = remaining / batchSize;
+            int remainder = remaining % batchSize;
+            int baseBatches = fullBatches / groupSize;
+            int extraBatches = fullBatches % groupSize;
+            int[] counts = new int[groupSize];
+            for (int i = 0; i < groupSize; i++) {
+                counts[i] = (baseBatches + (i < extraBatches ? 1 : 0)) * batchSize;
+            }
+            if (remainder > 0) {
+                // Keep the leftovers with a slot that has room; they wait for the next input.
+                boolean placed = false;
+                for (int i = groupSize - 1; i >= 0; i--) {
+                    if (counts[i] + remainder <= capacity(itemInputs[start + i], prototype)) {
+                        counts[i] += remainder;
+                        placed = true;
+                        break;
+                    }
+                }
+                if (!placed) {
+                    return;
+                }
+            }
+            for (int i = 0; i < groupSize; i++) {
+                int want = counts[i];
                 if (want <= 0) {
                     continue;
                 }
-                int limit = capacity(itemInputs[i], prototype);
-                int give = Math.min(limit, Math.min(want, remaining));
-                if (give <= 0) {
-                    continue;
+                if (want > capacity(itemInputs[start + i], prototype)) {
+                    return;
                 }
-                targets[i] = prototype.copyWithCount(give);
-                remaining -= give;
-            }
-            // 组内没放下（列容量不足）→ 摊到任意空余列
-            for (int i = 0; i < columns && remaining > 0; i++) {
-                if (!targets[i].isEmpty() && targets[i].getItem() != item) {
-                    continue;
+                ItemStack target = prototype.copyWithCount(want);
+                // Guard against silent truncation above the vanilla stack limit.
+                if (target.getCount() != want) {
+                    return;
                 }
-                int current = targets[i].isEmpty() ? 0 : targets[i].getCount();
-                int give = Math.min(capacity(itemInputs[i], prototype) - current, remaining);
-                if (give <= 0) {
-                    continue;
-                }
-                targets[i] = prototype.copyWithCount(current + give);
-                remaining -= give;
-            }
-            // 仍然放不下（理论上不会发生）：并入组末列，绝不丢物品
-            if (remaining > 0) {
-                int i = Math.max(start, end - 1);
-                int current = targets[i].isEmpty() ? 0 : targets[i].getCount();
-                targets[i] = prototype.copyWithCount(current + remaining);
+                targets[start + i] = target;
             }
         }
 
@@ -645,7 +673,52 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
     }
 
     private static int capacity(InputInventorySlot slot, ItemStack stack) {
-        return Math.max(1, Math.min(slot.getLimit(stack), stack.getMaxStackSize()));
+        // Capacity slots can exceed the vanilla stack limit (e.g. 4096). Use the slot's own
+        // limit; clamping back to stack.getMaxStackSize() forced thousands of items into a
+        // single slot past its capacity during auto-sort, which silently discarded the excess.
+        return Math.max(1, slot.getLimit(stack));
+    }
+
+    /**
+     * Auto-sort must keep enough items together for recipes that consume more than one input
+     * (e.g. 3 raw ore per operation). Use the largest needed amount among matching recipes.
+     */
+    private int sortBatchSize(ItemStack stack) {
+        long max = 1L;
+        switch (factorySeries()) {
+            case LEACHING -> {
+                for (ExtractingRecipe recipe : ExtractingRecipeCache.all()) {
+                    if (recipe.itemInput().testType(stack)) {
+                        max = Math.max(max, recipe.itemInput().getNeededAmount(stack));
+                    }
+                }
+            }
+            case STELLARATOR -> {
+                for (ProcessingRecipe recipe : ProcessingRecipeCache.all(MPPLRegistration.CRACKING_TYPE.get())) {
+                    if (recipe.itemInput().testType(stack)) {
+                        max = Math.max(max, recipe.itemInput().getNeededAmount(stack));
+                    }
+                }
+            }
+            case TOKAMAK -> {
+                for (ProcessingRecipe recipe : ProcessingRecipeCache.all(MPPLRegistration.PLASMA_IONIZING_TYPE.get())) {
+                    if (recipe.itemInput().testType(stack)) {
+                        max = Math.max(max, recipe.itemInput().getNeededAmount(stack));
+                    }
+                }
+            }
+            case REPROCESSING -> {
+                for (var recipe : ReprocessingRecipeCache.all()) {
+                    try {
+                        if (recipe.getItemInput().testType(stack)) {
+                            max = Math.max(max, recipe.getItemInput().getNeededAmount(stack));
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+        }
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(1L, max));
     }
 
     /** 处理第 i 个并行列 */
