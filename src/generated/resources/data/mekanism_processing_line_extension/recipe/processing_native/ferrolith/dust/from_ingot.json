@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "ferrolith"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "adastraplanets"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_crushing",
+  "input": {
+    "count": 1,
+    "tag": "c:ingots/ferrolith"
+  },
+  "output": {
+    "count": 1,
+    "tag": "c:dusts/ferrolith"
+  },
+  "scale": "none"
+}

@@ -1,0 +1,26 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "obscurex"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "adastraplanets"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "enrichment"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_enriching",
+  "input": {
+    "count": 3,
+    "tag": "c:raw_materials/obscurex"
+  },
+  "output": {
+    "count": 2,
+    "tag": "c:dusts/obscurex"
+  },
+  "scale": "enrichment"
+}

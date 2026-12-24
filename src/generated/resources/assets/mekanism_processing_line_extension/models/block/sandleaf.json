@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "mekanism_processing_line_extension:block/sandleaf"
+  }
+}

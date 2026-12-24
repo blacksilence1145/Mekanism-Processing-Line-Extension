@@ -1,0 +1,27 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "cordium"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "adastraplanets"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_injecting",
+  "chemical_input": {
+    "amount": 1,
+    "chemical": "mekanism:hydrogen_chloride"
+  },
+  "item_input": {
+    "count": 1,
+    "tag": "c:crystals/cordium"
+  },
+  "output": {
+    "count": 1,
+    "tag": "c:shards/cordium"
+  },
+  "per_tick_usage": true,
+  "scale": "none"
+}

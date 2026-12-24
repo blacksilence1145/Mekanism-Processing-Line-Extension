@@ -1,0 +1,42 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ABC",
+    "DEF",
+    "GHI"
+  ],
+  "key": {
+    "A": {
+      "item": "mekanism:alloy_atomic"
+    },
+    "B": {
+      "item": "mekanism:ultimate_control_circuit"
+    },
+    "C": {
+      "item": "mekanism:alloy_atomic"
+    },
+    "D": {
+      "item": "mekanism:basic_fluid_tank"
+    },
+    "E": {
+      "item": "mekanism_processing_line_extension:tungstensteel_casing"
+    },
+    "F": {
+      "item": "mekanism:basic_chemical_tank"
+    },
+    "G": {
+      "item": "mekanism:alloy_atomic"
+    },
+    "H": {
+      "item": "mekanism:ultimate_control_circuit"
+    },
+    "I": {
+      "item": "mekanism:alloy_atomic"
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:chemical_leaching_chamber"
+  }
+}

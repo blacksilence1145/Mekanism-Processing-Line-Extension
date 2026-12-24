@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "mekanism_processing_line_extension:block/dense_vesperine_dust"
+  }
+}

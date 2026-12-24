@@ -1,0 +1,24 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "deepsilver"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "eternal_starlight"
+    }
+  ],
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "cookingtime": 100,
+  "experience": 0.35,
+  "ingredient": {
+    "count": 1,
+    "tag": "c:dusts/deepsilver"
+  },
+  "result": {
+    "count": 1,
+    "id": "eternal_starlight:deepsilver_ingot"
+  }
+}

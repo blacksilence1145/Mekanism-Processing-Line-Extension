@@ -1,0 +1,26 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "deepsilver"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "eternal_starlight"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "enrichment"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_enriching",
+  "input": {
+    "count": 3,
+    "tag": "c:raw_materials/deepsilver"
+  },
+  "output": {
+    "count": 2,
+    "tag": "c:dusts/deepsilver"
+  },
+  "scale": "enrichment"
+}

@@ -1,0 +1,81 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+issueTrackerURL = "https://example.invalid/mekanism_processing_line_extension/issues"
+
+[[mods]]
+modId="mekanism_processing_line_extension"
+version = "1.0.0-release"
+displayName="Mekanism: Processing Line Extension"
+logoFile="logo.png"
+authors = "WSQ"
+description = '''通用机械：倍矿产线（Mekanism: Processing Line Extension）。
+
+在 Mekanism 倍矿体系基础上提供：
+- 五套各最多 17 级的工厂系列（浸出、高能反应、等离子化、再处理、研磨）与五台单体机，以及 3×3×3 大型化学品异步处理工厂；
+- 5×2×3 集成矿物处理系统：10 个真实机器槽、5 条原矿入口路线、正背面固定端口与只读中间物品槽，U 形链 GUI 支持机器槽原位切换和 9×n 可滚动输出缓存；
+- 最多 56 种矿石定义（按来源模组加载），默认最高 3250 倍；钨、钴、钨钢与砂叶系列独立注册；钴矿与深层钴矿生成并接入矿辞，钨钢使用通用 `tungstensteel` 矿辞；
+- 砂叶研磨与致密粉方块倍矿；浸出、仿星器、托卡马克、再处理机器与集成矿物处理系统支持化学品升级；
+- 可选的 Mystical Agriculture 砂叶/钨作物联动、Mek-Energistics 样板自动化与公共 API。
+
+部分倍率、能耗、储罐容量与集成机输出缓存行数可在配置中调整。
+'''
+
+[[dependencies.mekanism_processing_line_extension]]
+modId="neoforge"
+type = "required"
+versionRange = "[21.1,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.mekanism_processing_line_extension]]
+modId="minecraft"
+type = "required"
+versionRange = "[1.21.1]"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.mekanism_processing_line_extension]]
+modId="mekanism"
+type = "required"
+versionRange = "[10.7.19,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.mekanism_processing_line_extension]]
+modId="mekmm"
+type = "required"
+versionRange = "[1.4.2,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.mekanism_processing_line_extension]]
+modId="mekanismelements"
+type = "required"
+versionRange = "[3.0,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.mekanism_processing_line_extension]]
+modId="mekanism_extras"
+type = "optional"
+versionRange = "[1.4.1,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.mekanism_processing_line_extension]]
+modId="mekenergistics"
+type = "optional"
+versionRange = "[3.1.0,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.mekanism_processing_line_extension]]
+modId="mysticalagriculture"
+type = "optional"
+versionRange = "[8.0.30,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[mixins]]
+config="mekanism_processing_line_extension.mixins.json"

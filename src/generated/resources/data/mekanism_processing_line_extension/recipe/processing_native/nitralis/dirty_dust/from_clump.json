@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "nitralis"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "adastraplanets"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_crushing",
+  "input": {
+    "count": 1,
+    "tag": "c:clumps/nitralis"
+  },
+  "output": {
+    "count": 1,
+    "tag": "c:dirty_dusts/nitralis"
+  },
+  "scale": "none"
+}

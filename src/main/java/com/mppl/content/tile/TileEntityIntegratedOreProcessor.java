@@ -1,0 +1,1628 @@
+package com.mppl.content.tile;
+
+import com.mppl.MPPLConfig;
+import com.mppl.MPPLCommonEvents;
+import com.mppl.content.ExtractingTier;
+import com.mppl.content.FactorySeries;
+import com.mppl.content.MekTierCompat;
+import com.mppl.inventory.slot.IntegratedSlot;
+import com.mppl.recipe.integrated.IntegratedOrePlan;
+import com.mppl.registration.MPPLRegistration;
+import com.mppl.util.MPPLUpgradeHelper;
+import mekanism.api.Action;
+import mekanism.api.AutomationType;
+import mekanism.api.IContentsListener;
+import mekanism.api.MekanismAPI;
+import mekanism.api.RelativeSide;
+import mekanism.api.Upgrade;
+import mekanism.api.chemical.BasicChemicalTank;
+import mekanism.api.chemical.Chemical;
+import mekanism.api.chemical.ChemicalStack;
+import mekanism.api.chemical.IChemicalHandler;
+import mekanism.api.chemical.IChemicalTank;
+import mekanism.api.energy.IStrictEnergyHandler;
+import mekanism.api.fluid.IExtendedFluidTank;
+import mekanism.api.inventory.IInventorySlot;
+import mekanism.common.capabilities.Capabilities;
+import mekanism.common.capabilities.energy.MachineEnergyContainer;
+import mekanism.common.capabilities.holder.chemical.ChemicalTankHelper;
+import mekanism.common.capabilities.holder.chemical.IChemicalTankHolder;
+import mekanism.common.capabilities.holder.energy.EnergyContainerHelper;
+import mekanism.common.capabilities.holder.energy.IEnergyContainerHolder;
+import mekanism.common.capabilities.holder.fluid.FluidTankHelper;
+import mekanism.common.capabilities.holder.fluid.IFluidTankHolder;
+import mekanism.common.capabilities.holder.slot.IInventorySlotHolder;
+import mekanism.common.capabilities.holder.slot.InventorySlotHelper;
+import mekanism.common.content.blocktype.BlockType;
+import mekanism.common.integration.energy.EnergyCompatUtils;
+import mekanism.common.inventory.container.MekanismContainer;
+import mekanism.common.inventory.container.slot.ContainerSlotType;
+import mekanism.common.inventory.container.sync.SyncableFluidStack;
+import mekanism.common.inventory.container.sync.SyncableInt;
+import mekanism.common.inventory.container.sync.SyncableItemStack;
+import mekanism.common.inventory.container.sync.SyncableLong;
+import mekanism.common.inventory.container.sync.chemical.SyncableChemicalStack;
+import mekanism.common.inventory.slot.EnergyInventorySlot;
+import mekanism.common.lib.transmitter.TransmissionType;
+import mekanism.common.registries.MekanismBlocks;
+import mekanism.common.registries.MekanismItems;
+import mekanism.common.tile.component.TileComponentConfig;
+import mekanism.common.tile.component.TileComponentEjector;
+import mekanism.common.tile.component.config.ConfigInfo;
+import mekanism.common.tile.component.config.DataType;
+import mekanism.common.tile.interfaces.IBoundingBlock;
+import mekanism.common.tile.prefab.TileEntityConfigurableMachine;
+import mekanism.common.util.MekanismUtils;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.capabilities.BlockCapability;
+import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.items.IItemHandler;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * 集成矿物处理系统：把从托卡马克/浸出/溶解/压射/提纯入口到粉碎机的线性倍矿链装进一台 5×2×3 机器。
+ *
+ * <p>模块槽只读机型与工厂等级提供基础并行数；模块自身的升级不读取。所有阶段共享一体机的速度、
+ * 并行、创造和能量升级。机器本身不向控制器暴露对外资源能力，物品/化学品/流体/能量全部走
+ * 背面与正面的固定端口。</p>
+ */
+public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMachine implements IBoundingBlock {
+
+    public static final int MODULE_COUNT = 10;
+    public static final int STAGE_COUNT = 10;
+    public static final int EXTERNAL_CHEMICAL_COUNT = 6;
+    public static final int EXTERNAL_FLUID_COUNT = 2;
+    public static final int INTERMEDIATE_ITEM_COUNT = 6;
+    /** 单个成品槽容量（U 形链末端单槽和 9×n 输出缓存区的每个槽都一样）。 */
+    public static final int FINAL_OUTPUT_LIMIT = 32768;
+    private static final int OUTPUT_BUFFER_LIMIT = 4096;
+    /** 9×n 输出缓存区的列数。 */
+    public static final int OUTPUT_BUFFER_COLUMNS = 9;
+    /** 输出缓存区每次显示的固定行数（其余行用鼠标滚轮滚动）。 */
+    public static final int OUTPUT_BUFFER_VISIBLE_ROWS = 2;
+    /** 输出缓存区行数 n 的配置边界。 */
+    public static final int OUTPUT_BUFFER_MIN_ROWS = 6;
+    public static final int OUTPUT_BUFFER_MAX_ROWS = 1024;
+
+    public static final int GUI_WIDTH = 300;
+    public static final int GUI_HEIGHT = 235;
+    public static final int PLAYER_INVENTORY_TOP = 153;
+
+    public static final int ORE_INPUT_X = 9;
+    public static final int ORE_INPUT_Y = 41;
+    public static final int FLUORITE_SLOT_X = 109;
+    public static final int FLUORITE_SLOT_Y = 20;
+    /** U 形链末端的单个蓝色成品输出槽（下排整体左移半列后，紧邻输电口右侧）。 */
+    public static final int FINAL_OUTPUT_X = 34;
+    public static final int FINAL_OUTPUT_Y = 79;
+    /** 绿色输电口：固定在矿输入槽正下方，不参与下排的水平错开。 */
+    public static final int ENERGY_SLOT_X = 9;
+    public static final int ENERGY_SLOT_Y = 79;
+    public static final int ENERGY_BAR_X = 288;
+    public static final int ENERGY_BAR_Y = 24;
+    public static final int ENERGY_BAR_HEIGHT = 90;
+
+    /** 9×n 输出缓存区的左上角；9 列固定、每次显示 2 行，行数由配置控制。 */
+    public static final int OUTPUT_BUFFER_X = (GUI_WIDTH - 9 * 18) / 2;
+    public static final int OUTPUT_BUFFER_Y = 114;
+    /** 上/下产物缓存的纵向位置（物品 18px，化学品 gauge 28px 且居中）。 */
+    public static final int TOP_ROW_ITEM_Y = 41;
+    public static final int TOP_ROW_CHEM_Y = 35;
+    public static final int BOTTOM_ROW_ITEM_Y = 79;
+    public static final int BOTTOM_ROW_CHEM_Y = 73;
+    /** 上/下催化剂带的纵向位置；顶部 bar 共用 y=29 的基线（第 4 步两条下 bar 同基线）。 */
+    public static final int TOP_CATALYST_Y = 29;
+    public static final int TOP_CATALYST_ITEM_Y = 20;
+    public static final int TOP_CATALYST_STACKED_TOP_Y = 24;
+    public static final int TOP_CATALYST_STACKED_BOTTOM_Y = 29;
+    public static final int BOTTOM_CATALYST_Y = 105;
+
+    /**
+     * 各阶段产物缓存（1=plasma ... 9=clump, 10=链末端成品单槽）的最左侧 x。
+     * 下排 6-10 相对上排 1-5 左移 25px，形成半格错位，让 INSTALLING 箭头指向缓存 6。
+     */
+    public static final int[] STAGE_PRODUCT_X = {60, 109, 159, 209, 260, 235, 184, 134, 84, 34};
+    /** 各阶段产物缓存的 y；化学品 gauge 与相邻物品槽垂直居中。 */
+    public static final int[] STAGE_PRODUCT_Y = {35, 41, 41, 41, 35, 73, 79, 79, 79, 79};
+    /** 各阶段机器槽的最左侧 x；机器模式下就地替换同阶段产物槽。 */
+    public static final int[] STAGE_MACHINE_X = {60, 109, 159, 209, 260, 235, 184, 134, 84, 34};
+    /** 各阶段机器槽的 y；化学品步骤取产物槽中线，和物品槽行对齐。 */
+    public static final int[] STAGE_MACHINE_Y = {41, 41, 41, 41, 41, 79, 79, 79, 79, 79};
+
+    public static final int STATUS_IDLE = 0;
+    public static final int STATUS_RUNNING = 1;
+    public static final int STATUS_INVALID_MODULES = 2;
+    public static final int STATUS_NO_RECIPE = 3;
+
+    public static final int[] INTERMEDIATE_STAGES = {2, 3, 4, 7, 8, 9};
+    private static final int[] ITEM_OUTPUT_STAGES = {2, 3, 4, 7, 8, 9};
+
+    private static final String NBT_TARGET = "TargetEntry";
+    private static final ResourceLocation LARGE_NUCLEOSYNTHESIZER = ResourceLocation.fromNamespaceAndPath(
+            "mekmm", "large_antiprotonic_nucleosynthesizer");
+
+    private static final long EXTERNAL_CHEMICAL_CAPACITY = 3_240_000L;
+    private static final long INTERNAL_CHEMICAL_CAPACITY = 3_240_000L;
+    private static final int EXTERNAL_FLUID_CAPACITY = 3_240_000;
+    private static final int ORE_LIMIT = 32768;
+    private static final int FLUORITE_LIMIT = 32768;
+    private static final int INTERMEDIATE_LIMIT = 32768;
+    private static final int MODULE_LIMIT = 1;
+
+    private static final ResourceLocation[] EXTERNAL_CHEMICAL_IDS = {
+            ResourceLocation.fromNamespaceAndPath("mekanism", "antimatter"),
+            ResourceLocation.fromNamespaceAndPath("mekanismgenerators", "fusion_fuel"),
+            ResourceLocation.fromNamespaceAndPath("mekanismelements", "aqua_regia"),
+            ResourceLocation.fromNamespaceAndPath("mekanism", "sulfuric_acid"),
+            ResourceLocation.fromNamespaceAndPath("mekanism", "hydrogen_chloride"),
+            ResourceLocation.fromNamespaceAndPath("mekanism", "oxygen")
+    };
+
+    private IntegratedSlot[] moduleSlots;
+    private IntegratedSlot[] stageItemSlots;
+    private IntegratedSlot[] intermediateSlots;
+    private IntegratedSlot oreInputSlot;
+    private IntegratedSlot fluoriteSlot;
+    private IntegratedSlot[] outputSlots;
+    private EnergyInventorySlot energySlot;
+
+    private IChemicalTank[] externalChemicalTanks;
+    private Chemical[] externalChemicals;
+    private IChemicalTank[] internalChemicalTanks;
+    private IChemicalTank plasmaTank;
+    private IChemicalTank dirtySlurryTank;
+    private IChemicalTank cleanSlurryTank;
+    private IExtendedFluidTank[] externalFluidTanks;
+
+    private MachineEnergyContainer<TileEntityIntegratedOreProcessor> energyContainer;
+
+    private @Nullable IntegratedOrePlan.Plan plan;
+    private ItemStack targetEntry = ItemStack.EMPTY;
+    private int routeStart;
+    private int status = STATUS_IDLE;
+    private int[] stageProgress = new int[STAGE_COUNT + 1];
+    private int[] stageBatch = new int[STAGE_COUNT + 1];
+    private int[] stageProgressPercent = new int[STAGE_COUNT + 1];
+    private long lastSeenReloadGeneration = -1;
+
+    private IItemHandler orePortHandler;
+    private IItemHandler fluoritePortHandler;
+    private IItemHandler outputPortHandler;
+    private IChemicalHandler chemicalPortHandler;
+    private IFluidHandler fluidPortHandler;
+    private IStrictEnergyHandler energyPortHandler;
+
+    public TileEntityIntegratedOreProcessor(BlockPos pos, BlockState state) {
+        this(state.getBlock(), pos, state);
+    }
+
+    public TileEntityIntegratedOreProcessor(Block block, BlockPos pos, BlockState state) {
+        super(Holder.direct(block), pos, state);
+        this.targetEntry = ItemStack.EMPTY;
+        this.ejectorComponent = new TileComponentEjector(this);
+
+        List<IInventorySlot> inputs = new ArrayList<>();
+        if (moduleSlots != null) {
+            inputs.addAll(Arrays.asList(moduleSlots));
+        }
+        if (oreInputSlot != null) {
+            inputs.add(oreInputSlot);
+        }
+        if (fluoriteSlot != null) {
+            inputs.add(fluoriteSlot);
+        }
+        List<IInventorySlot> outputs = new ArrayList<>();
+        if (outputSlots != null) {
+            outputs.addAll(Arrays.asList(outputSlots));
+        }
+        if (intermediateSlots != null) {
+            outputs.addAll(Arrays.asList(intermediateSlots));
+        }
+        if (energySlot != null) {
+            // 控制器自身也暴露与外接端口一致的物品输入/输出；模块槽/中间槽仍由槽位自动化谓词挡住。
+            var itemConfig = configComponent.setupItemIOConfig(inputs, outputs, energySlot, true);
+            if (itemConfig != null) {
+                for (RelativeSide side : RelativeSide.values()) {
+                    itemConfig.setDataType(DataType.INPUT_OUTPUT, side);
+                }
+            }
+        }
+        if (externalChemicalTanks != null && externalChemicalTanks.length > 0) {
+            configureDirectInput(TransmissionType.CHEMICAL, (Object[]) externalChemicalTanks);
+        }
+        if (externalFluidTanks != null && externalFluidTanks.length > 0) {
+            configureDirectInput(TransmissionType.FLUID, (Object[]) externalFluidTanks);
+        }
+        if (energyContainer != null) {
+            configureDirectInput(TransmissionType.ENERGY, energyContainer);
+        }
+    }
+
+    /**
+     * 为控制器外壳能力配置“全部面输入”。端口能力仍然独立保留；这里让 Jade 可读、并让直接贴近控制器的
+     * 外部管道也能访问同一批外部罐/能量，而不开放内部中间产物槽。
+     */
+    private void configureDirectInput(TransmissionType type, Object... holders) {
+        if (holders.length == 0) {
+            return;
+        }
+        ConfigInfo info = configComponent.setupInputConfig(type, holders[0]);
+        if (info == null) {
+            return;
+        }
+        for (RelativeSide side : RelativeSide.values()) {
+            info.setDataType(DataType.INPUT, side);
+        }
+        info.addSlotInfo(DataType.INPUT, TileComponentConfig.createInfo(type, true, false, holders));
+    }
+
+    // ---------------------------------------------------------------------
+    // 组件/槽位
+    // ---------------------------------------------------------------------
+
+    @Override
+    protected IInventorySlotHolder getInitialInventory(IContentsListener listener) {
+        InventorySlotHelper builder = InventorySlotHelper.forSideWithConfig(this);
+        this.energySlot = EnergyInventorySlot.fillOrConvert(energyContainer, this::getLevel, listener,
+                ENERGY_SLOT_X, ENERGY_SLOT_Y);
+        builder.addSlot(energySlot);
+
+        this.moduleSlots = new IntegratedSlot[MODULE_COUNT];
+        for (int i = 0; i < MODULE_COUNT; i++) {
+            final int stage = i + 1;
+            IntegratedSlot slot = IntegratedSlot.of(MODULE_LIMIT,
+                    (stack, automation) -> automation == AutomationType.MANUAL && !isMachineLocked(),
+                    (stack, automation) -> automation == AutomationType.MANUAL
+                            && !isMachineLocked() && validModule(stage, stack),
+                    stack -> validModule(stage, stack),
+                    listener, STAGE_MACHINE_X[i], STAGE_MACHINE_Y[i], ContainerSlotType.INPUT)
+                    .markMachinePanel();
+            moduleSlots[i] = slot;
+            builder.addSlot(slot);
+        }
+
+        this.oreInputSlot = IntegratedSlot.of(ORE_LIMIT,
+                (stack, automation) -> automation == AutomationType.INTERNAL
+                        || (automation == AutomationType.MANUAL && !isMachineLocked()),
+                (stack, automation) -> canAcceptEntryItem(stack),
+                stack -> true,
+                listener, ORE_INPUT_X, ORE_INPUT_Y, ContainerSlotType.INPUT);
+        builder.addSlot(oreInputSlot);
+
+        this.fluoriteSlot = IntegratedSlot.of(FLUORITE_LIMIT,
+                (stack, automation) -> automation != AutomationType.EXTERNAL,
+                (stack, automation) -> true,
+                stack -> isFluorite(stack),
+                listener, FLUORITE_SLOT_X, FLUORITE_SLOT_Y, ContainerSlotType.INPUT);
+        builder.addSlot(fluoriteSlot);
+
+        int outputBufferRows = getOutputBufferRows();
+        int outputBufferSlots = outputBufferRows * OUTPUT_BUFFER_COLUMNS;
+        this.outputSlots = new IntegratedSlot[1 + outputBufferSlots];
+        for (int i = 0; i < outputSlots.length; i++) {
+            final int bufferRow = i == 0 ? -1 : (i - 1) / OUTPUT_BUFFER_COLUMNS;
+            final int bufferColumn = i == 0 ? 0 : (i - 1) % OUTPUT_BUFFER_COLUMNS;
+            int x;
+            int y;
+            if (i == 0) {
+                x = FINAL_OUTPUT_X;
+                y = FINAL_OUTPUT_Y;
+            } else {
+                x = OUTPUT_BUFFER_X + bufferColumn * 18;
+                // 客户端的滚动容器槽会覆盖实际坐标；这里给容器槽一个稳定的基础位置。
+                y = OUTPUT_BUFFER_Y + Math.min(bufferRow % OUTPUT_BUFFER_VISIBLE_ROWS, OUTPUT_BUFFER_VISIBLE_ROWS - 1) * 18;
+            }
+            IntegratedSlot slot = IntegratedSlot.of(i == 0 ? FINAL_OUTPUT_LIMIT : OUTPUT_BUFFER_LIMIT,
+                    (stack, automation) -> true,
+                    (stack, automation) -> automation == AutomationType.INTERNAL,
+                    stack -> true,
+                    listener, x, y, ContainerSlotType.OUTPUT);
+            if (i == 0) {
+                slot.markProductPanel();
+            } else {
+                slot.markScrolledOutput(bufferRow, bufferColumn);
+            }
+            outputSlots[i] = slot;
+        }
+        // 1.3.x 的旧输出槽保留在原来的槽位索引；其余槽追加在六个中间槽之后。
+        // 旧输出槽 0 保留为 U 形链末端成品槽，旧输出槽 1..8 会自然落到输出缓存区前 8 格。
+        builder.addSlot(outputSlots[0]);
+
+        this.stageItemSlots = new IntegratedSlot[STAGE_COUNT + 1];
+        this.intermediateSlots = new IntegratedSlot[INTERMEDIATE_ITEM_COUNT];
+        for (int i = 0; i < INTERMEDIATE_STAGES.length; i++) {
+            int stage = INTERMEDIATE_STAGES[i];
+            IntegratedSlot slot = IntegratedSlot.of(INTERMEDIATE_LIMIT,
+                    (stack, automation) -> automation == AutomationType.INTERNAL,
+                    (stack, automation) -> automation == AutomationType.INTERNAL,
+                    stack -> true,
+                    listener, STAGE_PRODUCT_X[stage - 1], STAGE_PRODUCT_Y[stage - 1],
+                    ContainerSlotType.INPUT).markProductPanel();
+            intermediateSlots[i] = slot;
+            stageItemSlots[stage] = slot;
+            builder.addSlot(slot);
+        }
+        for (int i = 1; i < outputSlots.length; i++) {
+            builder.addSlot(outputSlots[i]);
+        }
+        return builder.build();
+    }
+
+    @Override
+    public IChemicalTankHolder getInitialChemicalTanks(IContentsListener listener) {
+        ChemicalTankHelper builder = ChemicalTankHelper.forSideWithConfig(this);
+        this.externalChemicalTanks = new IChemicalTank[EXTERNAL_CHEMICAL_COUNT];
+        this.externalChemicals = new Chemical[EXTERNAL_CHEMICAL_COUNT];
+        for (int i = 0; i < EXTERNAL_CHEMICAL_COUNT; i++) {
+            Chemical chemical = MekanismAPI.CHEMICAL_REGISTRY.get(EXTERNAL_CHEMICAL_IDS[i]);
+            externalChemicals[i] = chemical;
+            externalChemicalTanks[i] = BasicChemicalTank.create(EXTERNAL_CHEMICAL_CAPACITY,
+                    chem -> true,
+                    chem -> true,
+                    chem -> chemical != null && !chemical.isEmptyType() && chem == chemical,
+                    listener);
+            builder.addTank(externalChemicalTanks[i]);
+        }
+        this.plasmaTank = BasicChemicalTank.createAllValid(INTERNAL_CHEMICAL_CAPACITY, listener);
+        this.dirtySlurryTank = BasicChemicalTank.createAllValid(INTERNAL_CHEMICAL_CAPACITY, listener);
+        this.cleanSlurryTank = BasicChemicalTank.createAllValid(INTERNAL_CHEMICAL_CAPACITY, listener);
+        this.internalChemicalTanks = new IChemicalTank[]{plasmaTank, dirtySlurryTank, cleanSlurryTank};
+        // 内部罐仅以只读视图暴露给 Jade；外部输入仍由背面化学端口和控制器外壳能力访问。
+        for (IChemicalTank tank : internalChemicalTanks) {
+            builder.addTank(new DisplayTanks.Chemical(tank));
+        }
+        return builder.build();
+    }
+
+    @Override
+    protected IFluidTankHolder getInitialFluidTanks(IContentsListener listener) {
+        FluidTankHelper builder = FluidTankHelper.forSideWithConfig(this);
+        this.externalFluidTanks = new IExtendedFluidTank[EXTERNAL_FLUID_COUNT];
+        this.externalFluidTanks[0] = mekanism.common.capabilities.fluid.BasicFluidTank.create(
+                EXTERNAL_FLUID_CAPACITY,
+                fluid -> true,
+                fluid -> true,
+                fluid -> fluid.getFluid() == Fluids.LAVA,
+                listener);
+        this.externalFluidTanks[1] = mekanism.common.capabilities.fluid.BasicFluidTank.create(
+                EXTERNAL_FLUID_CAPACITY,
+                fluid -> true,
+                fluid -> true,
+                fluid -> fluid.getFluid() == Fluids.WATER,
+                listener);
+        // 两个外部流体罐同时供 Jade 显示和控制器外壳能力访问；固定端口仍可访问同一批罐。
+        for (IExtendedFluidTank tank : externalFluidTanks) {
+            builder.addTank(tank);
+        }
+        return builder.build();
+    }
+
+    @Override
+    protected IEnergyContainerHolder getInitialEnergyContainers(IContentsListener listener) {
+        EnergyContainerHelper builder = EnergyContainerHelper.forSideWithConfig(this);
+        this.energyContainer = MachineEnergyContainer.input(this, listener);
+        // 控制器外壳能力也提供能量（供 Jade 与贴近控制器的管道使用）；背面能量端口仍可用。
+        builder.addContainer(energyContainer);
+        return builder.build();
+    }
+
+    public MachineEnergyContainer<TileEntityIntegratedOreProcessor> getEnergyContainer() {
+        return energyContainer;
+    }
+
+    public IChemicalTank getExternalChemicalTank(int index) {
+        return externalChemicalTanks == null || index < 0 || index >= externalChemicalTanks.length
+                ? null : externalChemicalTanks[index];
+    }
+
+    public IChemicalTank getInternalChemicalTank(int index) {
+        return internalChemicalTanks == null || index < 0 || index >= internalChemicalTanks.length
+                ? null : internalChemicalTanks[index];
+    }
+
+    public IChemicalTank getPlasmaTank() {
+        return plasmaTank;
+    }
+
+    public IChemicalTank getDirtySlurryTank() {
+        return dirtySlurryTank;
+    }
+
+    public IChemicalTank getCleanSlurryTank() {
+        return cleanSlurryTank;
+    }
+
+    public IExtendedFluidTank getExternalFluidTank(int index) {
+        return externalFluidTanks == null || index < 0 || index >= externalFluidTanks.length
+                ? null : externalFluidTanks[index];
+    }
+
+    public ItemStack getTargetEntry() {
+        return targetEntry == null ? ItemStack.EMPTY : targetEntry;
+    }
+
+    public int getRouteStart() {
+        return routeStart;
+    }
+
+    /** GUI 的“当前倍矿系数”：按当前入口显示对应配置倍率；无有效入口时为 0。 */
+    public long getCurrentOreMultiplier() {
+        return switch (routeStart) {
+            case 1 -> MPPLConfig.effectiveTokamakMultiplier();
+            case 4 -> MPPLConfig.leachingMultiplier();
+            case 5 -> MPPLConfig.dissolutionMultiplier();
+            case 8 -> MPPLConfig.injectionMultiplier();
+            case 9 -> MPPLConfig.purificationMultiplier();
+            default -> 0L;
+        };
+    }
+
+    public int getStatus() {
+        return status;
+    }
+
+    public int getStageProgressPercent(int stage) {
+        return stage <= 0 || stage > STAGE_COUNT ? 0 : stageProgressPercent[stage];
+    }
+
+    public IntegratedSlot getOreInputSlot() {
+        return oreInputSlot;
+    }
+
+    public IntegratedSlot getFluoriteSlot() {
+        return fluoriteSlot;
+    }
+
+    /** 输出缓存区行数 n（配置 6..1024，默认 6；一旦库存已创建，以实际槽数为准）。 */
+    public int getOutputBufferRows() {
+        if (outputSlots != null) {
+            return Math.max(1, (outputSlots.length - 1) / OUTPUT_BUFFER_COLUMNS);
+        }
+        return MPPLConfig.integratedOreOutputRows();
+    }
+
+    /** 全部成品输出槽数量：U 形链末端 1 个 + 9×n 蓝色输出缓存区。 */
+    public int getOutputSlotCount() {
+        return outputSlots == null ? 0 : outputSlots.length;
+    }
+
+    /** 输出缓存区可见行索引（客户端滚动偏移由 GUI 自己保存）。 */
+    public IntegratedSlot getOutputSlot(int index) {
+        return outputSlots == null || index < 0 || index >= outputSlots.length ? null : outputSlots[index];
+    }
+
+    public IntegratedSlot[] getOutputSlots() {
+        return outputSlots;
+    }
+
+    /** 所有成品输出槽内的物品总数；自检/ME/端口都使用全部 9n+1 个槽。 */
+    public long getOutputCount() {
+        if (outputSlots == null) {
+            return 0L;
+        }
+        long total = 0L;
+        for (IntegratedSlot slot : outputSlots) {
+            if (slot != null) {
+                total += slot.getCount();
+            }
+        }
+        return total;
+    }
+
+    public IntegratedSlot[] getModuleSlots() {
+        return moduleSlots;
+    }
+
+    public IntegratedSlot[] getIntermediateSlots() {
+        return intermediateSlots;
+    }
+
+    /** ME/SPI 用忙碌判定：只要目标计划还在（含等待输入/中间体）就视为忙碌。 */
+    public boolean isMachineBusy() {
+        return plan != null;
+    }
+
+    /** 客户端同步目标物品时使用。 */
+    public void applySyncedTargetEntry(ItemStack stack) {
+        targetEntry = stack == null ? ItemStack.EMPTY : stack;
+    }
+
+    /** 客户端同步入口路线时使用。 */
+    public void applySyncedRouteStart(int start) {
+        routeStart = start;
+    }
+
+    /** 客户端同步运行状态时使用。 */
+    public void applySyncedStatus(int value) {
+        status = value;
+    }
+
+    /** 客户端同步单阶段进度百分比时使用。 */
+    public void applySyncedStageProgress(int stage, int percent) {
+        if (stage >= 1 && stage <= STAGE_COUNT) {
+            stageProgressPercent[stage] = Math.max(0, Math.min(100, percent));
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // 保存/同步
+    // ---------------------------------------------------------------------
+
+    @Override
+    public void addContainerTrackers(MekanismContainer container) {
+        super.addContainerTrackers(container);
+        container.track(SyncableItemStack.create(this::getTargetEntry, this::applySyncedTargetEntry));
+        container.track(SyncableInt.create(this::getRouteStart, this::applySyncedRouteStart));
+        container.track(SyncableInt.create(this::getStatus, this::applySyncedStatus));
+        for (int stage = 1; stage <= STAGE_COUNT; stage++) {
+            final int index = stage;
+            container.track(SyncableInt.create(() -> stageProgressPercent[index],
+                    value -> applySyncedStageProgress(index, value)));
+        }
+        if (!canHandleEnergy() && energyContainer != null) {
+            container.track(SyncableLong.create(energyContainer::getEnergy, energyContainer::setEnergy));
+        }
+        if (!canHandleChemicals() && externalChemicalTanks != null && internalChemicalTanks != null) {
+            for (IChemicalTank tank : externalChemicalTanks) {
+                container.track(SyncableChemicalStack.create(tank));
+            }
+            for (IChemicalTank tank : internalChemicalTanks) {
+                container.track(SyncableChemicalStack.create(tank));
+            }
+        }
+        if (!canHandleFluid() && externalFluidTanks != null) {
+            for (IExtendedFluidTank tank : externalFluidTanks) {
+                container.track(SyncableFluidStack.create(tank));
+            }
+        }
+    }
+
+    @Override
+    public void saveAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        if (!targetEntry.isEmpty()) {
+            tag.put(NBT_TARGET, targetEntry.save(registries));
+        }
+    }
+
+    @Override
+    public void loadAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        targetEntry = tag.contains(NBT_TARGET)
+                ? ItemStack.parse(registries, tag.get(NBT_TARGET)).orElse(ItemStack.EMPTY)
+                : ItemStack.EMPTY;
+        plan = null;
+        Arrays.fill(stageProgress, 0);
+        Arrays.fill(stageBatch, 0);
+        Arrays.fill(stageProgressPercent, 0);
+    }
+
+    // ---------------------------------------------------------------------
+    // 模块/路线
+    // ---------------------------------------------------------------------
+
+    private boolean isMachineLocked() {
+        if (plan != null) {
+            return true;
+        }
+        return hasBuffers();
+    }
+
+    private boolean hasBuffers() {
+        if (stageItemSlots != null) {
+            for (int stage : ITEM_OUTPUT_STAGES) {
+                IntegratedSlot slot = stageItemSlots[stage];
+                if (slot != null && !slot.isEmpty()) {
+                    return true;
+                }
+            }
+        }
+        if (outputSlots != null) {
+            for (IntegratedSlot slot : outputSlots) {
+                if (slot != null && !slot.isEmpty()) {
+                    return true;
+                }
+            }
+        }
+        if (internalChemicalTanks != null) {
+            for (IChemicalTank tank : internalChemicalTanks) {
+                if (tank != null && !tank.isEmpty()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private int currentRouteStart() {
+        if (moduleSlots == null) {
+            return 0;
+        }
+        int first = 0;
+        for (int i = 0; i < moduleSlots.length; i++) {
+            if (!moduleSlots[i].isEmpty()) {
+                first = i + 1;
+                break;
+            }
+        }
+        if (!IntegratedOrePlan.isAllowedStart(first)) {
+            return 0;
+        }
+        for (int stage = first; stage <= STAGE_COUNT; stage++) {
+            ItemStack stack = moduleSlots[stage - 1].getStack();
+            if (stack.isEmpty() || !validModule(stage, stack)) {
+                return 0;
+            }
+        }
+        return first;
+    }
+
+    private boolean validModule(int stage, ItemStack stack) {
+        if (stack == null || stack.isEmpty() || !(stack.getItem() instanceof BlockItem blockItem)) {
+            return false;
+        }
+        Block block = blockItem.getBlock();
+        return switch (stage) {
+            case 1 -> block == MPPLRegistration.PLASMA_IONIZER.get()
+                    || MPPLRegistration.BLOCK_TO_SERIES.get(block) == FactorySeries.TOKAMAK;
+            case 2 -> block == MekanismBlocks.ANTIPROTONIC_NUCLEOSYNTHESIZER.get()
+                    || block == BuiltInRegistries.BLOCK.get(LARGE_NUCLEOSYNTHESIZER);
+            case 3 -> block == MPPLRegistration.STELLARATOR.get()
+                    || MPPLRegistration.BLOCK_TO_SERIES.get(block) == FactorySeries.STELLARATOR;
+            case 4 -> isLeachingMachine(block);
+            case 5 -> block == MekanismBlocks.CHEMICAL_DISSOLUTION_CHAMBER.get()
+                    || isExternalFactory(block, "dissolving");
+            case 6 -> block == MekanismBlocks.CHEMICAL_WASHER.get()
+                    || isExternalFactory(block, "washing");
+            case 7 -> block == MekanismBlocks.CHEMICAL_CRYSTALLIZER.get()
+                    || isExternalFactory(block, "crystallizing");
+            case 8 -> block == MekanismBlocks.CHEMICAL_INJECTION_CHAMBER.get()
+                    || isExternalFactory(block, "injecting");
+            case 9 -> block == MekanismBlocks.PURIFICATION_CHAMBER.get()
+                    || isExternalFactory(block, "purifying");
+            case 10 -> block == MekanismBlocks.CRUSHER.get()
+                    || isExternalFactory(block, "crushing");
+            default -> false;
+        };
+    }
+
+    /**
+     * 5-10 号机器槽还需要接受 Mek/MekMM/EM/MEKE/EME 各等级线的同配方工厂。
+     * 这些工厂的注册 id 统一为 {@code <tier>_<family>_factory}（例如 MekMM 的
+     * {@code basic_washing_factory}、EME 的 {@code infinite_multiversal_crushing_factory}），
+     * 因此按 id 识别比硬编码几十个 Block 更不容易漏等级。
+     */
+    private static boolean isExternalFactory(Block block, String family) {
+        return externalFactoryTier(block, family) != null;
+    }
+
+    private static @Nullable ExtractingTier externalFactoryTier(Block block, String family) {
+        if (block == null) {
+            return null;
+        }
+        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
+        if (id == null || !isKnownFactoryNamespace(id.getNamespace())) {
+            return null;
+        }
+        String ending = "_" + family + "_factory";
+        String path = id.getPath();
+        if (!path.endsWith(ending)) {
+            return null;
+        }
+        String tierId = path.substring(0, path.length() - ending.length());
+        for (ExtractingTier tier : ExtractingTier.values()) {
+            if (tier.isFactory() && tier.id().equals(tierId)) {
+                return tier;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isKnownFactoryNamespace(String namespace) {
+        return switch (namespace) {
+            case "mekanism", "mekmm", "evolvedmekanism", "mekanism_extras", "emextras" -> true;
+            default -> false;
+        };
+    }
+
+    private static boolean isLeachingMachine(Block block) {
+        for (var entry : MPPLRegistration.MACHINES.values()) {
+            if (entry.get() == block) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int baseParallel(int stage) {
+        if (moduleSlots == null) {
+            return 1;
+        }
+        return baseParallelForModule(stage, moduleSlots[stage - 1].getStack());
+    }
+
+    /**
+     * 某个模块物品能给某阶段贡献多少基础并行。
+     * 1/3/4 取我方工厂等级、2 取大型反质子核合成器的 64，5-10 取对应外部工厂等级的
+     * {@code processes}；单机和非工厂物品一律为 1。模块自身的升级不会被读取。
+     */
+    public static int baseParallelForModule(int stage, ItemStack stack) {
+        if (stage < 1 || stage > STAGE_COUNT || stack == null || stack.isEmpty()
+                || !(stack.getItem() instanceof BlockItem blockItem)) {
+            return 1;
+        }
+        Block block = blockItem.getBlock();
+        if (stage == 2) {
+            return block == BuiltInRegistries.BLOCK.get(LARGE_NUCLEOSYNTHESIZER) ? 64 : 1;
+        }
+        if (stage == 1 || stage == 3 || stage == 4) {
+            var tier = MPPLRegistration.BLOCK_TO_TIER.get(block);
+            return tier == null ? 1 : Math.max(1, tier.processes());
+        }
+        String family = switch (stage) {
+            case 5 -> "dissolving";
+            case 6 -> "washing";
+            case 7 -> "crystallizing";
+            case 8 -> "injecting";
+            case 9 -> "purifying";
+            case 10 -> "crushing";
+            default -> "";
+        };
+        var external = externalFactoryTier(block, family);
+        return external == null ? 1 : Math.max(1, external.processes());
+    }
+
+    private long stackParallelFactor() {
+        Upgrade stack = MekTierCompat.stackUpgrade();
+        if (stack == null || upgradeComponent == null) {
+            return 1L;
+        }
+        int level = Math.max(0, upgradeComponent.getUpgrades(stack));
+        if (level >= 30) {
+            return 1_000_000_000L;
+        }
+        return 1L << level;
+    }
+
+    private boolean creativeMode() {
+        Upgrade creative = MekTierCompat.creativeUpgrade();
+        return creative != null && upgradeComponent != null && upgradeComponent.isUpgradeInstalled(creative);
+    }
+
+    private boolean isFluorite(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        return stack.is(MekanismItems.FLUORITE_DUST.get())
+                || stack.is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,
+                ResourceLocation.fromNamespaceAndPath("c", "dusts/fluorite")));
+    }
+
+    private boolean canAcceptEntryItem(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        ItemStack target = getTargetEntry();
+        return target.isEmpty() || ItemStack.isSameItemSameComponents(target, stack);
+    }
+
+    // ---------------------------------------------------------------------
+    // 配方计划与处理
+    // ---------------------------------------------------------------------
+
+    @Override
+    protected boolean onUpdateServer() {
+        boolean result = super.onUpdateServer();
+        if (level == null || level.isClientSide) {
+            return result;
+        }
+        tickServerIntegrated();
+        return result;
+    }
+
+    private void tickServerIntegrated() {
+        long reloadGeneration = MPPLCommonEvents.asyncReloadGeneration();
+        if (lastSeenReloadGeneration == -1) {
+            lastSeenReloadGeneration = reloadGeneration;
+        } else if (lastSeenReloadGeneration != reloadGeneration) {
+            lastSeenReloadGeneration = reloadGeneration;
+            if (!hasBuffers()) {
+                plan = null;
+                Arrays.fill(stageProgress, 0);
+                Arrays.fill(stageBatch, 0);
+            }
+        }
+
+        int detectedRoute = currentRouteStart();
+        this.routeStart = detectedRoute;
+        if (detectedRoute == 0) {
+            status = hasBuffers() || !targetEntry.isEmpty() ? STATUS_INVALID_MODULES : STATUS_IDLE;
+            resetProgressDisplay();
+            return;
+        }
+
+        if (plan == null) {
+            RecipeManager manager = level.getRecipeManager();
+            ItemStack candidate = !targetEntry.isEmpty() ? targetEntry
+                    : (oreInputSlot != null && !oreInputSlot.isEmpty() ? oreInputSlot.getStack() : ItemStack.EMPTY);
+            if (!candidate.isEmpty()) {
+                IntegratedOrePlan.Plan built = IntegratedOrePlan.build(manager, detectedRoute, candidate);
+                if (built != null) {
+                    plan = built;
+                    if (targetEntry.isEmpty()) {
+                        targetEntry = candidate.copyWithCount(1);
+                    }
+                    Arrays.fill(stageProgress, 0);
+                    Arrays.fill(stageBatch, 0);
+                    setChanged();
+                } else {
+                    status = STATUS_NO_RECIPE;
+                    resetProgressDisplay();
+                    return;
+                }
+            } else {
+                status = hasBuffers() ? STATUS_IDLE : STATUS_IDLE;
+                resetProgressDisplay();
+                if (hasBuffers()) {
+                    // 目标物品丢失但有中间体：无法重建计划，保持只读状态。
+                    return;
+                }
+                return;
+            }
+        }
+
+        if (plan == null) {
+            return;
+        }
+        status = STATUS_RUNNING;
+
+        boolean anyBatch = false;
+        for (int stage = 1; stage <= STAGE_COUNT; stage++) {
+            IntegratedOrePlan.StagePlan stagePlan = plan.stage(stage);
+            if (stagePlan == null) {
+                stageProgress[stage] = 0;
+                stageBatch[stage] = 0;
+                stageProgressPercent[stage] = 0;
+                continue;
+            }
+            if (stageBatch[stage] == 0) {
+                int batch = chooseBatch(stage, stagePlan);
+                if (batch > 0) {
+                    stageBatch[stage] = batch;
+                    stageProgress[stage] = 0;
+                }
+            }
+            if (stageBatch[stage] > 0) {
+                anyBatch = true;
+            }
+        }
+
+        if (!anyBatch) {
+            updateProgressDisplay();
+            maybeClearTarget();
+            return;
+        }
+
+        boolean energyOk = creativeMode() || energyChecksOut();
+        if (!energyOk) {
+            updateProgressDisplay();
+            return;
+        }
+
+        for (int stage = 1; stage <= STAGE_COUNT; stage++) {
+            if (stageBatch[stage] <= 0) {
+                continue;
+            }
+            IntegratedOrePlan.StagePlan stagePlan = plan.stage(stage);
+            if (stagePlan == null) {
+                stageBatch[stage] = 0;
+                stageProgress[stage] = 0;
+                continue;
+            }
+            int ticks = requiredTicks(stagePlan);
+            stageProgress[stage]++;
+            if (stageProgress[stage] >= ticks) {
+                completeBatch(stage, stagePlan, stageBatch[stage]);
+                stageBatch[stage] = 0;
+                stageProgress[stage] = 0;
+            }
+        }
+        updateProgressDisplay();
+        maybeClearTarget();
+    }
+
+    private boolean energyChecksOut() {
+        if (energyContainer == null) {
+            return false;
+        }
+        long usage = energyContainer.getEnergyPerTick();
+        if (usage <= 0) {
+            return true;
+        }
+        if (energyContainer.getEnergy() < usage) {
+            return false;
+        }
+        return energyContainer.extract(usage, Action.EXECUTE, AutomationType.INTERNAL) >= usage;
+    }
+
+    private int requiredTicks(IntegratedOrePlan.StagePlan stagePlan) {
+        if (creativeMode()) {
+            return 1;
+        }
+        return Math.max(1, MekanismUtils.getTicks(this, stagePlan.baseTicks()));
+    }
+
+    private void resetProgressDisplay() {
+        for (int stage = 1; stage <= STAGE_COUNT; stage++) {
+            stageProgressPercent[stage] = 0;
+        }
+    }
+
+    private void updateProgressDisplay() {
+        for (int stage = 1; stage <= STAGE_COUNT; stage++) {
+            if (stageBatch[stage] <= 0) {
+                stageProgressPercent[stage] = 0;
+                continue;
+            }
+            IntegratedOrePlan.StagePlan stagePlan = plan == null ? null : plan.stage(stage);
+            if (stagePlan == null) {
+                stageProgressPercent[stage] = 0;
+                continue;
+            }
+            int ticks = requiredTicks(stagePlan);
+            stageProgressPercent[stage] = Math.min(100,
+                    (int) Math.round(stageProgress[stage] * 100.0 / Math.max(1, ticks)));
+        }
+    }
+
+    private void maybeClearTarget() {
+        if (plan == null) {
+            return;
+        }
+        if (hasBuffers() || !targetEntry.isEmpty() && oreInputSlot != null && !oreInputSlot.isEmpty()) {
+            return;
+        }
+        for (int stage = 1; stage <= STAGE_COUNT; stage++) {
+            if (stageBatch[stage] > 0) {
+                return;
+            }
+        }
+        plan = null;
+        targetEntry = ItemStack.EMPTY;
+        Arrays.fill(stageProgress, 0);
+        Arrays.fill(stageBatch, 0);
+        resetProgressDisplay();
+        setChanged();
+    }
+
+    private int chooseBatch(int stage, IntegratedOrePlan.StagePlan stagePlan) {
+        long parallel = Math.max(1L, (long) baseParallel(stage) * stackParallelFactor());
+        long ops = Math.min(parallel, Integer.MAX_VALUE);
+
+        // item input
+        if (stagePlan.itemSource() != IntegratedOrePlan.ItemSource.NONE) {
+            Item input = stagePlan.itemInput().getItem();
+            long need = stagePlan.itemInputAmount();
+            if (need <= 0) {
+                return 0;
+            }
+            long available;
+            switch (stagePlan.itemSource()) {
+                case ENTRY -> available = itemCount(oreInputSlot, input);
+                case FLUORITE -> available = itemCount(fluoriteSlot, input);
+                case PREVIOUS_ITEM -> available = itemCount(previousItemSlot(stage, stagePlan), input);
+                default -> available = 0;
+            }
+            ops = Math.min(ops, available / need);
+        }
+
+        // chemical input
+        if (stagePlan.chemicalSource() != IntegratedOrePlan.ChemicalSource.NONE) {
+            IChemicalTank tank = chemicalInputTank(stage, stagePlan);
+            if (tank == null || tank.getStack().getChemical() != stagePlan.chemicalInput().getChemical()) {
+                return 0;
+            }
+            long need = MPPLUpgradeHelper.chemicalUsagePerOperation(this,
+                    stagePlan.chemicalInputAmount());
+            if (need <= 0) {
+                return 0;
+            }
+            ops = Math.min(ops, tank.getStack().getAmount() / need);
+        }
+
+        // fluid input (always external in this chain)
+        if (!stagePlan.fluidInput().isEmpty()) {
+            IExtendedFluidTank tank = fluidInputTank(stagePlan);
+            if (tank == null || tank.getFluid().getFluid() != stagePlan.fluidInput().getFluid()) {
+                return 0;
+            }
+            long need = stagePlan.fluidInputAmount();
+            if (need <= 0) {
+                return 0;
+            }
+            ops = Math.min(ops, tank.getFluidAmount() / need);
+        }
+
+        // item output capacity
+        if (!stagePlan.itemOutput().isEmpty()) {
+            long perOp = stagePlan.itemOutput().getCount();
+            if (perOp <= 0) {
+                return 0;
+            }
+            long remaining = itemOutputCapacity(stage, stagePlan.itemOutput());
+            if (remaining <= 0) {
+                return 0;
+            }
+            ops = Math.min(ops, remaining / perOp);
+        }
+
+        // chemical output capacity
+        if (!stagePlan.chemicalOutput().isEmpty()) {
+            IChemicalTank tank = chemicalOutputTank(stage);
+            if (tank == null) {
+                return 0;
+            }
+            ChemicalStack existing = tank.getStack();
+            if (!existing.isEmpty() && existing.getChemical() != stagePlan.chemicalOutput().getChemical()) {
+                return 0;
+            }
+            long perOp = stagePlan.chemicalOutput().getAmount();
+            if (perOp <= 0) {
+                return 0;
+            }
+            long remaining = tank.getCapacity() - tank.getStack().getAmount();
+            if (remaining <= 0) {
+                return 0;
+            }
+            ops = Math.min(ops, remaining / perOp);
+        }
+
+        return ops <= 0 ? 0 : (int) Math.min(ops, Integer.MAX_VALUE);
+    }
+
+    /** 单个中间产品槽或整组最终输出槽还能容纳多少份该物品；已有异种物品时返回 0。 */
+    private long itemOutputCapacity(int stage, ItemStack output) {
+        if (stage == STAGE_COUNT) {
+            if (outputSlots == null) {
+                return 0L;
+            }
+            long remaining = 0L;
+            for (IntegratedSlot slot : outputSlots) {
+                if (slot == null) {
+                    return 0L;
+                }
+                ItemStack existing = slot.getStack();
+                if (!existing.isEmpty() && !ItemStack.isSameItemSameComponents(existing, output)) {
+                    return 0L;
+                }
+                long room = (long) slot.getLimit(output) - slot.getCount();
+                if (room > 0) {
+                    remaining += room;
+                }
+            }
+            return remaining;
+        }
+        IntegratedSlot slot = stageItemSlots[stage];
+        if (slot == null) {
+            return 0L;
+        }
+        ItemStack existing = slot.getStack();
+        if (!existing.isEmpty() && !ItemStack.isSameItemSameComponents(existing, output)) {
+            return 0L;
+        }
+        return Math.max(0L, (long) slot.getLimit(output) - slot.getCount());
+    }
+
+    private long itemCount(IntegratedSlot slot, Item input) {
+        if (slot == null) {
+            return 0;
+        }
+        ItemStack stack = slot.getStack();
+        if (stack.isEmpty() || stack.getItem() != input) {
+            return 0;
+        }
+        return stack.getCount();
+    }
+
+    private IntegratedSlot previousItemSlot(int stage, IntegratedOrePlan.StagePlan stagePlan) {
+        if (stage <= 1) {
+            return null;
+        }
+        IntegratedSlot slot = stageItemSlots[stage - 1];
+        if (slot == null || slot.isEmpty()
+                || !ItemStack.isSameItemSameComponents(slot.getStack(), stagePlan.itemInput())) {
+            return null;
+        }
+        return slot;
+    }
+
+    private IChemicalTank chemicalInputTank(int stage, IntegratedOrePlan.StagePlan stagePlan) {
+        if (stagePlan.chemicalSource() == IntegratedOrePlan.ChemicalSource.PREVIOUS_CHEMICAL) {
+            return switch (stage) {
+                case 2 -> plasmaTank;
+                case 6 -> dirtySlurryTank;
+                case 7 -> cleanSlurryTank;
+                default -> null;
+            };
+        }
+        return externalTankFor(stagePlan.chemicalInput().getChemical());
+    }
+
+    private IChemicalTank chemicalOutputTank(int stage) {
+        return switch (stage) {
+            case 1 -> plasmaTank;
+            case 5 -> dirtySlurryTank;
+            case 6 -> cleanSlurryTank;
+            default -> null;
+        };
+    }
+
+    private @Nullable IChemicalTank externalTankFor(Chemical chemical) {
+        if (externalChemicalTanks == null || chemical == null) {
+            return null;
+        }
+        for (IChemicalTank tank : externalChemicalTanks) {
+            if (tank != null && tank.isValid(chemical.getStack(1))) {
+                return tank;
+            }
+        }
+        return null;
+    }
+
+    private @Nullable IExtendedFluidTank fluidInputTank(IntegratedOrePlan.StagePlan stagePlan) {
+        if (externalFluidTanks == null) {
+            return null;
+        }
+        for (IExtendedFluidTank tank : externalFluidTanks) {
+            if (tank != null && tank.isFluidValid(stagePlan.fluidInput())) {
+                return tank;
+            }
+        }
+        return null;
+    }
+
+    private void completeBatch(int stage, IntegratedOrePlan.StagePlan stagePlan, int batch) {
+        consumeItem(stagePlan, batch);
+        consumeChemical(stagePlan, batch);
+        consumeFluid(stagePlan, batch);
+        produceItem(stagePlan, batch);
+        produceChemical(stagePlan, batch);
+    }
+
+    private void consumeItem(IntegratedOrePlan.StagePlan stagePlan, int batch) {
+        if (stagePlan.itemSource() == IntegratedOrePlan.ItemSource.NONE) {
+            return;
+        }
+        long amount = Math.multiplyExact(stagePlan.itemInputAmount(), batch);
+        if (amount <= 0) {
+            return;
+        }
+        IntegratedSlot slot = switch (stagePlan.itemSource()) {
+            case ENTRY -> oreInputSlot;
+            case FLUORITE -> fluoriteSlot;
+            case PREVIOUS_ITEM -> stageItemSlots[stagePlan.stage() - 1];
+            default -> null;
+        };
+        if (slot != null) {
+            slot.extractItem((int) Math.min(Integer.MAX_VALUE, amount), Action.EXECUTE, AutomationType.INTERNAL);
+        }
+    }
+
+    private void consumeChemical(IntegratedOrePlan.StagePlan stagePlan, int batch) {
+        if (stagePlan.chemicalSource() == IntegratedOrePlan.ChemicalSource.NONE) {
+            return;
+        }
+        IChemicalTank tank = chemicalInputTank(stagePlan.stage(), stagePlan);
+        if (tank == null) {
+            return;
+        }
+        long amount = Math.multiplyExact(MPPLUpgradeHelper.chemicalUsagePerOperation(this,
+                stagePlan.chemicalInputAmount()), batch);
+        if (amount > 0) {
+            tank.extract(amount, Action.EXECUTE, AutomationType.INTERNAL);
+        }
+    }
+
+    private void consumeFluid(IntegratedOrePlan.StagePlan stagePlan, int batch) {
+        if (stagePlan.fluidInput().isEmpty()) {
+            return;
+        }
+        IExtendedFluidTank tank = fluidInputTank(stagePlan);
+        if (tank == null) {
+            return;
+        }
+        long amount = Math.multiplyExact(stagePlan.fluidInputAmount(), batch);
+        if (amount > 0) {
+            tank.extract((int) Math.min(Integer.MAX_VALUE, amount), Action.EXECUTE, AutomationType.INTERNAL);
+        }
+    }
+
+    private void produceItem(IntegratedOrePlan.StagePlan stagePlan, int batch) {
+        if (stagePlan.itemOutput().isEmpty()) {
+            return;
+        }
+        long total = Math.multiplyExact((long) stagePlan.itemOutput().getCount(), batch);
+        if (total <= 0) {
+            return;
+        }
+        ItemStack insert = stagePlan.itemOutput().copyWithCount((int) Math.min(Integer.MAX_VALUE, total));
+        if (stagePlan.stage() == STAGE_COUNT) {
+            if (outputSlots == null) {
+                return;
+            }
+            for (IntegratedSlot slot : outputSlots) {
+                if (slot == null || insert.isEmpty()) {
+                    continue;
+                }
+                insert = slot.insertItem(insert, Action.EXECUTE, AutomationType.INTERNAL);
+            }
+            return;
+        }
+        IntegratedSlot slot = stageItemSlots[stagePlan.stage()];
+        if (slot == null) {
+            return;
+        }
+        slot.insertItem(insert, Action.EXECUTE, AutomationType.INTERNAL);
+    }
+
+    private void produceChemical(IntegratedOrePlan.StagePlan stagePlan, int batch) {
+        if (stagePlan.chemicalOutput().isEmpty()) {
+            return;
+        }
+        IChemicalTank tank = chemicalOutputTank(stagePlan.stage());
+        if (tank == null) {
+            return;
+        }
+        long total = Math.multiplyExact(stagePlan.chemicalOutput().getAmount(), batch);
+        if (total > 0) {
+            tank.insert(stagePlan.chemicalOutput().copyWithAmount(total), Action.EXECUTE, AutomationType.INTERNAL);
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // 端口能力
+    // ---------------------------------------------------------------------
+
+    @Override
+    public <T> T getOffsetCapabilityIfEnabled(BlockCapability<T, Direction> capability,
+                                              Direction side, net.minecraft.core.Vec3i offset) {
+        IntegratedOrePorts.Kind kind = portKind(offset, side);
+        if (kind == null) {
+            return null;
+        }
+        if (capability == net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK) {
+            IItemHandler handler = switch (kind) {
+                case ORE_INPUT -> orePortHandler();
+                case FLUORITE_INPUT -> fluoritePortHandler();
+                case ITEM_OUTPUT -> outputPortHandler();
+                default -> null;
+            };
+            return handler == null ? null : (T) handler;
+        }
+        if (capability == Capabilities.CHEMICAL.block() && kind == IntegratedOrePorts.Kind.CHEMICAL_INPUT) {
+            return (T) chemicalPortHandler();
+        }
+        if (capability == net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK
+                && kind == IntegratedOrePorts.Kind.FLUID_INPUT) {
+            return (T) fluidPortHandler();
+        }
+        if (kind == IntegratedOrePorts.Kind.ENERGY_INPUT && EnergyCompatUtils.isEnergyCapability(capability)) {
+            return (T) EnergyCompatUtils.wrapStrictEnergyHandler(capability, energyPortHandler());
+        }
+        return null;
+    }
+
+    @Override
+    public boolean isOffsetCapabilityDisabled(BlockCapability<?, Direction> capability,
+                                              Direction side, net.minecraft.core.Vec3i offset) {
+        IntegratedOrePorts.Kind kind = portKind(offset, side);
+        if (kind == null) {
+            return true;
+        }
+        if (capability == net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK) {
+            return kind != IntegratedOrePorts.Kind.ORE_INPUT
+                    && kind != IntegratedOrePorts.Kind.FLUORITE_INPUT
+                    && kind != IntegratedOrePorts.Kind.ITEM_OUTPUT;
+        }
+        if (capability == Capabilities.CHEMICAL.block()) {
+            return kind != IntegratedOrePorts.Kind.CHEMICAL_INPUT;
+        }
+        if (capability == net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK) {
+            return kind != IntegratedOrePorts.Kind.FLUID_INPUT;
+        }
+        if (EnergyCompatUtils.isEnergyCapability(capability)) {
+            return kind != IntegratedOrePorts.Kind.ENERGY_INPUT;
+        }
+        return true;
+    }
+
+    private IntegratedOrePorts.Kind portKind(net.minecraft.core.Vec3i offset, Direction side) {
+        if (offset == null || side == null) {
+            return null;
+        }
+        Direction facing = IntegratedOreGeometry.facing(getBlockState());
+        int[] local = IntegratedOreGeometry.toLocal(facing, offset.getX(), offset.getZ());
+        return IntegratedOrePorts.kindAt(local[0], offset.getY(), local[1], side, facing);
+    }
+
+    private IItemHandler orePortHandler() {
+        if (orePortHandler == null) {
+            orePortHandler = new InputItemPortHandler(oreInputSlot);
+        }
+        return orePortHandler;
+    }
+
+    private IItemHandler fluoritePortHandler() {
+        if (fluoritePortHandler == null) {
+            fluoritePortHandler = new InputItemPortHandler(fluoriteSlot);
+        }
+        return fluoritePortHandler;
+    }
+
+    private IItemHandler outputPortHandler() {
+        if (outputPortHandler == null) {
+            outputPortHandler = new OutputItemPortHandler(outputSlots);
+        }
+        return outputPortHandler;
+    }
+
+    private IChemicalHandler chemicalPortHandler() {
+        if (chemicalPortHandler == null) {
+            chemicalPortHandler = new ChemicalInputPortHandler();
+        }
+        return chemicalPortHandler;
+    }
+
+    private IFluidHandler fluidPortHandler() {
+        if (fluidPortHandler == null) {
+            fluidPortHandler = new FluidInputPortHandler();
+        }
+        return fluidPortHandler;
+    }
+
+    private IStrictEnergyHandler energyPortHandler() {
+        if (energyPortHandler == null) {
+            energyPortHandler = new EnergyInputPortHandler();
+        }
+        return energyPortHandler;
+    }
+
+    private final class InputItemPortHandler implements IItemHandler {
+        private final IntegratedSlot slot;
+
+        private InputItemPortHandler(IntegratedSlot slot) {
+            this.slot = slot;
+        }
+
+        @Override
+        public int getSlots() {
+            return 1;
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slotIndex) {
+            return slotIndex == 0 ? slot.getStack().copy() : ItemStack.EMPTY;
+        }
+
+        @Override
+        public ItemStack insertItem(int slotIndex, ItemStack stack, boolean simulate) {
+            if (slotIndex != 0 || stack.isEmpty()) {
+                return stack;
+            }
+            return slot.insertItem(stack, simulate ? Action.SIMULATE : Action.EXECUTE, AutomationType.INTERNAL);
+        }
+
+        @Override
+        public ItemStack extractItem(int slotIndex, int amount, boolean simulate) {
+            return ItemStack.EMPTY;
+        }
+
+        @Override
+        public int getSlotLimit(int slotIndex) {
+            return slotIndex == 0 ? slot.getLimit(slot.getStack()) : 0;
+        }
+
+        @Override
+        public boolean isItemValid(int slotIndex, ItemStack stack) {
+            return slotIndex == 0 && slot.isItemValidForInsertion(stack, AutomationType.MANUAL);
+        }
+    }
+
+    private final class OutputItemPortHandler implements IItemHandler {
+        private final IntegratedSlot[] slots;
+
+        private OutputItemPortHandler(IntegratedSlot[] slots) {
+            this.slots = slots == null ? new IntegratedSlot[0] : slots;
+        }
+
+        @Override
+        public int getSlots() {
+            return slots.length;
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slotIndex) {
+            return slotIndex < 0 || slotIndex >= slots.length || slots[slotIndex] == null
+                    ? ItemStack.EMPTY : slots[slotIndex].getStack().copy();
+        }
+
+        @Override
+        public ItemStack insertItem(int slotIndex, ItemStack stack, boolean simulate) {
+            return stack;
+        }
+
+        @Override
+        public ItemStack extractItem(int slotIndex, int amount, boolean simulate) {
+            if (slotIndex < 0 || slotIndex >= slots.length || slots[slotIndex] == null) {
+                return ItemStack.EMPTY;
+            }
+            return slots[slotIndex].extractItem(amount, simulate ? Action.SIMULATE : Action.EXECUTE,
+                    AutomationType.INTERNAL);
+        }
+
+        @Override
+        public int getSlotLimit(int slotIndex) {
+            return slotIndex < 0 || slotIndex >= slots.length || slots[slotIndex] == null
+                    ? 0 : slots[slotIndex].getLimit(slots[slotIndex].getStack());
+        }
+
+        @Override
+        public boolean isItemValid(int slotIndex, ItemStack stack) {
+            return false;
+        }
+    }
+
+    private final class ChemicalInputPortHandler implements IChemicalHandler {
+        @Override
+        public int getChemicalTanks() {
+            return EXTERNAL_CHEMICAL_COUNT;
+        }
+
+        @Override
+        public ChemicalStack getChemicalInTank(int tank) {
+            IChemicalTank handler = getExternalChemicalTank(tank);
+            return handler == null ? ChemicalStack.EMPTY : handler.getStack();
+        }
+
+        @Override
+        public void setChemicalInTank(int tank, ChemicalStack stack) {
+            IChemicalTank handler = getExternalChemicalTank(tank);
+            if (handler != null) {
+                handler.setStackUnchecked(stack);
+            }
+        }
+
+        @Override
+        public long getChemicalTankCapacity(int tank) {
+            IChemicalTank handler = getExternalChemicalTank(tank);
+            return handler == null ? 0L : handler.getCapacity();
+        }
+
+        @Override
+        public boolean isValid(int tank, ChemicalStack stack) {
+            IChemicalTank handler = getExternalChemicalTank(tank);
+            return handler != null && handler.isValid(stack);
+        }
+
+        @Override
+        public ChemicalStack insertChemical(int tank, ChemicalStack stack, Action action) {
+            IChemicalTank handler = getExternalChemicalTank(tank);
+            return handler == null ? stack : handler.insert(stack, action, AutomationType.INTERNAL);
+        }
+
+        @Override
+        public ChemicalStack extractChemical(int tank, long amount, Action action) {
+            return ChemicalStack.EMPTY;
+        }
+    }
+
+    private final class FluidInputPortHandler implements IFluidHandler {
+        @Override
+        public int getTanks() {
+            return EXTERNAL_FLUID_COUNT;
+        }
+
+        @Override
+        public FluidStack getFluidInTank(int tank) {
+            IExtendedFluidTank handler = getExternalFluidTank(tank);
+            return handler == null ? FluidStack.EMPTY : handler.getFluid();
+        }
+
+        @Override
+        public int getTankCapacity(int tank) {
+            IExtendedFluidTank handler = getExternalFluidTank(tank);
+            return handler == null ? 0 : handler.getCapacity();
+        }
+
+        @Override
+        public boolean isFluidValid(int tank, FluidStack stack) {
+            IExtendedFluidTank handler = getExternalFluidTank(tank);
+            return handler != null && handler.isFluidValid(stack);
+        }
+
+        @Override
+        public int fill(FluidStack resource, FluidAction action) {
+            if (resource == null || resource.isEmpty()) {
+                return 0;
+            }
+            for (IExtendedFluidTank tank : externalFluidTanks) {
+                if (tank == null || !tank.isFluidValid(resource)) {
+                    continue;
+                }
+                FluidStack result = tank.insert(resource, action == FluidAction.SIMULATE ? Action.SIMULATE : Action.EXECUTE,
+                        AutomationType.INTERNAL);
+                return resource.getAmount() - result.getAmount();
+            }
+            return 0;
+        }
+
+        @Override
+        public FluidStack drain(FluidStack resource, FluidAction action) {
+            return FluidStack.EMPTY;
+        }
+
+        @Override
+        public FluidStack drain(int maxDrain, FluidAction action) {
+            return FluidStack.EMPTY;
+        }
+    }
+
+    private final class EnergyInputPortHandler implements IStrictEnergyHandler {
+        @Override
+        public int getEnergyContainerCount() {
+            return 1;
+        }
+
+        @Override
+        public long getEnergy(int container) {
+            return energyContainer == null ? 0L : energyContainer.getEnergy();
+        }
+
+        @Override
+        public void setEnergy(int container, long energy) {
+            if (energyContainer != null) {
+                energyContainer.setEnergy(energy);
+            }
+        }
+
+        @Override
+        public long getMaxEnergy(int container) {
+            return energyContainer == null ? 0L : energyContainer.getMaxEnergy();
+        }
+
+        @Override
+        public long getNeededEnergy(int container) {
+            return energyContainer == null ? 0L : energyContainer.getNeeded();
+        }
+
+        @Override
+        public long insertEnergy(int container, long amount, Action action) {
+            return energyContainer == null ? 0L : energyContainer.insert(amount, action, AutomationType.EXTERNAL);
+        }
+
+        @Override
+        public long extractEnergy(int container, long amount, Action action) {
+            return 0L;
+        }
+    }
+}

@@ -1,0 +1,24 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "froststeel"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "undergarden"
+    }
+  ],
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 0.35,
+  "ingredient": {
+    "count": 1,
+    "tag": "c:dusts/froststeel"
+  },
+  "result": {
+    "count": 1,
+    "id": "undergarden:froststeel_ingot"
+  }
+}

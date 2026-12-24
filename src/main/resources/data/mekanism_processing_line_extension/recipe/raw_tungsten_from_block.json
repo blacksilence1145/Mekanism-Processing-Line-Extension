@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "mekanism_processing_line_extension:raw_tungsten_block"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "id": "mekanism_processing_line_extension:raw_tungsten"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "tungsten"
+    }
+  ]
+}

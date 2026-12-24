@@ -1,0 +1,26 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "nitralis"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "adastraplanets"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "enrichment"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_enriching",
+  "input": {
+    "count": 1,
+    "tag": "c:ores/nitralis"
+  },
+  "output": {
+    "count": 1,
+    "tag": "c:dusts/nitralis"
+  },
+  "scale": "enrichment"
+}

@@ -1,0 +1,228 @@
+{
+  "values": [
+    {
+      "id": "mekanism_processing_line_extension:dense_iron_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_gold_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_osmium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_copper_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_tin_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_lead_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_uranium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_allthemodium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_vibranium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_unobtainium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_naquadah_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_aluminum_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_iridium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_nickel_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_platinum_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_silver_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_zinc_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_desh_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_calorite_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_ostrum_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_abyssium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_albedon_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_antimony_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_aurorium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_azurane_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_azure_silver_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_cassinium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_chasmal_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_cloggrum_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_cordium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_crimson_iron_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_deepsilver_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_eonyx_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_ferrolith_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_froststeel_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_helionite_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_hellforged_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_iesnium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_igneum_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_mordrine_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_mosaicon_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_nitralis_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_nivalum_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_obscurex_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_pallorite_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_replica_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_shardex_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_starmetal_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_stormium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_tempestine_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_tholinar_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_titanium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_tungsten_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_umbrite_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_vesperine_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:dense_cobalt_dust",
+      "required": false
+    }
+  ]
+}

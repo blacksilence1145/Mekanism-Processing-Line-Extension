@@ -1,0 +1,12 @@
+{
+  "type": "mekanism_processing_line_extension:tag_crushing",
+  "input": {
+    "count": 1,
+    "tag": "c:ingots/tungstensteel"
+  },
+  "output": {
+    "count": 1,
+    "tag": "c:dusts/tungstensteel"
+  },
+  "scale": "none"
+}

@@ -1,0 +1,26 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "azure_silver"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "silentgear"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "enrichment"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_enriching",
+  "input": {
+    "count": 1,
+    "tag": "c:storage_blocks/raw_azure_silver"
+  },
+  "output": {
+    "count": 6,
+    "tag": "c:dusts/azure_silver"
+  },
+  "scale": "enrichment"
+}

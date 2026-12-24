@@ -1,0 +1,30 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "tin"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "leaching"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:leaching",
+  "chemical_input": {
+    "amount": 200,
+    "chemical": "mekanismelements:aqua_regia"
+  },
+  "fluid_input": {
+    "amount": 200,
+    "tag": "minecraft:lava"
+  },
+  "item_input": {
+    "count": 1,
+    "tag": "c:ores/tin"
+  },
+  "output": {
+    "count": 25,
+    "id": "mekanism_processing_line_extension:dirty_tin_crystal"
+  },
+  "scale": "leaching"
+}

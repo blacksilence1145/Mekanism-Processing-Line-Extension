@@ -1,0 +1,12 @@
+{
+  "values": [
+    {
+      "id": "mekanism_processing_line_extension:cobalt_ore",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:deepslate_cobalt_ore",
+      "required": false
+    }
+  ]
+}

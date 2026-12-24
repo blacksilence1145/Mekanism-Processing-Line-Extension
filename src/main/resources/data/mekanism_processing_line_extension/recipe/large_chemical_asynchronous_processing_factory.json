@@ -1,0 +1,42 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ABC",
+    "DEF",
+    "GHI"
+  ],
+  "key": {
+    "A": {
+      "tag": "c:storage_blocks/tungstensteel"
+    },
+    "B": {
+      "item": "mekanism:ultimate_control_circuit"
+    },
+    "C": {
+      "tag": "c:storage_blocks/tungstensteel"
+    },
+    "D": {
+      "item": "mekmm:ultimate_max_chemical_tank"
+    },
+    "E": {
+      "item": "mekanism:robit"
+    },
+    "F": {
+      "item": "mekmm:ultimate_max_chemical_tank"
+    },
+    "G": {
+      "tag": "c:storage_blocks/tungstensteel"
+    },
+    "H": {
+      "item": "mekanism:ultimate_control_circuit"
+    },
+    "I": {
+      "tag": "c:storage_blocks/tungstensteel"
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:large_chemical_asynchronous_processing_factory"
+  }
+}

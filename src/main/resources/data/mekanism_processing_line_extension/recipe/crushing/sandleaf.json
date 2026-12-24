@@ -1,0 +1,11 @@
+{
+  "type": "mekanism:crushing",
+  "input": {
+    "count": 1,
+    "item": "mekanism_processing_line_extension:sandleaf"
+  },
+  "output": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:sandleaf_dust"
+  }
+}

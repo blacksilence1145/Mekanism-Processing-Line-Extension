@@ -1,0 +1,31 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "ostrum"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ad_astra"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "purification"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_purifying",
+  "chemical_input": {
+    "amount": 2,
+    "chemical": "mekanism:oxygen"
+  },
+  "item_input": {
+    "count": 1,
+    "tag": "c:storage_blocks/raw_ostrum"
+  },
+  "output": {
+    "count": 6,
+    "tag": "c:clumps/ostrum"
+  },
+  "per_tick_usage": true,
+  "scale": "purification"
+}

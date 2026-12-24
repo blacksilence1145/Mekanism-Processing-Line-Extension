@@ -1,0 +1,29 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "ostrum"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ad_astra"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "grinding"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:grinding",
+  "extra_input": {
+    "count": 1,
+    "tag": "c:dusts/sandleaf"
+  },
+  "main_input": {
+    "count": 1,
+    "tag": "c:dusts/ostrum"
+  },
+  "output": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:dense_ostrum_dust"
+  }
+}

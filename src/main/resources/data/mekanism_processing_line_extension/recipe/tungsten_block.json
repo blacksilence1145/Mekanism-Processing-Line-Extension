@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "AAA",
+    "AAA",
+    "AAA"
+  ],
+  "key": {
+    "A": {
+      "tag": "c:ingots/tungsten"
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:tungsten_block"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "tungsten"
+    }
+  ]
+}

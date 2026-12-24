@@ -1,0 +1,42 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ABC",
+    "DEF",
+    "GHI"
+  ],
+  "key": {
+    "A": {
+      "item": "mekanism_processing_line_extension:tungstensteel_block"
+    },
+    "B": {
+      "item": "mekanism:qio_drive_array"
+    },
+    "C": {
+      "item": "mekanism_processing_line_extension:tungstensteel_block"
+    },
+    "D": {
+      "item": "mekanism:qio_drive_supermassive"
+    },
+    "E": {
+      "item": "mekanism:robit"
+    },
+    "F": {
+      "item": "mekanism:qio_drive_supermassive"
+    },
+    "G": {
+      "item": "mekanism_processing_line_extension:tungstensteel_block"
+    },
+    "H": {
+      "item": "mekanism:ultimate_induction_cell"
+    },
+    "I": {
+      "item": "mekanism_processing_line_extension:tungstensteel_block"
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:integrated_ore_processing_system"
+  }
+}

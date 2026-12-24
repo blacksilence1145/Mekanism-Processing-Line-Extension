@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ABA",
+    "DEF",
+    "AHA"
+  ],
+  "key": {
+    "A": {
+      "item": "mekanism:ingot_refined_obsidian"
+    },
+    "B": {
+      "item": "mekanism_processing_line_extension:tungstensteel_ingot"
+    },
+    "D": {
+      "item": "mekanism_processing_line_extension:tungstensteel_ingot"
+    },
+    "E": {
+      "item": "mekanism:steel_casing"
+    },
+    "F": {
+      "item": "mekanism_processing_line_extension:tungstensteel_ingot"
+    },
+    "H": {
+      "item": "mekanism_processing_line_extension:tungstensteel_ingot"
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:tungstensteel_casing"
+  }
+}

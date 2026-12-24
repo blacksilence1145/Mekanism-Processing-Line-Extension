@@ -1,0 +1,8 @@
+{
+  "parent": "mekmm:block/author_doll",
+  "credit": "Geometry copied from mekmm author_doll (Mekanism: More Machine), originally made with Blockbench",
+  "textures": {
+    "1": "mekanism_processing_line_extension:block/models/doll_658",
+    "particle": "mekanism_processing_line_extension:block/models/doll_658"
+  }
+}

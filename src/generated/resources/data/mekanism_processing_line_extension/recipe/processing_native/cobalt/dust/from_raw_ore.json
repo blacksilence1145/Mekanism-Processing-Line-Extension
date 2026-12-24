@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "cobalt"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "enrichment"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_enriching",
+  "input": {
+    "count": 3,
+    "tag": "c:raw_materials/cobalt"
+  },
+  "output": {
+    "count": 2,
+    "tag": "c:dusts/cobalt"
+  },
+  "scale": "enrichment"
+}

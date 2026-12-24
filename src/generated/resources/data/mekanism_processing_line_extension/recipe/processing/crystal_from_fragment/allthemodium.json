@@ -1,0 +1,29 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "allthemodium"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "allthemodium"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:leaching",
+  "chemical_input": {
+    "amount": 200,
+    "chemical": "mekanismelements:aqua_regia"
+  },
+  "fluid_input": {
+    "amount": 200,
+    "tag": "minecraft:lava"
+  },
+  "item_input": {
+    "count": 1,
+    "tag": "mekanism_processing_line_extension:fragments/allthemodium"
+  },
+  "output": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:dirty_allthemodium_crystal"
+  }
+}

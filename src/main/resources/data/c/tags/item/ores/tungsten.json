@@ -1,0 +1,6 @@
+{
+  "values": [
+    { "id": "mekanism_processing_line_extension:tungsten_ore", "required": false },
+    { "id": "mekanism_processing_line_extension:deepslate_tungsten_ore", "required": false }
+  ]
+}

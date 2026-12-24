@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "mekanism_processing_line_extension:block/raw_tungsten_block"
+    }
+  }
+}

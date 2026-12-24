@@ -1,0 +1,792 @@
+{
+  "meta": {
+    "format_version": "4.10",
+    "model_format": "java_block",
+    "box_uv": false
+  },
+  "name": "factory_casing_led",
+  "model_identifier": "factory_casing_led",
+  "variable_placeholders": "",
+  "variable_placeholder_buttons": [],
+  "resolution": {
+    "width": 16,
+    "height": 16
+  },
+  "elements": [
+    {
+      "name": "front_panel",
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        4
+      ],
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1,
+          "cullface": "north"
+        },
+        "east": {
+          "uv": [
+            4,
+            0,
+            0,
+            16
+          ],
+          "texture": 0,
+          "cullface": "east"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 4
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            4,
+            16
+          ],
+          "texture": 0,
+          "cullface": "west"
+        },
+        "up": {
+          "uv": [
+            0,
+            12,
+            16,
+            16
+          ],
+          "texture": 2,
+          "rotation": 180,
+          "cullface": "up"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            4
+          ],
+          "texture": 3,
+          "rotation": 180,
+          "cullface": "down"
+        }
+      },
+      "type": "cube",
+      "uuid": "b0d7c1a2-0000-4a00-9000-000000000025"
+    },
+    {
+      "name": "base",
+      "from": [
+        0,
+        0,
+        5
+      ],
+      "to": [
+        16,
+        4,
+        16
+      ],
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            12,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            16,
+            12,
+            5,
+            16
+          ],
+          "texture": 0,
+          "cullface": "east"
+        },
+        "south": {
+          "uv": [
+            0,
+            12,
+            16,
+            16
+          ],
+          "texture": 4,
+          "cullface": "south"
+        },
+        "west": {
+          "uv": [
+            5,
+            12,
+            16,
+            16
+          ],
+          "texture": 0,
+          "cullface": "west"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            11
+          ],
+          "texture": 2
+        },
+        "down": {
+          "uv": [
+            0,
+            5,
+            16,
+            16
+          ],
+          "texture": 3,
+          "rotation": 180,
+          "cullface": "down"
+        }
+      },
+      "type": "cube",
+      "uuid": "b0d7c1a2-0000-4a00-9000-000000000026"
+    },
+    {
+      "name": "body",
+      "from": [
+        1,
+        0,
+        4
+      ],
+      "to": [
+        15,
+        15,
+        15
+      ],
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "east": {
+          "uv": [
+            15,
+            1,
+            4,
+            16
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            1,
+            1,
+            15,
+            16
+          ],
+          "texture": 2
+        },
+        "west": {
+          "uv": [
+            4,
+            1,
+            15,
+            16
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            1,
+            1,
+            15,
+            12
+          ],
+          "texture": 2,
+          "rotation": 180
+        },
+        "down": {
+          "uv": [
+            1,
+            4,
+            15,
+            15
+          ],
+          "texture": 3,
+          "rotation": 180,
+          "cullface": "down"
+        }
+      },
+      "type": "cube",
+      "uuid": "b0d7c1a2-0000-4a00-9000-000000000027"
+    },
+    {
+      "name": "port",
+      "from": [
+        4,
+        4,
+        14.02
+      ],
+      "to": [
+        12,
+        12,
+        16.02
+      ],
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "east": {
+          "uv": [
+            7,
+            0,
+            9,
+            8
+          ],
+          "texture": 5,
+          "cullface": "south"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ],
+          "texture": 5,
+          "cullface": "south"
+        },
+        "west": {
+          "uv": [
+            7,
+            0,
+            9,
+            8
+          ],
+          "texture": 5,
+          "cullface": "south"
+        },
+        "up": {
+          "uv": [
+            0,
+            7,
+            8,
+            9
+          ],
+          "texture": 5
+        },
+        "down": {
+          "uv": [
+            0,
+            7,
+            8,
+            9
+          ],
+          "texture": 5,
+          "cullface": "south"
+        }
+      },
+      "type": "cube",
+      "uuid": "b0d7c1a2-0000-4a00-9000-000000000028"
+    },
+    {
+      "name": "port_led",
+      "from": [
+        4,
+        4,
+        16.02
+      ],
+      "to": [
+        12,
+        12,
+        16.02
+      ],
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            8,
+            8,
+            16,
+            16
+          ],
+          "texture": 6,
+          "cullface": "south"
+        }
+      },
+      "type": "cube",
+      "uuid": "b0d7c1a2-0000-4a00-9000-000000000029"
+    },
+    {
+      "name": "stack1",
+      "from": [
+        11,
+        4,
+        5
+      ],
+      "to": [
+        16,
+        16,
+        10
+      ],
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            0,
+            10,
+            12
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            11,
+            0,
+            16,
+            12
+          ],
+          "texture": 0,
+          "cullface": "east"
+        },
+        "south": {
+          "uv": [
+            5,
+            0,
+            10,
+            12
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            5,
+            0,
+            10,
+            12
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            11,
+            6,
+            16,
+            11
+          ],
+          "texture": 2,
+          "cullface": "up"
+        }
+      },
+      "type": "cube",
+      "uuid": "b0d7c1a2-0000-4a00-9000-00000000002a"
+    },
+    {
+      "name": "stack2",
+      "from": [
+        0,
+        4,
+        5
+      ],
+      "to": [
+        5,
+        16,
+        10
+      ],
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            0,
+            10,
+            12
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            5,
+            0,
+            10,
+            12
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            5,
+            0,
+            10,
+            12
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            5,
+            0,
+            10,
+            12
+          ],
+          "texture": 0,
+          "cullface": "west"
+        },
+        "up": {
+          "uv": [
+            11,
+            6,
+            16,
+            11
+          ],
+          "texture": 2,
+          "cullface": "up"
+        }
+      },
+      "type": "cube",
+      "uuid": "b0d7c1a2-0000-4a00-9000-00000000002b"
+    },
+    {
+      "name": "stack3",
+      "from": [
+        11,
+        4,
+        11
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            11,
+            0,
+            16,
+            12
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            5,
+            0,
+            10,
+            12
+          ],
+          "texture": 0,
+          "cullface": "east"
+        },
+        "south": {
+          "uv": [
+            16,
+            0,
+            11,
+            12
+          ],
+          "texture": 0,
+          "cullface": "south"
+        },
+        "west": {
+          "uv": [
+            11,
+            0,
+            16,
+            12
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            11,
+            0,
+            16,
+            5
+          ],
+          "texture": 2,
+          "cullface": "up"
+        }
+      },
+      "type": "cube",
+      "uuid": "b0d7c1a2-0000-4a00-9000-00000000002c"
+    },
+    {
+      "name": "stack4",
+      "from": [
+        0,
+        4,
+        11
+      ],
+      "to": [
+        5,
+        16,
+        16
+      ],
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            11,
+            0,
+            16,
+            12
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            11,
+            0,
+            16,
+            12
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            11,
+            0,
+            16,
+            12
+          ],
+          "texture": 0,
+          "cullface": "south"
+        },
+        "west": {
+          "uv": [
+            11,
+            0,
+            16,
+            12
+          ],
+          "texture": 0,
+          "cullface": "west"
+        },
+        "up": {
+          "uv": [
+            11,
+            0,
+            16,
+            5
+          ],
+          "texture": 2,
+          "cullface": "up"
+        }
+      },
+      "type": "cube",
+      "uuid": "b0d7c1a2-0000-4a00-9000-00000000002d"
+    },
+    {
+      "name": "front_panel_led",
+      "from": [
+        4.98,
+        14.99,
+        0.01
+      ],
+      "to": [
+        11.02,
+        15.99,
+        1.01
+      ],
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            1,
+            6,
+            2
+          ],
+          "texture": 7
+        },
+        "up": {
+          "uv": [
+            0,
+            1,
+            6,
+            2
+          ],
+          "texture": 7,
+          "rotation": 180
+        }
+      },
+      "type": "cube",
+      "uuid": "b0d7c1a2-0000-4a00-9000-00000000002e"
+    }
+  ],
+  "outliner": [
+    "b0d7c1a2-0000-4a00-9000-000000000025",
+    "b0d7c1a2-0000-4a00-9000-000000000026",
+    "b0d7c1a2-0000-4a00-9000-000000000027",
+    "b0d7c1a2-0000-4a00-9000-000000000028",
+    "b0d7c1a2-0000-4a00-9000-000000000029",
+    "b0d7c1a2-0000-4a00-9000-00000000002a",
+    "b0d7c1a2-0000-4a00-9000-00000000002b",
+    "b0d7c1a2-0000-4a00-9000-00000000002c",
+    "b0d7c1a2-0000-4a00-9000-00000000002d",
+    "b0d7c1a2-0000-4a00-9000-00000000002e"
+  ],
+  "textures": [
+    {
+      "name": "factory_side",
+      "id": "0",
+      "path": "factory_side.png",
+      "relative_path": "factory_side.png",
+      "folder": "block",
+      "namespace": "mekanism_processing_line_extension",
+      "width": 16,
+      "height": 16,
+      "uv_width": 16,
+      "uv_height": 16,
+      "particle": true
+    },
+    {
+      "name": "factory_front",
+      "id": "1",
+      "path": "factory_front.png",
+      "relative_path": "factory_front.png",
+      "folder": "block",
+      "namespace": "mekanism_processing_line_extension",
+      "width": 16,
+      "height": 16,
+      "uv_width": 16,
+      "uv_height": 16,
+      "particle": false
+    },
+    {
+      "name": "factory_top",
+      "id": "2",
+      "path": "factory_top.png",
+      "relative_path": "factory_top.png",
+      "folder": "block",
+      "namespace": "mekanism_processing_line_extension",
+      "width": 16,
+      "height": 16,
+      "uv_width": 16,
+      "uv_height": 16,
+      "particle": false
+    },
+    {
+      "name": "machine_bottom",
+      "id": "3",
+      "path": "machine_bottom.png",
+      "relative_path": "machine_bottom.png",
+      "folder": "block",
+      "namespace": "mekanism_processing_line_extension",
+      "width": 16,
+      "height": 16,
+      "uv_width": 16,
+      "uv_height": 16,
+      "particle": false
+    },
+    {
+      "name": "machine_back",
+      "id": "4",
+      "path": "machine_back.png",
+      "relative_path": "machine_back.png",
+      "folder": "block",
+      "namespace": "mekanism_processing_line_extension",
+      "width": 16,
+      "height": 16,
+      "uv_width": 16,
+      "uv_height": 16,
+      "particle": false
+    },
+    {
+      "name": "@mekanism:block/models/ports",
+      "id": "5",
+      "path": "@mekanism:block/models/ports.png",
+      "relative_path": "@mekanism:block/models/ports.png",
+      "folder": "block",
+      "namespace": "mekanism",
+      "width": 16,
+      "height": 16,
+      "uv_width": 16,
+      "uv_height": 16,
+      "particle": false
+    },
+    {
+      "name": "@mekanism:block/models/ports_led",
+      "id": "6",
+      "path": "@mekanism:block/models/ports_led.png",
+      "relative_path": "@mekanism:block/models/ports_led.png",
+      "folder": "block",
+      "namespace": "mekanism",
+      "width": 16,
+      "height": 16,
+      "uv_width": 16,
+      "uv_height": 16,
+      "particle": false
+    },
+    {
+      "name": "led/mek",
+      "id": "7",
+      "path": "led/mek.png",
+      "relative_path": "led/mek.png",
+      "folder": "block",
+      "namespace": "mekanism_processing_line_extension",
+      "width": 16,
+      "height": 16,
+      "uv_width": 16,
+      "uv_height": 16,
+      "particle": false
+    }
+  ],
+  "render_type": "minecraft:cutout"
+}

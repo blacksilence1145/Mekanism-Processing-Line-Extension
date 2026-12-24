@@ -1,0 +1,30 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "hellforged"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "neovitae"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "tokamak"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:plasma_ionizing",
+  "chemical_input": {
+    "amount": 5,
+    "chemical": "mekanism:antimatter"
+  },
+  "chemical_output": {
+    "amount": 325,
+    "id": "mekanism_processing_line_extension:hellforged_plasma"
+  },
+  "item_input": {
+    "count": 1,
+    "tag": "c:ores/hellforged"
+  },
+  "scale": "tokamak"
+}

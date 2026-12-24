@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "replica"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "replication"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_crushing",
+  "input": {
+    "count": 1,
+    "tag": "c:clumps/replica"
+  },
+  "output": {
+    "count": 1,
+    "tag": "c:dirty_dusts/replica"
+  },
+  "scale": "none"
+}

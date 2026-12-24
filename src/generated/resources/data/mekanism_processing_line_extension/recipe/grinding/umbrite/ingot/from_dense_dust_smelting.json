@@ -1,0 +1,32 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "umbrite"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "adastraplanets"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "grinding"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "adastraplanets"
+    }
+  ],
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 0.35,
+  "ingredient": {
+    "count": 1,
+    "tag": "c:dense_dusts/umbrite"
+  },
+  "result": {
+    "count": 1,
+    "id": "adastraplanets:umbrite_ingot"
+  }
+}

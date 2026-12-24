@@ -1,0 +1,31 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "vesperine"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "adastraplanets"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "dissolution"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_dissolution",
+  "chemical_input": {
+    "amount": 2,
+    "chemical": "mekanism:sulfuric_acid"
+  },
+  "item_input": {
+    "count": 1,
+    "tag": "c:storage_blocks/raw_vesperine"
+  },
+  "output": {
+    "amount": 1200,
+    "id": "mekanism_processing_line_extension:dirty_vesperine"
+  },
+  "per_tick_usage": true,
+  "scale": "dissolution"
+}

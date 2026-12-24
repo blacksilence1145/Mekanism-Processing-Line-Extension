@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "cobalt"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_injecting",
+  "chemical_input": {
+    "amount": 1,
+    "chemical": "mekanism:hydrogen_chloride"
+  },
+  "item_input": {
+    "count": 1,
+    "tag": "c:crystals/cobalt"
+  },
+  "output": {
+    "count": 1,
+    "tag": "c:shards/cobalt"
+  },
+  "per_tick_usage": true,
+  "scale": "none"
+}

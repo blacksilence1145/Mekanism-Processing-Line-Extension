@@ -1,0 +1,35 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "cobalt"
+    }
+  ],
+  "type": "mekanism:ore",
+  "config": {
+    "ore_type": {
+      "type": "osmium",
+      "index": 2
+    },
+    "targets": [
+      {
+        "state": {
+          "Name": "mekanism_processing_line_extension:cobalt_ore"
+        },
+        "target": {
+          "predicate_type": "minecraft:tag_match",
+          "tag": "minecraft:stone_ore_replaceables"
+        }
+      },
+      {
+        "state": {
+          "Name": "mekanism_processing_line_extension:deepslate_cobalt_ore"
+        },
+        "target": {
+          "predicate_type": "minecraft:tag_match",
+          "tag": "minecraft:deepslate_ore_replaceables"
+        }
+      }
+    ]
+  }
+}

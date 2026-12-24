@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "calorite"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ad_astra"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_crushing",
+  "input": {
+    "count": 1,
+    "tag": "c:clumps/calorite"
+  },
+  "output": {
+    "count": 1,
+    "tag": "c:dirty_dusts/calorite"
+  },
+  "scale": "none"
+}

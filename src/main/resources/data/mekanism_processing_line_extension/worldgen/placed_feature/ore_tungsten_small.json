@@ -1,0 +1,15 @@
+{
+  "neoforge:conditions": [
+    { "type": "neoforge:not", "value": { "type": "neoforge:mod_loaded", "modid": "anvilcraft" } },
+    { "type": "neoforge:not", "value": { "type": "neoforge:mod_loaded", "modid": "neoecoae" } },
+    { "type": "mekanism_processing_line_extension:ore_enabled", "ore": "tungsten" }
+  ],
+  "feature": "mekanism_processing_line_extension:ore_tungsten_small",
+  "placement": [
+    { "type": "mekanism:disableable", "ore_type": { "type": "osmium", "index": 2 }, "retro_gen": false },
+    { "type": "minecraft:count", "count": { "type": "mekanism:configurable_constant", "ore_type": { "type": "osmium", "index": 2 } } },
+    { "type": "minecraft:in_square" },
+    { "type": "minecraft:height_range", "height": { "type": "mekanism:configurable", "ore_type": { "type": "osmium", "index": 2 } } },
+    { "type": "minecraft:biome" }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "gold"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "tokamak"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:plasma_ionizing",
+  "chemical_input": {
+    "amount": 10,
+    "chemical": "mekanism:antimatter"
+  },
+  "chemical_output": {
+    "amount": 1950,
+    "id": "mekanism_processing_line_extension:gold_plasma"
+  },
+  "item_input": {
+    "count": 1,
+    "tag": "c:storage_blocks/raw_gold"
+  },
+  "scale": "tokamak"
+}

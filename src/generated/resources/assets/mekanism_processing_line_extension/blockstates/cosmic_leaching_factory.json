@@ -1,0 +1,94 @@
+{
+  "variants": {
+    "active=false,facing=east,fluid_logged=empty": {
+      "model": "mekanism_processing_line_extension:block/factory/cosmic",
+      "y": 90
+    },
+    "active=false,facing=east,fluid_logged=lava": {
+      "model": "mekanism_processing_line_extension:block/factory/cosmic",
+      "y": 90
+    },
+    "active=false,facing=east,fluid_logged=water": {
+      "model": "mekanism_processing_line_extension:block/factory/cosmic",
+      "y": 90
+    },
+    "active=false,facing=north,fluid_logged=empty": {
+      "model": "mekanism_processing_line_extension:block/factory/cosmic"
+    },
+    "active=false,facing=north,fluid_logged=lava": {
+      "model": "mekanism_processing_line_extension:block/factory/cosmic"
+    },
+    "active=false,facing=north,fluid_logged=water": {
+      "model": "mekanism_processing_line_extension:block/factory/cosmic"
+    },
+    "active=false,facing=south,fluid_logged=empty": {
+      "model": "mekanism_processing_line_extension:block/factory/cosmic",
+      "y": 180
+    },
+    "active=false,facing=south,fluid_logged=lava": {
+      "model": "mekanism_processing_line_extension:block/factory/cosmic",
+      "y": 180
+    },
+    "active=false,facing=south,fluid_logged=water": {
+      "model": "mekanism_processing_line_extension:block/factory/cosmic",
+      "y": 180
+    },
+    "active=false,facing=west,fluid_logged=empty": {
+      "model": "mekanism_processing_line_extension:block/factory/cosmic",
+      "y": 270
+    },
+    "active=false,facing=west,fluid_logged=lava": {
+      "model": "mekanism_processing_line_extension:block/factory/cosmic",
+      "y": 270
+    },
+    "active=false,facing=west,fluid_logged=water": {
+      "model": "mekanism_processing_line_extension:block/factory/cosmic",
+      "y": 270
+    },
+    "active=true,facing=east,fluid_logged=empty": {
+      "model": "mekanism_processing_line_extension:block/factory/active/cosmic",
+      "y": 90
+    },
+    "active=true,facing=east,fluid_logged=lava": {
+      "model": "mekanism_processing_line_extension:block/factory/active/cosmic",
+      "y": 90
+    },
+    "active=true,facing=east,fluid_logged=water": {
+      "model": "mekanism_processing_line_extension:block/factory/active/cosmic",
+      "y": 90
+    },
+    "active=true,facing=north,fluid_logged=empty": {
+      "model": "mekanism_processing_line_extension:block/factory/active/cosmic"
+    },
+    "active=true,facing=north,fluid_logged=lava": {
+      "model": "mekanism_processing_line_extension:block/factory/active/cosmic"
+    },
+    "active=true,facing=north,fluid_logged=water": {
+      "model": "mekanism_processing_line_extension:block/factory/active/cosmic"
+    },
+    "active=true,facing=south,fluid_logged=empty": {
+      "model": "mekanism_processing_line_extension:block/factory/active/cosmic",
+      "y": 180
+    },
+    "active=true,facing=south,fluid_logged=lava": {
+      "model": "mekanism_processing_line_extension:block/factory/active/cosmic",
+      "y": 180
+    },
+    "active=true,facing=south,fluid_logged=water": {
+      "model": "mekanism_processing_line_extension:block/factory/active/cosmic",
+      "y": 180
+    },
+    "active=true,facing=west,fluid_logged=empty": {
+      "model": "mekanism_processing_line_extension:block/factory/active/cosmic",
+      "y": 270
+    },
+    "active=true,facing=west,fluid_logged=lava": {
+      "model": "mekanism_processing_line_extension:block/factory/active/cosmic",
+      "y": 270
+    },
+    "active=true,facing=west,fluid_logged=water": {
+      "model": "mekanism_processing_line_extension:block/factory/active/cosmic",
+      "y": 270
+    }
+  }
+}

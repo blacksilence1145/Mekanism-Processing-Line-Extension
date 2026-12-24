@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "cobalt"
+    }
+  ],
+  "type": "mekanism:dissolution",
+  "chemical_input": {
+    "amount": 200,
+    "chemical": "mekanism:sulfuric_acid"
+  },
+  "item_input": {
+    "count": 1,
+    "tag": "c:dirty_crystals/cobalt"
+  },
+  "output": {
+    "amount": 200,
+    "id": "mekanism_processing_line_extension:dirty_cobalt"
+  },
+  "per_tick_usage": false
+}

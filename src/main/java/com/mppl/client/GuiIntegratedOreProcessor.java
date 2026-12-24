@@ -1,0 +1,567 @@
+package com.mppl.client;
+
+import com.mppl.content.tile.TileEntityIntegratedOreProcessor;
+import com.mppl.inventory.IntegratedOreProcessorContainer;
+import com.mppl.inventory.slot.IntegratedSlot;
+import com.mppl.inventory.slot.PanelContainerSlot;
+import com.mppl.inventory.slot.ScrollableOutputContainerSlot;
+import com.mppl.registration.MPPLRegistration;
+import com.mppl.util.MPPLText;
+import mekanism.api.chemical.ChemicalStack;
+import mekanism.api.chemical.IChemicalTank;
+import mekanism.api.fluid.IExtendedFluidTank;
+import mekanism.client.gui.GuiMekanismTile;
+import mekanism.client.gui.element.GuiElement;
+import mekanism.client.gui.element.bar.GuiChemicalBar;
+import mekanism.client.gui.element.bar.GuiFluidBar;
+import mekanism.client.gui.element.bar.GuiTankBar;
+import mekanism.client.gui.element.bar.GuiVerticalPowerBar;
+import mekanism.client.gui.element.button.MekanismButton;
+import mekanism.client.gui.element.gauge.GaugeInfo;
+import mekanism.client.gui.element.gauge.GaugeOverlay;
+import mekanism.client.gui.element.gauge.GaugeType;
+import mekanism.client.gui.element.gauge.GuiChemicalGauge;
+import mekanism.client.gui.element.progress.ProgressType;
+import mekanism.client.gui.element.slot.GuiSlot;
+import mekanism.client.gui.element.slot.SlotType;
+import mekanism.common.inventory.container.slot.ContainerSlotType;
+import mekanism.common.inventory.container.slot.InventoryContainerSlot;
+import mekanism.common.inventory.container.slot.SlotOverlay;
+import mekanism.common.tile.component.config.DataType;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.fluids.FluidStack;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * 集成矿物处理系统的 U 形链式 GUI。
+ *
+ * <p>上排：矿输入 + 缓存 1–5；下排从右到左：缓存 6–9 + 单个成品输出 + 绿色输电口。
+ * 下排 6–10 相对上排左移 25px，形成半格错位。机器模式下只把 1–10 产物槽就地替换成
+ * 对应阶段的机器槽，其余链、箭头、催化剂 bar 和 9×n 输出缓存都保留。</p>
+ */
+public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegratedOreProcessor,
+        IntegratedOreProcessorContainer> implements ScrollableOutputContainerSlot.Viewport {
+
+    private static final ResourceLocation PLUS_OVERLAY =
+            ResourceLocation.fromNamespaceAndPath("mekanism", "gui/slot/overlay_plus.png");
+    private static final int INACTIVE_TINT = 0x88202020;
+    /** 催化剂短 bar 宽 30px，居中在对应缓存槽的中线上（高度沿用 3px）。 */
+    private static final int CATALYST_BAR_WIDTH = 30;
+    private static final int CATALYST_BAR_HEIGHT = 3;
+    private static final int MACHINE_BUTTON_X = TileEntityIntegratedOreProcessor.GUI_WIDTH - 78;
+    private static final int MACHINE_BUTTON_Y = 6;
+    private static final int MACHINE_BUTTON_WIDTH = 64;
+    private static final int MACHINE_BUTTON_HEIGHT = 16;
+
+    /** 催化剂短 bar：fluid=是否流体，stage=阶段，tank=外部罐索引，x/y=GUI 坐标。 */
+    private record CatalystSpec(boolean fluid, int stage, int tankIndex, int x, int y) {
+    }
+
+    private static final CatalystSpec[] CATALYST_BARS = {
+            new CatalystSpec(false, 1, 0, 53, TileEntityIntegratedOreProcessor.TOP_CATALYST_Y),
+            new CatalystSpec(false, 3, 1, 152, TileEntityIntegratedOreProcessor.TOP_CATALYST_Y),
+            new CatalystSpec(false, 4, 2, 202,
+                    TileEntityIntegratedOreProcessor.TOP_CATALYST_STACKED_TOP_Y),
+            new CatalystSpec(true, 4, 0, 202,
+                    TileEntityIntegratedOreProcessor.TOP_CATALYST_STACKED_BOTTOM_Y),
+            new CatalystSpec(false, 5, 3, 253, TileEntityIntegratedOreProcessor.TOP_CATALYST_Y),
+            new CatalystSpec(true, 6, 1, 228, TileEntityIntegratedOreProcessor.BOTTOM_CATALYST_Y),
+            new CatalystSpec(false, 8, 4, 127, TileEntityIntegratedOreProcessor.BOTTOM_CATALYST_Y),
+            new CatalystSpec(false, 9, 5, 77, TileEntityIntegratedOreProcessor.BOTTOM_CATALYST_Y)
+    };
+
+    /** 各阶段进度箭头：上排右向、右端 INSTALLING 拐角、下排左向。 */
+    private static final ProgressType[] ARROW_TYPES = {
+            ProgressType.SMALL_RIGHT, ProgressType.SMALL_RIGHT, ProgressType.SMALL_RIGHT,
+            ProgressType.SMALL_RIGHT, ProgressType.SMALL_RIGHT,
+            ProgressType.INSTALLING,
+            ProgressType.SMALL_LEFT, ProgressType.SMALL_LEFT, ProgressType.SMALL_LEFT,
+            ProgressType.SMALL_LEFT
+    };
+    private static final int[] ARROW_X = {29, 78, 128, 178, 229, 260, 204, 153, 103, 53};
+    private static final int[] ARROW_Y = {45, 45, 45, 45, 45, 77, 83, 83, 83, 83};
+    private static final int[] ARROW_WIDTH = {28, 28, 28, 28, 28, 10, 28, 28, 28, 28};
+    private static final int[] ARROW_HEIGHT = {8, 8, 8, 8, 8, 14, 8, 8, 8, 8};
+
+    /** 产物视图：化学产物 gauge 和产物物品槽的 GUI 元素（机器视图隐藏）。 */
+    private final List<GuiElement> productElements = new ArrayList<>();
+    /** 机器视图：十个阶段机器槽的 GUI 槽框。 */
+    private final List<GuiElement> machineElements = new ArrayList<>();
+    private MekanismButton machineButton;
+    private boolean machineView;
+    private int outputScrollRow;
+    private boolean outputViewportBound;
+    private ScrollableOutputContainerSlot[] outputBufferSlots;
+
+    public GuiIntegratedOreProcessor(IntegratedOreProcessorContainer container,
+                                     Inventory inventory, Component title) {
+        super(container, inventory, title);
+        this.dynamicSlots = true;
+        this.imageWidth = TileEntityIntegratedOreProcessor.GUI_WIDTH;
+        this.imageHeight = TileEntityIntegratedOreProcessor.GUI_HEIGHT;
+        this.titleLabelY = 6;
+    }
+
+    @Override
+    protected void init() {
+        bindOutputViewport();
+        super.init();
+        bindPanelSlots();
+        setMachineView(machineView);
+    }
+
+    /** 把阶段产物槽/机器槽的客户端活动状态绑定到当前视图；服务端不绑定，保持默认活动。 */
+    private void bindPanelSlots() {
+        for (Slot slot : menu.slots) {
+            if (slot instanceof PanelContainerSlot panelSlot) {
+                switch (panelSlot.getPanel()) {
+                    case ALWAYS -> panelSlot.bindActiveSupplier(() -> true);
+                    case PRODUCT -> panelSlot.bindActiveSupplier(() -> !machineView);
+                    case MACHINES -> panelSlot.bindActiveSupplier(() -> machineView);
+                }
+            }
+        }
+    }
+
+    /** 玩家物品栏标签删除；标题由本类单独绘制保留。 */
+    @Override
+    protected void renderInventoryText(GuiGraphics graphics) {
+    }
+
+    @Override
+    protected void renderInventoryText(GuiGraphics graphics, int xOffset) {
+    }
+
+    private void bindOutputViewport() {
+        if (outputViewportBound) {
+            return;
+        }
+        int bufferSlots = tile.getOutputBufferRows() * TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_COLUMNS;
+        outputBufferSlots = new ScrollableOutputContainerSlot[bufferSlots];
+        for (Slot slot : menu.slots) {
+            if (slot instanceof ScrollableOutputContainerSlot scrollable) {
+                scrollable.bindViewport(this);
+                int index = scrollable.getBufferRow()
+                        * TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_COLUMNS + scrollable.getBufferColumn();
+                if (index >= 0 && index < outputBufferSlots.length) {
+                    outputBufferSlots[index] = scrollable;
+                }
+            }
+        }
+        outputViewportBound = true;
+    }
+
+    @Override
+    protected void addGuiElements() {
+        productElements.clear();
+        machineElements.clear();
+        super.addGuiElements();
+
+        addRenderableWidget(new GuiVerticalPowerBar(this, tile.getEnergyContainer(),
+                TileEntityIntegratedOreProcessor.ENERGY_BAR_X,
+                TileEntityIntegratedOreProcessor.ENERGY_BAR_Y,
+                TileEntityIntegratedOreProcessor.ENERGY_BAR_HEIGHT));
+
+        // 三个内部化学品中间产物仍留在 U 形链中。
+        addInternalChemicalCache(0, 0); // plasma（上排，第 1 步）
+        addInternalChemicalCache(1, 4); // dirty slurry（上排，第 5 步）
+        addInternalChemicalCache(2, 5); // clean slurry（下排，第 6 步）
+
+        for (CatalystSpec catalyst : CATALYST_BARS) {
+            GuiElement bar = catalyst.fluid()
+                    ? fluidBar(catalyst.tankIndex(), catalyst.x(), catalyst.y())
+                    : chemicalBar(catalyst.tankIndex(), catalyst.x(), catalyst.y());
+            addRenderableWidget(bar);
+        }
+        addProgressArrows();
+        machineButton = addRenderableWidget(new MekanismButton(this,
+                MACHINE_BUTTON_X, MACHINE_BUTTON_Y, MACHINE_BUTTON_WIDTH, MACHINE_BUTTON_HEIGHT,
+                Component.translatable("gui." + MPPLRegistration.MODID + ".integrated.machines"),
+                (element, mouseX, mouseY) -> {
+                    setMachineView(!machineView);
+                    return true;
+                }));
+        addSlots();
+    }
+
+    private void addProgressArrows() {
+        for (int stage = 1; stage <= TileEntityIntegratedOreProcessor.STAGE_COUNT; stage++) {
+            final int captured = stage;
+            var handler = MPPLGuiHelper.progressHandler(
+                    () -> tile.getStageProgressPercent(captured), () -> 100);
+            var progress = stage == 6
+                    ? MPPLGuiHelper.installingProgress(this, handler, ARROW_X[stage - 1], ARROW_Y[stage - 1])
+                    : MPPLGuiHelper.progress(this, handler, ARROW_TYPES[stage - 1],
+                    ARROW_X[stage - 1], ARROW_Y[stage - 1]);
+            addRenderableWidget(progress);
+        }
+    }
+
+    private void addInternalChemicalCache(int tankIndex, int stageIndex) {
+        int x = TileEntityIntegratedOreProcessor.STAGE_PRODUCT_X[stageIndex];
+        int y = TileEntityIntegratedOreProcessor.STAGE_PRODUCT_Y[stageIndex];
+        productElements.add(addRenderableWidget(new GuiChemicalGauge(
+                () -> tile.getInternalChemicalTank(tankIndex),
+                () -> {
+                    IChemicalTank tank = tile.getInternalChemicalTank(tankIndex);
+                    return tank == null ? List.of() : List.of(tank);
+                },
+                GaugeType.get(GaugeInfo.RED, GaugeOverlay.SMALL),
+                this, x, y)));
+    }
+
+    /** 与工厂底部同款的横 bar：无边框、无刻度，仅底槽 + 内容物颜色填充。 */
+    private GuiChemicalBar chemicalBar(int tankIndex, int x, int y) {
+        return new GuiChemicalBar(this, new GuiTankBar.TankInfoProvider<ChemicalStack>() {
+            @Override
+            public ChemicalStack getStack() {
+                IChemicalTank tank = tile.getExternalChemicalTank(tankIndex);
+                return tank == null ? ChemicalStack.EMPTY : tank.getStack();
+            }
+
+            @Override
+            public int getTankIndex() {
+                return 0;
+            }
+
+            @Override
+            public double getLevel() {
+                IChemicalTank tank = tile.getExternalChemicalTank(tankIndex);
+                return tank == null || tank.getCapacity() <= 0 ? 0
+                        : (double) tank.getStack().getAmount() / tank.getCapacity();
+            }
+
+            @Override
+            public Component getTooltip() {
+                IChemicalTank tank = tile.getExternalChemicalTank(tankIndex);
+                return tank == null ? Component.empty() : MPPLText.chemicalTooltip(tank.getStack());
+            }
+        }, x, y, CATALYST_BAR_WIDTH, CATALYST_BAR_HEIGHT, true) {
+            @Override
+            public Optional<?> getIngredient(double mouseX, double mouseY) {
+                // 与工厂底部 bar 一致：不叠加 JEI ingredient 提示。
+                return Optional.empty();
+            }
+        };
+    }
+
+    private GuiFluidBar fluidBar(int tankIndex, int x, int y) {
+        return new GuiFluidBar(this, new GuiTankBar.TankInfoProvider<FluidStack>() {
+            @Override
+            public FluidStack getStack() {
+                IExtendedFluidTank tank = tile.getExternalFluidTank(tankIndex);
+                return tank == null ? FluidStack.EMPTY : tank.getFluid();
+            }
+
+            @Override
+            public int getTankIndex() {
+                return 0;
+            }
+
+            @Override
+            public double getLevel() {
+                IExtendedFluidTank tank = tile.getExternalFluidTank(tankIndex);
+                return tank == null || tank.getCapacity() <= 0 ? 0
+                        : (double) tank.getFluidAmount() / tank.getCapacity();
+            }
+
+            @Override
+            public Component getTooltip() {
+                IExtendedFluidTank tank = tile.getExternalFluidTank(tankIndex);
+                return tank == null ? Component.empty() : MPPLText.fluidTooltip(tank.getFluid());
+            }
+        }, x, y, CATALYST_BAR_WIDTH, CATALYST_BAR_HEIGHT, true) {
+            @Override
+            public Optional<?> getIngredient(double mouseX, double mouseY) {
+                return Optional.empty();
+            }
+        };
+    }
+
+    /**
+     * 复制 Mekanism 的普通槽位框创建逻辑，但跳过 9×n 输出缓存区的虚拟槽；
+     * 这些槽的蓝色框和物品由本类在 drawOutputBuffer 中按当前滚动位置绘制。
+     */
+    @Override
+    protected void addSlots() {
+        int size = menu.slots.size();
+        for (int i = 0; i < size; i++) {
+            Slot slot = menu.slots.get(i);
+            if (slot instanceof ScrollableOutputContainerSlot) {
+                continue;
+            }
+            if (slot instanceof InventoryContainerSlot inventorySlot) {
+                ContainerSlotType slotType = inventorySlot.getSlotType();
+                DataType dataType = findDataType(inventorySlot);
+                SlotType renderSlotType;
+                if (dataType != null) {
+                    renderSlotType = SlotType.get(dataType);
+                } else if (slotType == ContainerSlotType.INPUT || slotType == ContainerSlotType.OUTPUT
+                        || slotType == ContainerSlotType.EXTRA) {
+                    renderSlotType = SlotType.NORMAL;
+                } else if (slotType == ContainerSlotType.POWER) {
+                    renderSlotType = SlotType.POWER;
+                } else if (slotType == ContainerSlotType.NORMAL || slotType == ContainerSlotType.VALIDITY) {
+                    renderSlotType = SlotType.NORMAL;
+                } else {
+                    continue;
+                }
+                GuiSlot guiSlot = new GuiSlot(renderSlotType, this, slot.x - 1, slot.y - 1);
+                inventorySlot.addWarnings(guiSlot);
+                SlotOverlay overlay = inventorySlot.getSlotOverlay();
+                if (overlay != null) {
+                    guiSlot.with(overlay);
+                }
+                if (slotType == ContainerSlotType.VALIDITY) {
+                    int menuIndex = i;
+                    guiSlot.validity(() -> checkValidity(menuIndex));
+                }
+                addRenderableWidget(guiSlot);
+                trackSlotFrame(slot, guiSlot);
+            } else {
+                addRenderableWidget(new GuiSlot(SlotType.NORMAL, this, slot.x - 1, slot.y - 1));
+            }
+        }
+    }
+
+    private void trackSlotFrame(Slot slot, GuiSlot guiSlot) {
+        if (slot instanceof PanelContainerSlot panelSlot) {
+            switch (panelSlot.getPanel()) {
+                case PRODUCT -> productElements.add(guiSlot);
+                case MACHINES -> machineElements.add(guiSlot);
+                case ALWAYS -> {
+                    // 矿石/氟石粉/输出缓存/玩家物品栏槽框两个视图都显示。
+                }
+            }
+        }
+    }
+
+    /** 切换产物视图与机器视图；只替换阶段 1-10 的产物槽，其他 GUI 元素保持显示。 */
+    public void setMachineView(boolean showMachines) {
+        this.machineView = showMachines;
+        for (GuiElement element : productElements) {
+            element.visible = !showMachines;
+        }
+        for (GuiElement element : machineElements) {
+            element.visible = showMachines;
+        }
+        if (machineButton != null) {
+            machineButton.setMessage(Component.translatable("gui." + MPPLRegistration.MODID
+                    + ".integrated." + (showMachines ? "back" : "machines")));
+        }
+        this.hoveredSlot = null;
+    }
+
+    public boolean isMachineView() {
+        return machineView;
+    }
+
+    @Override
+    protected void drawForegroundText(GuiGraphics graphics, int mouseX, int mouseY) {
+        renderTitleText(graphics);
+        super.drawForegroundText(graphics, mouseX, mouseY);
+
+        int start = tile.getRouteStart();
+        if (machineView) {
+            drawEmptyModulePlus(graphics);
+        }
+        // 箭头、催化剂 bar 和氟石粉槽两个视图都显示，未启用阶段都要变暗。
+        drawInactiveArrowsAndCatalystBars(graphics, start);
+        if (machineView) {
+            drawInactiveMachineSlots(graphics, start);
+        } else {
+            drawInactiveProductCaches(graphics, start);
+        }
+        drawOutputBuffer(graphics, mouseX, mouseY);
+    }
+
+    private void drawEmptyModulePlus(GuiGraphics graphics) {
+        var modules = tile.getModuleSlots();
+        if (modules == null) {
+            return;
+        }
+        for (int i = 0; i < modules.length && i < TileEntityIntegratedOreProcessor.MODULE_COUNT; i++) {
+            if (modules[i] != null && modules[i].isEmpty()) {
+                graphics.blit(PLUS_OVERLAY,
+                        TileEntityIntegratedOreProcessor.STAGE_MACHINE_X[i],
+                        TileEntityIntegratedOreProcessor.STAGE_MACHINE_Y[i],
+                        0.0F, 0.0F, 18, 18, 18, 18);
+            }
+        }
+    }
+
+    /** 产物视图灰显：阶段产物缓存；机器视图此处隐藏。 */
+    private void drawInactiveProductCaches(GuiGraphics graphics, int routeStart) {
+        if (routeStart <= 1) {
+            return;
+        }
+        for (int stage = 1; stage < routeStart && stage <= TileEntityIntegratedOreProcessor.STAGE_COUNT; stage++) {
+            boolean chemical = stage == 1 || stage == 5 || stage == 6;
+            fillInactive(graphics,
+                    TileEntityIntegratedOreProcessor.STAGE_PRODUCT_X[stage - 1],
+                    TileEntityIntegratedOreProcessor.STAGE_PRODUCT_Y[stage - 1],
+                    chemical ? 16 : 18, chemical ? 28 : 18);
+        }
+    }
+
+    /** 两种视图都显示：阶段箭头、催化剂 bar 和第 2 步氟石粉槽。 */
+    private void drawInactiveArrowsAndCatalystBars(GuiGraphics graphics, int routeStart) {
+        if (routeStart <= 1) {
+            return;
+        }
+        for (int stage = 1; stage < routeStart && stage <= TileEntityIntegratedOreProcessor.STAGE_COUNT; stage++) {
+            fillInactive(graphics,
+                    ARROW_X[stage - 1], ARROW_Y[stage - 1],
+                    ARROW_WIDTH[stage - 1], ARROW_HEIGHT[stage - 1]);
+            for (CatalystSpec catalyst : CATALYST_BARS) {
+                if (catalyst.stage() == stage) {
+                    fillInactive(graphics, catalyst.x(), catalyst.y(),
+                            CATALYST_BAR_WIDTH, CATALYST_BAR_HEIGHT);
+                }
+            }
+            if (stage == 2) {
+                fillInactive(graphics,
+                        TileEntityIntegratedOreProcessor.FLUORITE_SLOT_X,
+                        TileEntityIntegratedOreProcessor.FLUORITE_SLOT_Y, 18, 18);
+            }
+        }
+    }
+
+    /** 机器视图灰显：同阶段机器槽。 */
+    private void drawInactiveMachineSlots(GuiGraphics graphics, int routeStart) {
+        if (routeStart <= 1) {
+            return;
+        }
+        for (int stage = 1; stage < routeStart && stage <= TileEntityIntegratedOreProcessor.STAGE_COUNT; stage++) {
+            fillInactive(graphics,
+                    TileEntityIntegratedOreProcessor.STAGE_MACHINE_X[stage - 1],
+                    TileEntityIntegratedOreProcessor.STAGE_MACHINE_Y[stage - 1], 18, 18);
+        }
+    }
+
+    /**
+     * 9×n 输出缓存区只显示两行；帧和物品由这里直接绘画，避免把 9n 个 GUI 元素塞进 children。
+     * 真正的菜单槽是我们自己的 ScrollableOutputContainerSlot，它的实际坐标/活动状态由 viewport 控制。
+     */
+    private void drawOutputBuffer(GuiGraphics graphics, int mouseX, int mouseY) {
+        int rows = tile.getOutputBufferRows();
+        for (int visibleRow = 0; visibleRow < TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_VISIBLE_ROWS;
+             visibleRow++) {
+            int bufferRow = outputScrollRow + visibleRow;
+            if (bufferRow >= rows) {
+                continue;
+            }
+            int y = TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_Y + visibleRow * 18;
+            for (int col = 0; col < TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_COLUMNS; col++) {
+                int x = TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_X + col * 18;
+                graphics.blit(SlotType.OUTPUT.getTexture(), x - 1, y - 1,
+                        0.0F, 0.0F, 18, 18, 18, 18);
+                IntegratedSlot slot = tile.getOutputSlot(1 + bufferRow * 9 + col);
+                if (slot != null) {
+                    ItemStack stack = slot.getStack();
+                    if (!stack.isEmpty()) {
+                        graphics.renderItem(stack, x, y);
+                        graphics.renderItemDecorations(font, stack, x, y);
+                    }
+                }
+            }
+        }
+
+        // 虚拟槽的基类悬停判定使用固定的 Slot.x/y，滚动后可能认错具体槽位；
+        // 这里按当前滚动窗口重新计算真正的可见槽，并用它驱动 tooltip 与高亮。
+        ScrollableOutputContainerSlot hoveredBufferSlot = bufferSlotAt(mouseX, mouseY);
+        if (hoveredBufferSlot != null) {
+            hoveredSlot = hoveredBufferSlot;
+            int x = hoveredBufferSlot.getActualX();
+            int y = hoveredBufferSlot.getActualY();
+            graphics.fill(x, y, x + 16, y + 16, 0x80FFFFFF);
+        } else if (hoveredSlot instanceof ScrollableOutputContainerSlot) {
+            hoveredSlot = null;
+        }
+    }
+
+    private ScrollableOutputContainerSlot bufferSlotAt(double mouseX, double mouseY) {
+        if (outputBufferSlots == null || !isMouseOverOutputBuffer(mouseX, mouseY)) {
+            return null;
+        }
+        int relX = (int) mouseX - leftPos - TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_X;
+        int relY = (int) mouseY - topPos - TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_Y;
+        int col = relX / 18;
+        int visibleRow = relY / 18;
+        if (col < 0 || col >= TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_COLUMNS
+                || visibleRow < 0 || visibleRow >= TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_VISIBLE_ROWS) {
+            return null;
+        }
+        int index = (outputScrollRow + visibleRow) * TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_COLUMNS + col;
+        return index >= 0 && index < outputBufferSlots.length ? outputBufferSlots[index] : null;
+    }
+
+    private void fillInactive(GuiGraphics graphics, int x, int y, int width, int height) {
+        graphics.fill(x, y, x + width, y + height, INACTIVE_TINT);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (scrollY != 0 && isMouseOverOutputBuffer(mouseX, mouseY)) {
+            scrollOutputBuffer(scrollY < 0 ? 1 : -1);
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    private boolean isMouseOverOutputBuffer(double mouseX, double mouseY) {
+        int x = leftPos + TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_X;
+        int y = topPos + TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_Y;
+        int width = TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_COLUMNS * 18;
+        int height = TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_VISIBLE_ROWS * 18;
+        return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
+    }
+
+    private void scrollOutputBuffer(int delta) {
+        int maxScroll = Math.max(0, tile.getOutputBufferRows()
+                - TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_VISIBLE_ROWS);
+        outputScrollRow = Mth.clamp(outputScrollRow + delta, 0, maxScroll);
+    }
+
+    @Override
+    public int outputBufferSlotX(int column) {
+        return TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_X + column * 18;
+    }
+
+    @Override
+    public int outputBufferSlotY(int row) {
+        return TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_Y
+                + (row - outputScrollRow) * 18;
+    }
+
+    @Override
+    public boolean isOutputBufferRowVisible(int row) {
+        return row >= outputScrollRow
+                && row < outputScrollRow + TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_VISIBLE_ROWS;
+    }
+
+    @EventBusSubscriber(modid = MPPLRegistration.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
+    public static final class Screens {
+        private Screens() {
+        }
+
+        @SubscribeEvent
+        public static void registerScreens(RegisterMenuScreensEvent event) {
+            event.register(MPPLRegistration.INTEGRATED_ORE_PROCESSING_SYSTEM_CONTAINER.get(),
+                    GuiIntegratedOreProcessor::new);
+        }
+    }
+}

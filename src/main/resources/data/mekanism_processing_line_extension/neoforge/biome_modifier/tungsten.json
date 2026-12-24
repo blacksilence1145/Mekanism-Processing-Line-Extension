@@ -1,0 +1,15 @@
+{
+  "neoforge:conditions": [
+    { "type": "neoforge:not", "value": { "type": "neoforge:mod_loaded", "modid": "anvilcraft" } },
+    { "type": "neoforge:not", "value": { "type": "neoforge:mod_loaded", "modid": "neoecoae" } },
+    { "type": "mekanism_processing_line_extension:ore_enabled", "ore": "tungsten" }
+  ],
+  "type": "neoforge:add_features",
+  "biomes": "#mekanism:spawn_ores",
+  "features": [
+    "mekanism_processing_line_extension:ore_tungsten_upper",
+    "mekanism_processing_line_extension:ore_tungsten_middle",
+    "mekanism_processing_line_extension:ore_tungsten_small"
+  ],
+  "step": "underground_ores"
+}

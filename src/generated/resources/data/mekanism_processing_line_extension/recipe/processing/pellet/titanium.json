@@ -1,0 +1,27 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "titanium"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "anvilcraft"
+    }
+  ],
+  "type": "mekanism:nucleosynthesizing",
+  "chemical_input": {
+    "amount": 1,
+    "chemical": "mekanism_processing_line_extension:titanium_plasma"
+  },
+  "duration": 200,
+  "item_input": {
+    "count": 1,
+    "tag": "c:dusts/fluorite"
+  },
+  "output": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:titanium_pellet"
+  },
+  "per_tick_usage": false
+}

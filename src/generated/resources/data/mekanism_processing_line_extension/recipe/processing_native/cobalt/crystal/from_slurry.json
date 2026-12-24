@@ -1,0 +1,18 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "cobalt"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_crystallizing",
+  "input": {
+    "amount": 200,
+    "chemical": "mekanism_processing_line_extension:clean_cobalt"
+  },
+  "output": {
+    "count": 1,
+    "tag": "c:crystals/cobalt"
+  },
+  "scale": "none"
+}

@@ -1,0 +1,16 @@
+{
+  "type": "mekanism:metallurgic_infusing",
+  "chemical_input": {
+    "amount": 10,
+    "chemical": "mekanism_processing_line_extension:enriched_tungsten"
+  },
+  "item_input": {
+    "count": 1,
+    "tag": "c:dusts/cobalt"
+  },
+  "output": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:tungstensteel_dust"
+  },
+  "per_tick_usage": false
+}

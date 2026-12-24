@@ -1,0 +1,21 @@
+{
+  "neoforge:conditions": [
+    { "type": "neoforge:not", "value": { "type": "neoforge:mod_loaded", "modid": "anvilcraft" } },
+    { "type": "neoforge:not", "value": { "type": "neoforge:mod_loaded", "modid": "neoecoae" } },
+    { "type": "mekanism_processing_line_extension:ore_enabled", "ore": "tungsten" }
+  ],
+  "type": "mekanism:ore",
+  "config": {
+    "ore_type": { "type": "osmium", "index": 2 },
+    "targets": [
+      {
+        "state": { "Name": "mekanism_processing_line_extension:tungsten_ore" },
+        "target": { "predicate_type": "minecraft:tag_match", "tag": "minecraft:stone_ore_replaceables" }
+      },
+      {
+        "state": { "Name": "mekanism_processing_line_extension:deepslate_tungsten_ore" },
+        "target": { "predicate_type": "minecraft:tag_match", "tag": "minecraft:deepslate_ore_replaceables" }
+      }
+    ]
+  }
+}

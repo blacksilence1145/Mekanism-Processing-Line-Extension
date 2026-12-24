@@ -1,0 +1,30 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "nitralis"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "adastraplanets"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "stellarator"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:cracking",
+  "chemical_input": {
+    "amount": 300,
+    "chemical": "mekanismgenerators:fusion_fuel"
+  },
+  "item_input": {
+    "count": 1,
+    "tag": "c:pellets/nitralis"
+  },
+  "item_output": {
+    "count": 10,
+    "id": "mekanism_processing_line_extension:nitralis_fragment"
+  },
+  "scale": "stellarator"
+}

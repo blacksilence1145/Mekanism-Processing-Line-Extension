@@ -1,0 +1,34 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "cloggrum"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "undergarden"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "leaching"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:leaching",
+  "chemical_input": {
+    "amount": 400,
+    "chemical": "mekanismelements:aqua_regia"
+  },
+  "fluid_input": {
+    "amount": 400,
+    "tag": "minecraft:lava"
+  },
+  "item_input": {
+    "count": 1,
+    "tag": "c:storage_blocks/raw_cloggrum"
+  },
+  "output": {
+    "count": 150,
+    "id": "mekanism_processing_line_extension:dirty_cloggrum_crystal"
+  },
+  "scale": "leaching"
+}

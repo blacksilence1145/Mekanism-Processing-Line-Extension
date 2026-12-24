@@ -1,0 +1,19 @@
+{
+ "loader": "neoforge:composite",
+ "parent": "block/block",
+ "textures": {
+  "particle": "mekanism_processing_line_extension:block/factory_front_plasma"
+ },
+ "item_render_order": [
+  "base",
+  "front_led"
+ ],
+ "children": {
+  "base": {
+   "parent": "mekanism_processing_line_extension:block/factory/tokamak/body"
+  },
+  "front_led": {
+   "parent": "mekanism_processing_line_extension:block/factory/led/active/elite"
+  }
+ }
+}

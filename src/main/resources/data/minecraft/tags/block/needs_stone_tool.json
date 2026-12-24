@@ -1,0 +1,28 @@
+{
+  "values": [
+    {
+      "id": "mekanism_processing_line_extension:raw_tungsten_block",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:tungsten_block",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:tungstensteel_block",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:tungstensteel_casing",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:raw_cobalt_block",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:cobalt_block",
+      "required": false
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "tungsten"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "injection"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_injecting",
+  "chemical_input": {
+    "amount": 1,
+    "chemical": "mekanism:hydrogen_chloride"
+  },
+  "item_input": {
+    "count": 3,
+    "tag": "c:raw_materials/tungsten"
+  },
+  "output": {
+    "count": 2,
+    "tag": "c:shards/tungsten"
+  },
+  "per_tick_usage": true,
+  "scale": "injection"
+}

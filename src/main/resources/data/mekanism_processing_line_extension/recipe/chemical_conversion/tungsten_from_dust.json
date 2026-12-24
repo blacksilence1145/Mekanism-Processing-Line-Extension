@@ -1,0 +1,11 @@
+{
+  "type": "mekanism:chemical_conversion",
+  "input": {
+    "count": 1,
+    "tag": "c:dusts/tungsten"
+  },
+  "output": {
+    "amount": 10,
+    "id": "mekanism_processing_line_extension:enriched_tungsten"
+  }
+}

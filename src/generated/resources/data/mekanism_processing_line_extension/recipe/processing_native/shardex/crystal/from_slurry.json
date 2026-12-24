@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "shardex"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "adastraplanets"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_crystallizing",
+  "input": {
+    "amount": 200,
+    "chemical": "mekanism_processing_line_extension:clean_shardex"
+  },
+  "output": {
+    "count": 1,
+    "tag": "c:crystals/shardex"
+  },
+  "scale": "none"
+}

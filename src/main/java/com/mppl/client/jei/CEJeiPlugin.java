@@ -1,0 +1,214 @@
+package com.mppl.client.jei;
+
+import com.mppl.recipe.ProcessingRecipe;
+import com.mppl.content.FactorySeries;
+import com.mppl.registration.MPPLRegistration;
+import mezz.jei.api.IModPlugin;
+import mezz.jei.api.JeiPlugin;
+import mezz.jei.api.registration.IRecipeCatalystRegistration;
+import mezz.jei.api.registration.IRecipeCategoryRegistration;
+import mezz.jei.api.registration.IRecipeRegistration;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeHolder;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** JEI 插件：浸出工厂分类 + 等离子化器/微缩仿星器两个独立分类 */
+@JeiPlugin
+public class CEJeiPlugin implements IModPlugin {
+
+    private static mezz.jei.api.runtime.IJeiRuntime runtime;
+
+    private static final ResourceLocation UID =
+            ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID, "jei_plugin");
+
+    public static final mezz.jei.api.recipe.RecipeType<ProcessingRecipe> PLASMA_TYPE =
+            new mezz.jei.api.recipe.RecipeType<>(
+                    ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID, "plasma_ionizing"),
+                    ProcessingRecipe.class);
+
+    public static final mezz.jei.api.recipe.RecipeType<ProcessingRecipe> STELLARATOR_TYPE =
+            new mezz.jei.api.recipe.RecipeType<>(
+                    ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID, "cracking"),
+                    ProcessingRecipe.class);
+
+    /** 研磨机 / 17 级研磨工厂：1 矿粉 + 1 砂叶粉 → 致密粉。 */
+    public static final mezz.jei.api.recipe.RecipeType<com.mppl.recipe.GrindingRecipe> GRINDING_TYPE =
+            GrindingRecipeCategory.TYPE;
+
+    /** 化学品异步处理工厂：配方对象是运行时展开的 AsyncPlan，不是 Minecraft Recipe 注册表。 */
+    public static final mezz.jei.api.recipe.RecipeType<com.mppl.recipe.async.AsyncPlan> ASYNC_TYPE =
+            new mezz.jei.api.recipe.RecipeType<>(
+                    ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID, "chemical_async"),
+                    com.mppl.recipe.async.AsyncPlan.class);
+
+    /** MekanismElements 的无限矿石再处理分类（UID 与原模组一致，只追加催化剂） */
+    public static final mezz.jei.api.recipe.RecipeType<fixdol.mekanismelements.api.recipes.InfinityOreReprocessingRecipe> REPROCESSING_TYPE =
+            new mezz.jei.api.recipe.RecipeType<>(
+                    ResourceLocation.fromNamespaceAndPath("mekanismelements", "infinity_ore_reprocessing"),
+                    fixdol.mekanismelements.api.recipes.InfinityOreReprocessingRecipe.class);
+
+    @Override
+    public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime newRuntime) {
+        runtime = newRuntime;
+    }
+
+    /** 供客户端自检打开 JEI 页面截图用 */
+    public static mezz.jei.api.runtime.IJeiRuntime runtime() {
+        return runtime;
+    }
+
+    @Override
+    public ResourceLocation getPluginUid() {
+        return UID;
+    }
+
+    private static net.minecraft.resources.ResourceLocation gauge(String color) {
+        return net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mekanism", "gui/gauge/" + color + ".png");
+    }
+
+    @Override
+    public void registerCategories(IRecipeCategoryRegistration registration) {
+        var guiHelper = registration.getJeiHelpers().getGuiHelper();
+        registration.addRecipeCategories(
+                new ExtractingRecipeCategory(guiHelper),
+                // 微缩托卡马克：化学入 + 物品入 -> 化学出
+                new ProcessingRecipeCategory(guiHelper, PLASMA_TYPE,
+                        Component.translatable("jei." + MPPLRegistration.MODID + ".plasma_ionizing"),
+                        new ItemStack(MPPLRegistration.PLASMA_IONIZER.get()),
+                        true, false, gauge("red"), gauge("blue")),
+                // 微缩仿星器：化学入 + 物品入（+额外槽）-> 物品出
+                new ProcessingRecipeCategory(guiHelper, STELLARATOR_TYPE,
+                        Component.translatable("jei." + MPPLRegistration.MODID + ".cracking"),
+                        new ItemStack(MPPLRegistration.STELLARATOR.get()),
+                        false, true, gauge("red"), gauge("blue")),
+                new AsyncRecipeCategory(guiHelper),
+                new GrindingRecipeCategory(guiHelper));
+    }
+
+    @Override
+    public void registerRecipes(IRecipeRegistration registration) {
+        var level = Minecraft.getInstance().level;
+
+        List<com.mppl.recipe.ExtractingRecipe> extracting = new ArrayList<>();
+        List<ProcessingRecipe> plasma = new ArrayList<>();
+        List<ProcessingRecipe> cracking = new ArrayList<>();
+        List<com.mppl.recipe.GrindingRecipe> grinding = new ArrayList<>();
+        if (level != null) {
+            for (RecipeHolder<com.mppl.recipe.ExtractingRecipe> holder
+                    : level.getRecipeManager().getAllRecipesFor(MPPLRegistration.LEACHING_TYPE.get())) {
+                extracting.add(holder.value());
+            }
+            for (RecipeHolder<ProcessingRecipe> holder
+                    : level.getRecipeManager().getAllRecipesFor(MPPLRegistration.PLASMA_IONIZING_TYPE.get())) {
+                plasma.add(holder.value());
+            }
+            for (RecipeHolder<ProcessingRecipe> holder
+                    : level.getRecipeManager().getAllRecipesFor(MPPLRegistration.CRACKING_TYPE.get())) {
+                cracking.add(holder.value());
+            }
+            for (RecipeHolder<com.mppl.recipe.GrindingRecipe> holder
+                    : level.getRecipeManager().getAllRecipesFor(MPPLRegistration.GRINDING_TYPE.get())) {
+                grinding.add(holder.value());
+            }
+        }
+        registration.addRecipes(ExtractingRecipeCategory.TYPE, extracting);
+        registration.addRecipes(PLASMA_TYPE, plasma);
+        registration.addRecipes(STELLARATOR_TYPE, cracking);
+        registration.addRecipes(GRINDING_TYPE, grinding);
+        if (level != null && com.mppl.recipe.async.AsyncPlanCache.recipeCount() == 0) {
+            // JEI 配方列表来自运行时计划缓存；仅缓存尚未建立时兜底重建（RecipesUpdatedEvent 已负责刷新）。
+            com.mppl.recipe.async.AsyncPlanCache.rebuild(level.getRecipeManager());
+        }
+        registration.addRecipes(ASYNC_TYPE, com.mppl.recipe.async.AsyncPlanCache.allPlans());
+    }
+
+    @Override
+    public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
+        for (var block : MPPLRegistration.MACHINES.values()) {
+            registration.addRecipeCatalysts(ExtractingRecipeCategory.TYPE, block.get());
+        }
+        registration.addRecipeCatalysts(PLASMA_TYPE, MPPLRegistration.PLASMA_IONIZER.get());
+        registration.addRecipeCatalysts(STELLARATOR_TYPE, MPPLRegistration.STELLARATOR.get());
+        registration.addRecipeCatalysts(ASYNC_TYPE, MPPLRegistration.CHEMICAL_ASYNC.get());
+        registration.addRecipeCatalysts(ASYNC_TYPE, MPPLRegistration.LARGE_CHEMICAL_ASYNC.get());
+        registration.addRecipeCatalysts(GRINDING_TYPE, MPPLRegistration.GRINDER.get());
+        addFactoryCatalysts(registration, GRINDING_TYPE, FactorySeries.GRINDING);
+        addFactoryCatalysts(registration, STELLARATOR_TYPE, FactorySeries.STELLARATOR);
+        addFactoryCatalysts(registration, PLASMA_TYPE, FactorySeries.TOKAMAK);
+        addFactoryCatalysts(registration, REPROCESSING_TYPE, FactorySeries.REPROCESSING);
+    }
+
+    private static <T> void addFactoryCatalysts(IRecipeCatalystRegistration registration,
+                                                mezz.jei.api.recipe.RecipeType<T> type, FactorySeries series) {
+        java.util.Map<com.mppl.content.ExtractingTier, net.neoforged.neoforge.registries.DeferredBlock<net.minecraft.world.level.block.Block>> blocks =
+                MPPLRegistration.FACTORY_MACHINES.get(series);
+        if (blocks == null) {
+            return;
+        }
+        blocks.values().forEach(block -> registration.addRecipeCatalysts(type, block.get()));
+    }
+
+    /**
+     * 进度箭头统一成「悬停显示『显示配方』、点击查看配方」：
+     * JEI 的点击区（{@link mezz.jei.api.gui.handlers.IGuiClickableArea}）负责 tooltip 与跳转，
+     * 我们只提供每台机器的箭头矩形。
+     */
+    @Override
+    public void registerGuiHandlers(mezz.jei.api.registration.IGuiHandlerRegistration registration) {
+        registration.addGuiContainerHandler(com.mppl.client.GuiLeachingFactory.class,
+                new mezz.jei.api.gui.handlers.IGuiContainerHandler<com.mppl.client.GuiLeachingFactory>() {
+                    @Override
+                    public java.util.Collection<mezz.jei.api.gui.handlers.IGuiClickableArea> getGuiClickableAreas(
+                            com.mppl.client.GuiLeachingFactory gui, double mouseX, double mouseY) {
+                        int columns = Math.max(1, gui.getTile().processes());
+                        mezz.jei.api.recipe.RecipeType<?> type = switch (gui.getTile().factorySeries()) {
+                            case LEACHING -> ExtractingRecipeCategory.TYPE;
+                            case STELLARATOR -> STELLARATOR_TYPE;
+                            case TOKAMAK -> PLASMA_TYPE;
+                            case REPROCESSING -> REPROCESSING_TYPE;
+                            case GRINDING -> GRINDING_TYPE;
+                        };
+                        java.util.List<mezz.jei.api.gui.handlers.IGuiClickableArea> areas = new ArrayList<>();
+                        if (columns > 1) {
+                            for (int i = 0; i < columns; i++) {
+                                int x = com.mppl.content.tile.TileEntityLeachingFactory.factoryStartX(columns)
+                                        + i * com.mppl.content.tile.TileEntityLeachingFactory.factorySpacing(columns) + 4;
+                                areas.add(mezz.jei.api.gui.handlers.IGuiClickableArea
+                                        .createBasic(x, 41, 8, 20, type));
+                            }
+                        } else if (gui.getTile().factorySeries() == FactorySeries.GRINDING) {
+                            areas.add(mezz.jei.api.gui.handlers.IGuiClickableArea
+                                    .createBasic(86, 38, 25, 9, GRINDING_TYPE));
+                        } else {
+                            areas.add(mezz.jei.api.gui.handlers.IGuiClickableArea
+                                    .createBasic(99, 39, 32, 8, ExtractingRecipeCategory.TYPE));
+                        }
+                        return areas;
+                    }
+                });
+        registration.addGuiContainerHandler(com.mppl.client.GuiMiniatureStellarator.class,
+                new mezz.jei.api.gui.handlers.IGuiContainerHandler<com.mppl.client.GuiMiniatureStellarator>() {
+                    @Override
+                    public java.util.Collection<mezz.jei.api.gui.handlers.IGuiClickableArea> getGuiClickableAreas(
+                            com.mppl.client.GuiMiniatureStellarator gui, double mouseX, double mouseY) {
+                        return List.of(mezz.jei.api.gui.handlers.IGuiClickableArea
+                                .createBasic(77, 39, 32, 8, STELLARATOR_TYPE));
+                    }
+                });
+        registration.addGuiContainerHandler(com.mppl.client.GuiPlasmaIonizer.class,
+                new mezz.jei.api.gui.handlers.IGuiContainerHandler<com.mppl.client.GuiPlasmaIonizer>() {
+                    @Override
+                    public java.util.Collection<mezz.jei.api.gui.handlers.IGuiClickableArea> getGuiClickableAreas(
+                            com.mppl.client.GuiPlasmaIonizer gui, double mouseX, double mouseY) {
+                        return List.of(mezz.jei.api.gui.handlers.IGuiClickableArea
+                                .createBasic(79, 39, 32, 8, PLASMA_TYPE));
+                    }
+                });
+        // v0.5 起删除单进度箭头，原箭头位置改为“进程/返回”按钮；不再注册与按钮冲突的 JEI 点击区。
+    }
+}

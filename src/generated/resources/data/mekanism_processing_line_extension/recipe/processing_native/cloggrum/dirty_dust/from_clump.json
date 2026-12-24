@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "cloggrum"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "undergarden"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_crushing",
+  "input": {
+    "count": 1,
+    "tag": "c:clumps/cloggrum"
+  },
+  "output": {
+    "count": 1,
+    "tag": "c:dirty_dusts/cloggrum"
+  },
+  "scale": "none"
+}

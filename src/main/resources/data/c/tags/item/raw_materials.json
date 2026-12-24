@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "#c:raw_materials/tungsten",
+    "#c:raw_materials/cobalt"
+  ]
+}
