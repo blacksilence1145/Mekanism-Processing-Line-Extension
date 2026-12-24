@@ -443,3 +443,17 @@ GUI 建议采用与异步处理工厂类似的“主界面 + 流程页”结构�
 - 控制器外壳重新暴露化学品/流体/能量能力，并开放物品输入/输出自动化（矿石、氟石粉、输出槽；模块槽与中间槽仍按各自限制阻挡外部自动化）；全部固定端口能力继续保留。
 - 6 个外部化学品罐、2 个外部流体罐、3 个内部化学品罐和能量均进入控制器外壳能力：内部化学品罐以只读视图供 Jade 显示，外部罐/流体/能量可由外壳与端口访问。
 - 因内部化学品罐为只读，Jade 可显示全部储罐但外部自动化不能修改内部中间产物。
+
+## 21. 1.0.0-release 内部罐客户端同步、极小量可见性与 9×n 输出缓存滑块（2026-12-24）
+
+- **现象**：投入两个铁原矿后，Jade 的服务器端数据能看到内部铁等离子体 650 mB，但机器 GUI 里的 stage 1 等离子体 gauge 显示空（悬浮为“空”）。
+- **根因**：3 个内部罐不是直接加入化学能力，而是以 `DisplayTanks.Chemical` 只读包装交给 Jade。`TileEntityMekanism.addContainerTrackers` 对化学能力里的储罐建立 `SyncableChemicalStack`，客户端同步时通过 `IChemicalTank#setStack/setStackUnchecked` 回写；包装类的这两个 setter 之前为了“只读”被写成空操作，于是服务端内部罐有 650 mB，客户端真实内部罐仍是 0，而 GUI 读取的是真实内部罐。外部罐是真实 `BasicChemicalTank`，所以外部 bar 正常同步。
+- **修复**：
+  - `DisplayTanks.Chemical`（以及 Fluid 版本）的 `setStack/setStackUnchecked` 委托给真实内部罐；`insert/extract/fill/drain` 仍返回原值/空，外部自动化仍不能读写内部罐。自检 `display tank proxy setStack=true setStackUnchecked=true externalReadOnly=true`。
+  - 集成机 `addContainerTrackers` 另外显式同步 3 个真实内部罐；即使上游能力追踪路径没有覆盖包装视图，客户端 gauge 也能拿到内容。
+  - 内部罐容量 3,240,000 mB，650 mB 只有 0.02%，原版 gauge 计算为 0px；`GuiIntegratedOreProcessor` 为 3 个内部 gauge 覆盖 `getScaledLevel`，非空但 0px 时至少显示 1px。精确数值仍由悬浮提示给出。
+- **9×n 输出缓存滑块**：
+  - 输出缓存固定两行（18 格）；右侧新增 8px 宽、与两行缓存等高（36px）的纵向轨道与可拖动滑块，位置为 `OUTPUT_BUFFER_X + 9×18 + 4`（x=235, y=114），不遮挡槽位、能量条和标签。
+  - 支持点击轨道定位、按住拖动、松开结束；`outputScrollRow` 映射到上/下滚动范围，滑块高度按可见行数比例计算并设 8px 最小高度。鼠标滚轮（缓存区或滑块上）仍可逐行滚动；产物视图和机器视图都保留滑块。
+  - 客户端 probe20 新增滑块拖动自检：`clicked=true dragged=true released=true row=4`；原滚轮自检与 `findSlot` hit-test 仍为 `row=2 column=4 active=true`。
+- **验证（1.21.1-NeoForge_21.1.268）**：最终冒烟通过，无新增崩溃/模型错误；probe20 生成带滑块的 `mppl-probe20` 与滑块拉到底部的 `mppl-probe20-scrolled` 截图，内部 gauge 在 800 mB 种子下能看到至少 1px 的填充。

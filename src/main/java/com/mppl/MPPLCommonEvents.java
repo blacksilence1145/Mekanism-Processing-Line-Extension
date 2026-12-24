@@ -124,6 +124,36 @@ public final class MPPLCommonEvents {
     private MPPLCommonEvents() {
     }
 
+    /**
+     * 容器同步在客户端会通过 IChemicalTank#setStack / setStackUnchecked 回写。
+     * DisplayTanks 只是拒绝外部 insert/extract 的只读能力，不能把这两个同步回写也吞掉，
+     * 否则 Jade（服务端数据）能看到内部罐，而 GUI（客户端真实内部罐）永远是空的。
+     */
+    private static void probeDisplayTankProxy() {
+        try {
+            Chemical oxygen = mekanism.api.MekanismAPI.CHEMICAL_REGISTRY.get(
+                    ResourceLocation.fromNamespaceAndPath("mekanism", "oxygen"));
+            if (oxygen == null) {
+                MPPLMod.LOGGER.warn("[selftest] display tank proxy SKIP oxygen missing");
+                return;
+            }
+            var tank = mekanism.api.chemical.BasicChemicalTank.createAllValid(1000L, () -> {
+            });
+            var view = new com.mppl.content.tile.DisplayTanks.Chemical(tank);
+            view.setStack(new ChemicalStack(oxygen, 650L));
+            boolean set = tank.getStack().getAmount() == 650L;
+            view.setStackUnchecked(new ChemicalStack(oxygen, 321L));
+            boolean unchecked = tank.getStack().getAmount() == 321L;
+            var remainder = view.insert(new ChemicalStack(oxygen, 100L), Action.EXECUTE, AutomationType.INTERNAL);
+            boolean readOnly = view.extract(10L, Action.EXECUTE, AutomationType.INTERNAL).isEmpty()
+                    && remainder.getAmount() == 100L;
+            MPPLMod.LOGGER.info("[selftest] display tank proxy setStack={} setStackUnchecked={} externalReadOnly={}",
+                    set, unchecked, readOnly);
+        } catch (Throwable error) {
+            MPPLMod.LOGGER.warn("[selftest] display tank proxy failed: {}", error.toString());
+        }
+    }
+
     /** 1.3.0 集成矿物处理系统：验证五条入口路线都能从当前配方管理器解析出完整计划。 */
     private static void logIntegratedOrePlanSelftest(net.minecraft.world.item.crafting.RecipeManager manager) {
         ItemStack copperOre = new ItemStack(net.minecraft.world.item.Items.COPPER_ORE);
@@ -715,6 +745,7 @@ public final class MPPLCommonEvents {
             logAsyncGraphSelftest();
             log120RegistrationSelftest(event.getServer());
             logIntegratedOrePlanSelftest(event.getServer().getRecipeManager());
+            probeDisplayTankProxy();
 
             for (ExtractingTier tier : ExtractingTier.values()) {
                 if (!MPPLRegistration.MACHINES.containsKey(tier)) {

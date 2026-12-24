@@ -65,6 +65,14 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
     private static final int MACHINE_BUTTON_Y = 6;
     private static final int MACHINE_BUTTON_WIDTH = 64;
     private static final int MACHINE_BUTTON_HEIGHT = 16;
+    /** 9×n 输出缓存右侧的纵向滑块：轨道与两行缓存等高。 */
+    private static final int OUTPUT_SCROLLBAR_X = TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_X
+            + TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_COLUMNS * 18 + 4;
+    private static final int OUTPUT_SCROLLBAR_Y = TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_Y;
+    private static final int OUTPUT_SCROLLBAR_WIDTH = 8;
+    private static final int OUTPUT_SCROLLBAR_HEIGHT =
+            TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_VISIBLE_ROWS * 18;
+    private static final int OUTPUT_SCROLLBAR_MIN_THUMB = 8;
 
     /** 催化剂短 bar：fluid=是否流体，stage=阶段，tank=外部罐索引，x/y=GUI 坐标。 */
     private record CatalystSpec(boolean fluid, int stage, int tankIndex, int x, int y) {
@@ -103,6 +111,7 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
     private MekanismButton machineButton;
     private boolean machineView;
     private int outputScrollRow;
+    private boolean outputScrollbarDragging;
     private boolean outputViewportBound;
     private ScrollableOutputContainerSlot[] outputBufferSlots;
 
@@ -220,7 +229,16 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
                     return tank == null ? List.of() : List.of(tank);
                 },
                 GaugeType.get(GaugeInfo.RED, GaugeOverlay.SMALL),
-                this, x, y)));
+                this, x, y) {
+            @Override
+            public int getScaledLevel() {
+                int scaled = super.getScaledLevel();
+                IChemicalTank tank = tile.getInternalChemicalTank(tankIndex);
+                // 内部罐容量 3,240,000 mB；像 650 mB 等离子体只占 0.02%，原版会画成 0px，
+                // 看起来像空罐。只要非空至少显示 1px，精确数值仍由悬浮提示给出。
+                return scaled == 0 && tank != null && !tank.getStack().isEmpty() ? 1 : scaled;
+            }
+        }));
     }
 
     /** 与工厂底部同款的横 bar：无边框、无刻度，仅底槽 + 内容物颜色填充。 */
@@ -369,6 +387,11 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
         return machineView;
     }
 
+    /** 当前 9×n 输出缓存视口的第一行（供客户端自检核对滚轮/滑块状态）。 */
+    public int getOutputScrollRow() {
+        return outputScrollRow;
+    }
+
     @Override
     protected void drawForegroundText(GuiGraphics graphics, int mouseX, int mouseY) {
         renderTitleText(graphics);
@@ -491,6 +514,90 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
         } else if (hoveredSlot instanceof ScrollableOutputContainerSlot) {
             hoveredSlot = null;
         }
+        drawOutputScrollbar(graphics, mouseX, mouseY);
+    }
+
+    private int maxOutputScroll() {
+        return Math.max(0, tile.getOutputBufferRows()
+                - TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_VISIBLE_ROWS);
+    }
+
+    private int outputScrollbarThumbHeight() {
+        int rows = Math.max(1, tile.getOutputBufferRows());
+        int height = (int) Math.round(OUTPUT_SCROLLBAR_HEIGHT
+                * (double) TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_VISIBLE_ROWS / rows);
+        return Mth.clamp(height, OUTPUT_SCROLLBAR_MIN_THUMB, OUTPUT_SCROLLBAR_HEIGHT);
+    }
+
+    private void drawOutputScrollbar(GuiGraphics graphics, int mouseX, int mouseY) {
+        int maxScroll = maxOutputScroll();
+        if (maxScroll <= 0) {
+            return;
+        }
+        int x = OUTPUT_SCROLLBAR_X;
+        int y = OUTPUT_SCROLLBAR_Y;
+        int thumbHeight = outputScrollbarThumbHeight();
+        int thumbY = y + (int) Math.round((OUTPUT_SCROLLBAR_HEIGHT - thumbHeight)
+                * (outputScrollRow / (double) maxScroll));
+        boolean hovered = isMouseOverOutputScrollbar(mouseX, mouseY);
+        // 轨道
+        graphics.fill(x, y, x + OUTPUT_SCROLLBAR_WIDTH, y + OUTPUT_SCROLLBAR_HEIGHT, 0xFF2E2E2E);
+        graphics.fill(x + 1, y + 1, x + OUTPUT_SCROLLBAR_WIDTH - 1,
+                y + OUTPUT_SCROLLBAR_HEIGHT - 1, 0xFF4B4B4B);
+        // 滑块
+        int thumbColor = hovered || outputScrollbarDragging ? 0xFFE4E4E4 : 0xFFBEBEBE;
+        graphics.fill(x, thumbY, x + OUTPUT_SCROLLBAR_WIDTH, thumbY + thumbHeight, 0xFF555555);
+        graphics.fill(x + 1, thumbY + 1, x + OUTPUT_SCROLLBAR_WIDTH - 1,
+                thumbY + thumbHeight - 1, thumbColor);
+    }
+
+    private boolean isMouseOverOutputScrollbar(double mouseX, double mouseY) {
+        int x = leftPos + OUTPUT_SCROLLBAR_X;
+        int y = topPos + OUTPUT_SCROLLBAR_Y;
+        return mouseX >= x && mouseX < x + OUTPUT_SCROLLBAR_WIDTH
+                && mouseY >= y && mouseY < y + OUTPUT_SCROLLBAR_HEIGHT;
+    }
+
+    private void scrollOutputFromMouse(double mouseY) {
+        int maxScroll = maxOutputScroll();
+        if (maxScroll <= 0) {
+            outputScrollRow = 0;
+            return;
+        }
+        int trackY = topPos + OUTPUT_SCROLLBAR_Y;
+        int thumbHeight = outputScrollbarThumbHeight();
+        double usable = Math.max(1, OUTPUT_SCROLLBAR_HEIGHT - thumbHeight);
+        double fraction = Mth.clamp((mouseY - trackY - thumbHeight / 2.0D) / usable, 0.0D, 1.0D);
+        outputScrollRow = (int) Math.round(fraction * maxScroll);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && maxOutputScroll() > 0 && isMouseOverOutputScrollbar(mouseX, mouseY)) {
+            outputScrollbarDragging = true;
+            scrollOutputFromMouse(mouseY);
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (outputScrollbarDragging) {
+            scrollOutputFromMouse(mouseY);
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (outputScrollbarDragging) {
+            scrollOutputFromMouse(mouseY);
+            outputScrollbarDragging = false;
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 
     private ScrollableOutputContainerSlot bufferSlotAt(double mouseX, double mouseY) {
@@ -515,7 +622,8 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (scrollY != 0 && isMouseOverOutputBuffer(mouseX, mouseY)) {
+        if (scrollY != 0 && (isMouseOverOutputBuffer(mouseX, mouseY)
+                || isMouseOverOutputScrollbar(mouseX, mouseY))) {
             scrollOutputBuffer(scrollY < 0 ? 1 : -1);
             return true;
         }
@@ -531,9 +639,7 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
     }
 
     private void scrollOutputBuffer(int delta) {
-        int maxScroll = Math.max(0, tile.getOutputBufferRows()
-                - TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_VISIBLE_ROWS);
-        outputScrollRow = Mth.clamp(outputScrollRow + delta, 0, maxScroll);
+        outputScrollRow = Mth.clamp(outputScrollRow + delta, 0, maxOutputScroll());
     }
 
     @Override

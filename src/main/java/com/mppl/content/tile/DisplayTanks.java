@@ -29,12 +29,14 @@ public final class DisplayTanks {
 
         @Override
         public void setStack(ChemicalStack stack) {
-            // 只读视图：Jade 只读取储罐状态。
+            // 容器同步在客户端通过 IChemicalTank#setStack 回写；它必须落到真实内部罐。
+            // 外部自动化仍然只能走 insert/extract（本视图会拒绝），因此不影响只读语义。
+            delegate.setStack(stack);
         }
 
         @Override
         public void setStackUnchecked(ChemicalStack stack) {
-            // 只读视图：Jade 只读取储罐状态。
+            delegate.setStackUnchecked(stack);
         }
 
         @Override
@@ -92,12 +94,13 @@ public final class DisplayTanks {
 
         @Override
         public void setStack(FluidStack stack) {
-            // 只读视图：Jade 只读取储罐状态。
+            // 容器同步在客户端通过 IExtendedFluidTank#setStack 回写；外部 fill/drain 仍被拒绝。
+            delegate.setStack(stack);
         }
 
         @Override
         public void setStackUnchecked(FluidStack stack) {
-            // 只读视图：Jade 只读取储罐状态。
+            delegate.setStackUnchecked(stack);
         }
 
         @Override

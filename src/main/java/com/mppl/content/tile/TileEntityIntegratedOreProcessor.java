@@ -582,10 +582,14 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         if (!canHandleEnergy() && energyContainer != null) {
             container.track(SyncableLong.create(energyContainer::getEnergy, energyContainer::setEnergy));
         }
-        if (!canHandleChemicals() && externalChemicalTanks != null && internalChemicalTanks != null) {
+        if (!canHandleChemicals() && externalChemicalTanks != null) {
             for (IChemicalTank tank : externalChemicalTanks) {
                 container.track(SyncableChemicalStack.create(tank));
             }
+        }
+        // 内部罐以 DisplayTanks.Chemical 只读视图进入化学能力供 Jade 读取；GUI 读的是
+        // 真实内部罐。无论能力是否接管，都显式同步真实内部罐，确保客户端 gauge 可见。
+        if (internalChemicalTanks != null) {
             for (IChemicalTank tank : internalChemicalTanks) {
                 container.track(SyncableChemicalStack.create(tank));
             }

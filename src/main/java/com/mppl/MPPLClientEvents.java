@@ -176,6 +176,24 @@ public final class MPPLClientEvents {
                     }
                 }
             }
+            // 滑块：点住滚动条上端并拖到轨道下端，应该把视口直接拉到最后一页。
+            if (probeIndex == 20 && openTicks == PROBE_TICKS - 6) {
+                if (mc.screen instanceof com.mppl.client.GuiIntegratedOreProcessor gui) {
+                    double sx = gui.getGuiLeft()
+                            + com.mppl.content.tile.TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_X
+                            + com.mppl.content.tile.TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_COLUMNS * 18 + 8;
+                    double topY = gui.getGuiTop()
+                            + com.mppl.content.tile.TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_Y + 1;
+                    double bottomY = gui.getGuiTop()
+                            + com.mppl.content.tile.TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_Y
+                            + com.mppl.content.tile.TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_VISIBLE_ROWS * 18 - 1;
+                    boolean clicked = gui.mouseClicked(sx, topY, 0);
+                    boolean dragged = gui.mouseDragged(sx, bottomY, 0, 0.0D, 0.0D);
+                    boolean released = gui.mouseReleased(sx, bottomY, 0);
+                    MPPLMod.LOGGER.info("[selftest] integrated GUI output slider clicked={} dragged={} released={} row={}",
+                            clicked, dragged, released, gui.getOutputScrollRow());
+                }
+            }
             if (probeIndex == 20 && !scrollShotTaken && openTicks == PROBE_TICKS - 5) {
                 scrollShotTaken = true;
                 try {
