@@ -548,7 +548,7 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         }
     }
 
-    private double operationSpeed() {
+    protected double operationSpeed() {
         int baseTicks = Math.max(1, MPPLConfig.CHEMICAL_ASYNC_TICKS_PER_OPERATION.get());
         double seconds = MekanismUtils.getTicksD(this, baseTicks);
         if (seconds <= 0.0) {

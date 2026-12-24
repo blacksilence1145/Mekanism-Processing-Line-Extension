@@ -101,6 +101,7 @@ public class MPPLItemModelProvider extends ItemModelProvider {
             generated(ore.pelletName(), "item/" + ore.pelletName());
             generated(ore.fragmentName(), "item/" + ore.fragmentName());
             generated(ore.crystalName(), "item/" + ore.crystalName());
+            generated(ore.halogenDustName(), "item/" + ore.halogenDustName());
             if (ore.definesNativeIntermediates()) {
                 generated(ore.clumpName(), "item/" + ore.clumpName());
                 generated(ore.shardName(), "item/" + ore.shardName());

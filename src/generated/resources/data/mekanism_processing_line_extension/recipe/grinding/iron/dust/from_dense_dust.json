@@ -1,0 +1,18 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "iron"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_enriching",
+  "input": {
+    "count": 1,
+    "tag": "c:dense_dusts/iron"
+  },
+  "output": {
+    "count": 1,
+    "tag": "c:dusts/iron"
+  },
+  "scale": "none"
+}

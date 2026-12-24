@@ -4,7 +4,7 @@
 
 Minecraft 1.21.1 · NeoForge 21.1.266+ · Mekanism 10.7.19+
 
-本模组是 Mekanism 的倍矿产线扩展：在原生五倍矿流程之外，提供五套各最多 17 级的工厂（浸出、高能反应、等离子化、再处理、研磨）、五台单体机（化学浸出室、微缩托卡马克、微缩仿星器、化学品异步处理工厂、研磨机）、3×3×3 大型化学品异步处理工厂，以及 5×2×3 集成矿物处理系统。默认最高可将 1 个矿石放大到 **3250 倍**产出（倍率可在配置中调整）。化学品异步处理工厂在运行时展开 `chemical_infusing` 配方树并异步合成目标产物；砂叶可研磨成粉，与矿粉进一步制造致密粉方块并倍矿；钨、钨钢与砂叶系列拥有独立的物品、中间产物和配方，钨钢采用 `tungstensteel` 命名并接入通用矿辞标签；浸出、仿星器、托卡马克、再处理机器与集成矿物处理系统支持化学品升级；集成机的 300×235 U 形链 GUI 提供机器槽原位切换、9×n 可滚动输出缓存、固定端口布局和统一的中英文物品描述。模组还提供可选的 Mystical Agriculture 作物联动、Mek-Energistics 样板自动化接入与 `com.mppl.api.v1` 公共 API。
+本模组是 Mekanism 的倍矿产线扩展：在原生五倍矿流程之外，提供五套各最多 17 级的工厂（浸出、高能反应、等离子化、再处理、研磨）、五台单体机（化学浸出室、微缩托卡马克、微缩仿星器、化学品异步处理工厂、研磨机）、3×3×3 大型化学品异步处理工厂，以及 5×2×3 集成矿物处理系统。默认最高可将 1 个矿石放大到 **3250 倍**产出（倍率可在配置中调整）。化学品异步处理工厂在运行时展开 `chemical_infusing` 配方树并异步合成目标产物；砂叶可研磨成粉，与含卤矿物粉进一步制造致密粉方块，再经 Mek 富集仓富集成矿粉并倍矿；钨、钨钢与砂叶系列拥有独立的物品、中间产物和配方，钨钢采用 `tungstensteel` 命名并接入通用矿辞标签；浸出、仿星器、托卡马克、再处理机器与集成矿物处理系统支持化学品升级；集成机的 300×235 U 形链 GUI 提供机器槽原位切换、9×n 可滚动输出缓存、固定端口布局和统一的中英文物品描述。模组还提供可选的 Mystical Agriculture 作物联动、Mek-Energistics 样板自动化接入与 `com.mppl.api.v1` 公共 API。
 
 ## 前置
 
@@ -42,11 +42,11 @@ Minecraft 1.21.1 · NeoForge 21.1.266+ · Mekanism 10.7.19+
 | **化学品异步处理工厂** | 10 个输入罐 + 5 个内部中间体罐 + 1 个输出罐 + 1 个额外化学品储罐槽；运行时展开全部 `mekanism:chemical_infusing` 配方树，用 4 个并行虚拟灌注进程真正异步执行；玩家显式选择目标/停点变体；输入罐与中间体罐按所选变体分配；同一标签下全是叶子的候选化学品会折叠成一个通用输入罐/方案；界面删除单一进度箭头，提供进程/中间体面板；几何/碰撞采用 MekMM 液化工厂并集形状（四朝向） |
 | **大型化学品异步处理工厂** | 3×3×3 控制器+26 个不可见 bounding block；碰撞/选择形状为两格高（3×3×2），顶层仍是不可见/待补正式模型；背面 6 个、左右两侧底部各 2 个、正面底部中心 1 个化学品口，共 10 个通用化学品输入面；正面底部中心 1 个输出面；左右两侧底部中间各 1 个输电口；控制器自身也暴露同一批化学品/能量能力（供 Jade 与贴近控制器的管道使用），固定端口仍保留；内部复用单体的 10 输入罐、5 中间体罐、4 个异步进程与同一套目标/变体逻辑；当前占位模型仍只覆盖 3×3×2，顶层正式模型待补（标准 BlockElement 的 y 上限为 32），端口以 6×6 发光 LED 环标示，物品栏/手持视图按 MEKMM 大型机器比例缩小；能耗 100 J/t/活跃进程、储能 4,096,000 J、输入/中间体罐 5,000,000 mB、输出罐 10,000,000 mB（对应 MekMM 大型化学灌注器） |
 | **集成矿物处理系统** | 5×2×3，控制器在正面底层中心；10 个真实机器槽驱动完整 10 阶段链，支持 1-10、4-10、5-10、8-10、9-10 五条原矿入口路线；每个槽接受对应工序单体机与 17 级工厂（1/3/4 为我方三线工厂；2 保持 Mekanism 单反质子合成器或 MekMM 大型反质子合成器（1/64 并行）；5-10 为 Mek/MekMM/EM/MEKE/EME 对应工厂族），模块基础并行取该等级 `processes`、不额外乘 tier 系数，不读取模块自身升级/能量/储能，一体机的速度/并行/创造/化学/能量升级统一作用于全部阶段（化学品升级按原版效率公式降低化学消耗）；正面为矿石输入与污浊矿粉输出，背面 10 个端口（按背面视角上层从左到右：化学品、电力、化学品、氟石粉物品、化学品；下层：化学品、流体、化学品、流体、化学品；共 6 化学、2 流体、1 氟石粉物品、1 能量），共 12 个固定端口，控制器自身也暴露同一批外部储罐/能量与物品输入输出（Jade 可读取全部储罐与能量），固定端口仍保留；6 个中间物品槽只读，3 个内部罐、6 个外部化学品罐与 2 个外部流体罐的容量均为 3,240,000 mB；U 形链的矿石输入、氟石粉输入、6 个中间物品缓存和末端成品槽容量均为 32768，9×n 输出缓存每槽容量为 4096；GUI（300×235）为紧凑 U 形链：上排矿石输入 + 缓存 1–5，下排从左到右为绿色输电口、单个成品槽、缓存 9–6；下排 6–10 相对上排左错半格并整体上移；箭头为 5 个向右、5→6 用按阶段进度填充的 `ProgressType.INSTALLING`、下排 4 个向左；横向箭头为 `SMALL_RIGHT`/`SMALL_LEFT`（间隙按 2–3px 居中），L 箭头贴图采用与它们相同的浅灰/白/黄配色，竖段对齐上方缓存 gauge 中线，横臂与下排横向箭头水平对齐；输电条位于顶部水平化学品 bar 右侧并保持 5px 间距，GUI 右侧保留边距；点击“机器/Machines”按钮时，仅把阶段 1–10 的产物槽（含三个化学品缓存 gauge 和末端单个成品槽）原位替换成对应机器槽，箭头、催化剂 bar、矿输入、氟石粉、输电口和 9×n 输出缓存都继续显示，空槽加号和未启用灰显保留；不显示头部矿物名称/倍矿系数/状态文字，也不显示“物品栏”标签（标题保留），9×n 缓存与玩家物品栏之间只留基本间距；催化剂为 30×3 工厂底部同款无边框/无刻度横 bar（原色填充）并居中分置，顶部所有 bar 共用一条水平基线（硫酸条与污浊浆液缓存 gauge 顶部间距为 3px，顶部带内第 4 步王水/熔岩两条叠放；底部带维持原间距并随整体行上移），第 2 步氟石粉槽与球缓存槽间距 3px，化学品中间缓存仍是链中 gauge；未启用阶段原位灰显；非输出物品槽与链中化学品 gauge 红框、绿色输电口保持绿色、仅成品输出槽蓝框；输出区为 9×n 蓝色输出缓存区（位于主区与玩家物品栏之间，固定显示两行、滚轮滚动，n 默认 6、范围 6–1024，每槽 4096；n=6 时共 54 格），外加 U 形链末端 1 个蓝色成品单槽（容量 32768），总输出槽 **9n+1**；粉碎进程先填末端单槽再填 9×n 区；物品输出口与 ME item outputs 暴露全部 9n+1 个槽；基础能耗 15,000 J/t、储能 10,240,000,000 J；当前以六面 `machine_top_simple` 占位模型 + BER 绘制 5×2×3 机身和 6×6 自发光 LED 端口（物品铜色、流体蓝色、化学品黄色、能量绿色），正式分体模型待补 |
-| **砂叶与研磨倍矿** | 砂叶花可自然生成于平原/向日葵平原/深岩洞穴/滴水石洞穴，带 `minecraft:flowers` / `c:flowers` 等标签；砂叶可粉碎成砂叶粉；研磨机/研磨工厂以任意 `c:dusts/<ore>` + 砂叶粉产出 `grindingMultiplier` 份致密粉方块 `dense_<ore>_dust`；致密粉使用下落方块行为与沙子方块属性，可以用 `c:dense_dusts` 物品/方块标签和 `c:dense_dusts/<ore>` 子标签识别，可熔炼/高炉冶炼成对应锭；贴图由 `dense_dust.png` 模板按 `OreKind.tint()` 着色；`grindingMultiplier=0` 时只取消研磨与熔炼配方，致密粉方块仍注册；单机/工厂 GUI 与 JEI 参考融合机，几何照抄 MekMM 压模工厂 |
+| **砂叶与研磨倍矿** | 砂叶花可自然生成于平原/向日葵平原/深岩洞穴/滴水石洞穴，带 `minecraft:flowers` / `c:flowers` 等标签；砂叶可粉碎成砂叶粉；研磨机/研磨工厂以 1 份**含卤\<矿物\>粉** + 1 份砂叶粉产出 `grindingMultiplier` 份致密粉 `dense_<ore>_dust`；致密粉使用下落方块行为与沙子方块属性，可用 `c:dense_dusts` 物品/方块标签和 `c:dense_dusts/<ore>` 子标签识别，**不再烧炼成锭**，而是进入 Mek 富集仓 1:1 富集为对应 `c:dusts/<ore>` 矿粉；贴图由 `dense_dust.png` 模板按 `OreKind.tint()` 着色；`grindingMultiplier=0` 时只取消研磨配方，致密粉方块仍注册；单机/工厂 GUI 与 JEI 参考融合机，几何照抄 MekMM 压模工厂 |
 | **吨位与升级** | 五套工厂的 17 级与 Mek / EM / MEKE / EME 安装器链对齐，支持等级安装器搬运能量、物品、化学品与进度；MEKE / EME 支持并行升级与创造升级；浸出室/浸出工厂、微缩仿星器/仿星器工厂、微缩托卡马克/托卡马克工厂、我方再处理工厂与集成矿物处理系统均支持化学品升级（`upgrade_chemical`），并沿用 Mekanism 原版化学品效率公式；MekanismElements 的再处理单体机不做强制兼容 |
 | **56 种矿石定义** | 原生 7 种、AllTheModium 3 种、Mekanism Extras 1 种、AllTheOres 6 种、Ad Astra 3 种、Ad Astra Planets 23 种、其它模组 12 种，以及本模组钴；实际注册数量随来源模组加载情况变化 |
 | **完整矿石链** | 每种矿有 10 条本模组配方；自注册矿种有自己的 Mek 原生五倍链中间产物与配方，其余沿用来源模组链并由本模组做倍率覆写/去重；再处理配方随可用矿种启用。钨系列物品、中间产物和处理配方始终注册（无论其它模组是否也注册钨），配方冲突交给 AlmostUnified；钨矿世界生成仍仅在缺少 AnvilCraft / NeoECOAE 时启用。本模组新增钴系列，物品与钨系列基础物品一一对应，并注册钴矿/深层钴矿世界生成、矿辞和标准矿石链。`enriched_tungsten`（物品显示名“富集钨”，化学品显示名“钨”）、`tungstensteel_block` 与 `tungstensteel_casing` 始终注册 |
-| **再处理工厂** | 污浊粉 + 1000 mB 气态海水 → 粉，输出数量由 `reprocessingMultiplier` 控制；兼容 MekanismElements 的原配方体系 |
+| **再处理工厂** | 污浊粉 + 1000 mB 气态海水 → **含卤\<矿物\>粉**（如含卤铁粉），输出数量由 `reprocessingMultiplier` 控制；兼容 MekanismElements 的原配方体系；`reprocessingMultiplier=0` 时不注册所有再处理配方及含卤矿物粉物品 |
 | **化学品输入限制** | 仿星器/高能反应工厂只接受 stellarator 配方的化学品（当前为氘氚燃料）；托卡马克/等离子化工厂只接受 tokamak 配方的化学品（当前为反物质）；浸出/再处理按各自配方缓存校验；异步处理工厂按当前目标/变体分配输入与中间体罐，输入罐只接受分到的化学品 |
 | **自动平分** | GUI 内提供「自动平分」标签页，按槽位平均分配矿词标签物品 |
 | **JEI** | 浸出、等离子化、高能反应、化学品异步处理、研磨等配方页；其它机器的槽位、化学/流体 gauge 与进度箭头和机器 GUI 一致；异步处理页展示内部方案的叶子/产量/操作数/层数，标签分组合并为一个输入 |
@@ -94,9 +94,9 @@ Minecraft 1.21.1 · NeoForge 21.1.266+ · Mekanism 10.7.19+
 | 高能反应工厂 / 等离子化工厂 | `reactorUsage = 800`（恒定） | 并行数 × 1,280,000 J | 200 tick |
 | 再处理工厂 | `reprocessingUsage = 500`（恒定） | 并行数 × 40,000 J | 200 tick |
 | 化学品异步处理工厂 | `chemicalAsyncUsage = 800`（每个活跃虚拟进程） | 1,280,000 J | 每次等效灌注操作 `chemicalAsyncTicksPerOperation = 1` tick |
-| 大型化学品异步处理工厂 | `largeChemicalAsyncUsage = 100`（每个活跃虚拟进程，对齐 MekMM 大型化学灌注器） | `largeChemicalAsyncStorage = 4,096,000` J | 同上；固定 4 个虚拟进程 |
+| 大型化学品异步处理工厂 | `largeChemicalAsyncUsage = 100`（每个活跃虚拟进程，对齐 MekMM 大型化学灌注器） | `largeChemicalAsyncStorage = 4,096,000` J | 同上；固定 4 个虚拟进程，默认处理速度为小型的 4 倍（`largeChemicalAsyncSpeedMultiplier = 4.0`，参考大型/小型化学灌注器关系） |
 
-处理速度只由速度升级决定（`ticks = 200 / 等级倍率`）；等级主要增加并行数。Mekanism 对外能量单位为 FE，配置值单位为 J（4 FE = 10 J）。
+处理速度由速度升级决定（`ticks = 200 / 等级倍率`）；等级主要增加并行数。大型异步工厂在速度升级之前额外乘算 `largeChemicalAsyncSpeedMultiplier`（默认 4.0）。Mekanism 对外能量单位为 FE，配置值单位为 J（4 FE = 10 J）。
 
 储罐容量（单位 mB，均可在 `[machines]` 中调整）：
 
@@ -117,7 +117,7 @@ Minecraft 1.21.1 · NeoForge 21.1.266+ · Mekanism 10.7.19+
 - **目标/停点变体**：必须由玩家用机器 GUI 的「目标」按钮在列表里显式选择，不会自动选择。缓存把“停点集合”分组为可见变体，而不是生成全部上下游冗余组合；王水 5 个中间体的 32 个原始停点子集去重为 10 个有效组。停点组内仍可能有多个生产者子方案，机器自动选择可执行的那个。停点会改变最小整数批，所以不同停点组的每批产量/操作数不必相同（例如停在硝酸是 1 mB / 4 次，停在硝酸+氯化氢是 1 mB / 1 次，完整展开是 8 mB / 51 次）。两个氮源折叠在同一个标签输入方案中，不各自占罐。
 - **异步执行**：机器有 4 个固定虚拟灌注进程（当前不提供 K 配置）。每个进程在执行方向上从目标向下游到叶子领取可执行节点，节点真正消费输入、把产物写入内部中间体罐，直到最终节点写入输出。所有进程共享同一组中间体罐与预算；输出容量按整批预留，防止并发超填。只有叶子原料足够、输出空间足够、中间体罐为空时才会开始新批。输入在操作开始时扣除；能量按每个活跃进程每 tick 计费，速度升级按标准机制加速。
 - **最小批**：用精确有理数展开，并按“每个内部灌注节点的操作次数都是整数”取最小整数批；例如 8 mB 王水 = 6 氮 + 42 氢气 + 24 氯 + 21 氧气 + 4 水蒸气，共 51 次等效灌注操作、5 层、5 个中间体。`chemicalAsyncTicksPerOperation` 控制每次等效操作的基础 tick。
-- **大型机器**：`large_chemical_asynchronous_processing_factory` 是 3×3×3 结构，控制器在底面中心，其余 26 格由 `AttributeHasBounding` 自动生成；顶层为纯结构层，现有端口仍位于下两层（当前占位模型只画到 3×3×2，正式顶层模型待补）。背面 3×2 六个、左右两面底部各两个、正面底部中心一个化学品输入面，共 10 个输入面；正面底部中心一个输出面；左右两面底部中间各一个输电口。控制器自身也暴露化学品/能量能力，外部可通过控制器外壳或固定端口访问；背面底角同时是背面/侧面的输入面。所有输入面通用，每个输入面都能向当前变体允许的任意输入罐投料，不做固定端口→罐映射。数值对齐 MekMM 大型化学灌注器：`largeChemicalAsyncUsage = 100` J/t/活跃进程、`largeChemicalAsyncStorage = 4,096,000` J、输入/中间体罐 5,000,000 mB、输出罐 10,000,000 mB；固定 K=4。
+- **大型机器**：`large_chemical_asynchronous_processing_factory` 是 3×3×3 结构，控制器在底面中心，其余 26 格由 `AttributeHasBounding` 自动生成；顶层为纯结构层，现有端口仍位于下两层（当前占位模型只画到 3×3×2，正式顶层模型待补）。背面 3×2 六个、左右两面底部各两个、正面底部中心一个化学品输入面，共 10 个输入面；正面底部中心一个输出面；左右两面底部中间各一个输电口。控制器自身也暴露化学品/能量能力，外部可通过控制器外壳或固定端口访问；背面底角同时是背面/侧面的输入面。默认处理速度为小型的 4 倍（`largeChemicalAsyncSpeedMultiplier = 4.0`，参考 MekMM 大型化学灌注器在无速度升级时相对小型化学灌注器的 4 倍处理量；速度升级继续乘算）。所有输入面通用，每个输入面都能向当前变体允许的任意输入罐投料，不做固定端口→罐映射。数值对齐 MekMM 大型化学灌注器：`largeChemicalAsyncUsage = 100` J/t/活跃进程、`largeChemicalAsyncStorage = 4,096,000` J、输入/中间体罐 5,000,000 mB、输出罐 10,000,000 mB；固定 K=4。
 - **界面**：主界面显示 10 个输入罐、额外化学品储罐槽和目标/变体文字；「进程」按钮切到同容器面板，显示 5 个中间体罐 + 4 个进程行（当前节点产物、状态、节点进度条）+ 运行中进程数。界面不显示单一进度箭头；目标文字/按钮、Dump、能量条和升级页签保留；「目标」按钮打开目标/停点变体列表。大型版本复用同一界面，但隐藏侧面配置页签。
 - **Dump**：清空全部输入罐与内部中间体罐并复位当前进程/批次；目标与所选变体保留，输出罐保留。未选目标时也可用 Dump 清罐。
 - **`/reload`**：暂停当前批次（复位进程，保留输入/中间体/输出罐内化学品），目标/变体置为无，之后需要玩家重新选择；`/reload` 后下一 tick 重建运行时计划缓存。
@@ -128,11 +128,13 @@ Minecraft 1.21.1 · NeoForge 21.1.266+ · Mekanism 10.7.19+
 ### 研磨机、致密粉与砂叶
 
 - **机器**：单体 `grinder` 与 17 级 `grinding_factory`。研磨工厂与其他工厂系列一样属于 MekMM 工厂体系（MekMM 为必需依赖）。单机与工厂几何均照抄 MekMM 压模工厂（15 个元素盒），并注册随朝向旋转的并集碰撞形状。单体研磨机正面使用独立贴图（金色研磨轮，无警戒线），顶面使用 `machine_top_simple`，侧面/背面改用无警戒线的单体机贴图；研磨工厂顶面使用 `factory_top_simple`。
-- **配方类型**：本模组自定义 `mekanism_processing_line_extension:grinding`。字段为 `main_input`（任意 `c:dusts/<ore>`，数量 1）、`extra_input`（`c:dusts/sandleaf`，数量 1）与 `output`（`dense_<ore>_dust`，基础数量 1）。配方 JSON 的 `output` 是基础产出；运行时/界面按 `multipliers.grindingMultiplier` 放大。
-- **产出与致密粉**：每次研磨消耗 1 份主粉与 1 份砂叶粉，产出 `grindingMultiplier` 份致密粉。致密粉有 `c:dense_dusts/<ore>` 标签与对应熔炼/高炉配方，熔炼得到该矿的锭（输出数量仍为 1；倍矿体现在研磨产出的份数）。工厂同一时刻只有一份共享砂叶粉槽；多列并发结算时按槽内实际剩余砂叶粉数量封顶。致密粉是下落方块，使用沙子属性、无沙子标签；贴图由 `dense_dust.png` 模板按 `OreKind.tint()` 着色，保留 `c:dense_dusts` 物品标签并带有同名方块标签。
+- **配方类型**：本模组自定义 `mekanism_processing_line_extension:grinding`。字段为 `main_input`（`c:halogen_remaining_dusts/<ore>` 含卤矿物粉，数量 1）、`extra_input`（`c:dusts/sandleaf`，数量 1）与 `output`（`dense_<ore>_dust`，基础数量 1）。配方 JSON 的 `output` 是基础产出；运行时/界面按 `multipliers.grindingMultiplier` 放大。研磨配方额外带有 `scale_enabled = reprocessing` 条件，因此再处理系数为 0 时它们也随含卤矿物粉一起不可用。
+- **产出与致密粉**：每次研磨消耗 1 份含卤矿物粉与 1 份砂叶粉，产出 `grindingMultiplier` 份致密粉。致密粉有 `c:dense_dusts/<ore>` 标签；**所有致密粉烧炼/高炉成锭配方已删除**，改为在 Mek 富集仓中以 1 份致密粉 1:1 富集为对应 `c:dusts/<ore>` 矿粉（再按普通矿粉流程使用）。工厂同一时刻只有一份共享砂叶粉槽；多列并发结算时按槽内实际剩余砂叶粉数量封顶。致密粉是下落方块，使用沙子属性、无沙子标签；贴图由 `dense_dust.png` 模板按 `OreKind.tint()` 着色，保留 `c:dense_dusts` 物品标签并带有同名方块标签。
+- **含卤矿物粉**：每个矿种新增 `halogen_remaining_<ore>_dust`（如 `halogen_remaining_iron_dust`），中文名「含卤\<矿物\>粉」（如含卤铁粉），父标签 `c:halogen_remaining_dusts`，子标签 `c:halogen_remaining_dusts/<ore>`。再处理工厂产出该物品，研磨机以该物品为输入；`reprocessingMultiplier=0` 时该物品与所有再处理配方一起不注册。贴图暂用各矿污浊粉贴图，将共享的 47 个灰色像素层替换为白色作为占位。创造栏中每种矿物的含卤粉排在其致密粉之前。
+- **再处理**：1 污浊粉 + 1000 mB 气态海水 → `reprocessingMultiplier` 份含卤矿物粉；基础 7 矿由覆写 MekanismElements 配方实现，其它矿注入 `mekanism_processing_line_extension:infinity_ore_reprocessing` 同类型配方。系数为 0 时不注册所有再处理配方及含卤矿物粉物品。
 - **GUI/JEI**：单机参考 Mekanism 融合机 GUI（能量槽、主输入、额外输入、输出、上箭头、`ProgressType.BAR` 盒状进度条）；工厂使用回箭头（`ProgressType.DOWN`），额外输入槽共享并位于 (8,65)。工厂 GUI 高度 184、玩家物品栏从 y=102 开始，在输出行与物品栏之间留出空隙。JEI 分类 144×54，布局参考融合机：两个物品输入槽、一个输出槽、能量槽、上箭头、盒状进度条；槽位使用 Mekanism 的 input/extra/output/power 槽位贴图，物品热区落在槽框内 1px，右侧绘制 6×54 能量条并在能量槽叠加闪电 overlay，输出数量按当前倍率显示。
 - **砂叶**：`sandleaf` 是可放置的花，没有种子；注册 `minecraft:flowers`、`minecraft:small_flowers`、`c:flowers` 等方块/物品标签，以及平原/向日葵平原/深岩洞穴/滴水石洞穴的世界生成。`sandleaf_dust` 由砂叶通过 `mekanism:crushing` 获得，并带 `c:dusts/sandleaf` 标签；其贴图使用 Mekanism `bio_fuel` 物品贴图换色为砂叶金色。其它模组的种植机/蜜蜂等可读取花标签；安装 Mystical Agriculture 时另注册砂叶作物、精华与种子。
-- **开关**：`multipliers.grindingMultiplier = 0` 时不注册研磨配方与致密粉的熔炼/高炉配方，但致密粉方块、方块物品、标签与模型仍始终注册，JEI 研磨分类为空；该值在注册阶段读取，0 与正数之间切换必须重启游戏。上限为 `Long.MAX_VALUE`，默认 2。
+- **开关**：`multipliers.grindingMultiplier = 0` 时不注册研磨配方，但致密粉方块、方块物品、标签与模型仍始终注册，JEI 研磨分类为空；该值在注册阶段读取，0 与正数之间切换必须重启游戏。`multipliers.reprocessingMultiplier = 0` 时不注册含卤矿物粉物品及所有再处理配方（依赖其物品的研磨配方同时不加载）。上限为 `Long.MAX_VALUE`，默认 2 / 10。
 - **单体数值**：单体研磨机能耗 `grinderUsage = 50` J/t、储能 `grinderStorage = 40,000` J，与 Mekanism 融合机一致；基础处理时间仍为 200 tick。
 
 ## 矿石覆盖
@@ -226,6 +228,7 @@ ServerEvents.recipes(event => {
 | `machines.largeChemicalAsyncStorage` | 4096000 | 大型异步工厂储能（J，对齐 MekMM 大型化学灌注器） |
 | `machines.largeChemicalAsyncInputTankCapacity` | 5000000 | 大型异步工厂输入/中间体罐容量（mB） |
 | `machines.largeChemicalAsyncOutputTankCapacity` | 10000000 | 大型异步工厂输出罐容量（mB） |
+| `machines.largeChemicalAsyncSpeedMultiplier` | 4.0 | 大型异步工厂相对小型工厂的处理速度倍率；默认 4.0（参考 MekMM 大型化学灌注器无速度升级时相对小型机的 4 倍处理量），速度升级继续乘算 |
 | `machines.integratedOreProcessingUsage` | 15000 | 集成矿物处理系统固定基础能耗（J/t） |
 | `machines.integratedOreProcessingStorage` | 10240000000 | 集成矿物处理系统固定基础储能（J） |
 | `machines.integratedOreOutputRows` | 6 | 集成机 9×n 蓝色输出缓存区的行数 n（范围 6–1024；GUI 每次显示 2 行、滚轮滚动）；修改后需重进世界，缩小 n 会丢弃超出范围的槽内物品 |
@@ -237,8 +240,8 @@ ServerEvents.recipes(event => {
 | `machines.chemicalAsyncMaxNodesPerPlan` | 128 | 单个方案最多包含的灌注配方节点数 |
 | `general.oreDictionary` | 全部 56 种矿（`iron`、`copper`、`desh`、`cobalt` 等） | 矿物辞典：只有列表中的矿石 id 会注册整套倍矿配方与全部中间产物；列表外的矿不注册本模组的配方和中间产物。旧版默认 55 种列表会自动补入 `cobalt`；自定义删矿列表保持原样。修改后需重启游戏 |
 | `general.recipeOutputPriority` | `["minecraft","kubejs","alltheores","neoecoae","modern_industrialization"]` | 标签输出配方的物品命名空间优先级；靠前优先，本模组固定最后 |
-| `multipliers.grindingMultiplier` | 2 | 每次研磨产出多少份致密粉（范围 0–`Long.MAX_VALUE`）；0 时只关闭研磨和致密粉的熔炼配方，致密粉方块照常注册；0 与正数之间切换需重启 |
-| `multipliers.reprocessingMultiplier` | 10 | 1 污浊粉 → 多少份粉 |
+| `multipliers.grindingMultiplier` | 2 | 每次研磨产出多少份致密粉（范围 0–`Long.MAX_VALUE`）；0 时只关闭研磨配方，致密粉方块照常注册；0 与正数之间切换需重启 |
+| `multipliers.reprocessingMultiplier` | 10 | 1 污浊粉 → 多少份含卤矿物粉；0 时含卤矿物粉物品与所有再处理配方不注册（需重启） |
 | `multipliers.tokamakMultiplier` | 3250 | 托卡马克倍矿系数；需为 `stellaratorRatio` 的整数倍，否则向下取整 |
 | `multipliers.stellaratorRatio` | 10 | 仿星器高能反应系数（1 矿球 → 多少残片） |
 | `multipliers.leachingMultiplier` | 25 | 浸出倍矿系数（1 原矿 → 多少污浊晶体） |
@@ -247,15 +250,15 @@ ServerEvents.recipes(event => {
 | `multipliers.injectionMultiplier` | 4 | Mek 化学压射室倍矿系数 |
 | `multipliers.dissolutionMultiplier` | 5 | Mek 化学溶解室倍矿系数 |
 
-数值在运行期读取；修改数值类配置后请重新加载配置或重进世界，倍矿配方才会按新数值重建；`general.oreDictionary` 与 `multipliers.grindingMultiplier` 在注册阶段读取，修改后必须重启游戏（0 与正数之间切换会改变研磨/熔炼配方是否注册，致密粉方块本身始终注册）。化学品异步处理工厂的展开上限/能耗/储罐容量在配置重载或 `/reload` 后按新值重建计划；`/reload` 会按设计清空机器目标并保留罐内化学品。游戏内可通过「模组列表 → 本模组 → Config」打开 NeoForge 的 `ConfigurationScreen` 配置界面。
+数值在运行期读取；修改数值类配置后请重新加载配置或重进世界，倍矿配方才会按新数值重建；`general.oreDictionary`、`multipliers.grindingMultiplier` 与 `multipliers.reprocessingMultiplier` 在注册阶段读取，修改后必须重启游戏（`reprocessingMultiplier` 的 0 与非 0 切换会改变含卤矿物粉物品及联动的研磨配方是否注册，致密粉方块本身始终注册）。化学品异步处理工厂的展开上限/能耗/储罐容量与大型工厂的 `largeChemicalAsyncSpeedMultiplier` 在配置重载或 `/reload` 后按新值重建计划；`/reload` 会按设计清空机器目标并保留罐内化学品。游戏内可通过「模组列表 → 本模组 → Config」打开 NeoForge 的 `ConfigurationScreen` 配置界面。
 
 > `[machines]` 与 `[multipliers]` 的数值上限统一为 `Long.MAX_VALUE`（9223372036854775807）。其中 `baseTicks` 虽以 long 保存，但 tick 调度内部仍为 int 范围，超过 2147483647 的部分按 `Integer.MAX_VALUE` 处理。
 
 ### 系数为 0 与矿物辞典
 
 - 任一 `multipliers.*` 系数设为 0 时，对应机器的原矿 / 粗矿 / 粗矿块配方不注册，避免生成产出为 0 的配方；其它机器的中间产物配方（如 `from_shard`、`from_crystal`、富集/压射/提纯/溶解的中间产物转换）仍保留。
-- 高能反应（仿星器）与再处理机器没有原矿输入配方，它们的配方产出全部由对应系数控制；系数为 0 时这两种机器的配方整体不注册。托卡马克系数为 0 时，高能反应系数会自动按 0 处理（配置里的原值不改写），因此整条等离子体 / 高能链关闭。
-- `grindingMultiplier` 为 0 时，研磨配方与致密粉的熔炼/高炉配方不注册，致密粉方块和 `c:dense_dusts` 标签仍注册，研磨机/研磨工厂仍可放置但不会工作；JEI 研磨分类为空。
+- 高能反应（仿星器）与再处理机器没有原矿输入配方，它们的配方产出全部由对应系数控制；系数为 0 时这两种机器的配方整体不注册。再处理系数为 0 时含卤矿物粉物品也不注册，且依赖这些物品的研磨配方不加载。托卡马克系数为 0 时，高能反应系数会自动按 0 处理（配置里的原值不改写），因此整条等离子体 / 高能链关闭。
+- `grindingMultiplier` 为 0 时，研磨配方不注册，致密粉方块和 `c:dense_dusts` 标签仍注册，研磨机/研磨工厂仍可放置但不会工作；JEI 研磨分类为空。致密粉的烧炼/高炉配方已全部删除，统一由 Mek 富集仓 1:1 富集成矿粉。
 - 矿物辞典外的矿石不仅不注册本模组配方，也不注册本模组添加的物品/化学品中间产物；来源模组自身的物品和配方（如果存在）不受影响。`recipeOutputPriority` / 系数仍可在运行期通过配置重载生效（矿石辞典除外）。
 
 ## 构建

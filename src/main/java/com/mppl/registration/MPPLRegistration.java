@@ -181,6 +181,8 @@ public final class MPPLRegistration {
     public static final Map<String, ItemRegistryObject<Item>> ORE_DUST = new LinkedHashMap<>();
     /** 1.2.0 研磨系列：每种矿的致密粉（c:dense_dusts/<ore>）。 */
     public static final Map<String, ItemRegistryObject<Item>> ORE_DENSE_DUST = new LinkedHashMap<>();
+    /** 再处理产物/研磨原料：含卤<矿物>粉（c:halogen_remaining_dusts/<ore>）；再处理系数为 0 时不注册。 */
+    public static final Map<String, ItemRegistryObject<Item>> ORE_HALOGEN_DUST = new LinkedHashMap<>();
     public static final Map<String, DeferredBlock<Block>> ORE_DENSE_DUST_BLOCKS = new LinkedHashMap<>();
     public static final Map<String, DeferredChemical<Chemical>> ORE_DIRTY_SLURRY = new LinkedHashMap<>();
     public static final Map<String, DeferredChemical<Chemical>> ORE_CLEAN_SLURRY = new LinkedHashMap<>();
@@ -424,15 +426,24 @@ public final class MPPLRegistration {
                             output.accept(ORE_PELLET.get(ore).get());
                             output.accept(ORE_FRAGMENT.get(ore).get());
                             output.accept(ORE_CRYSTAL.get(ore).get());
+                            ItemRegistryObject<Item> halogenDust = ORE_HALOGEN_DUST.get(ore);
+                            if (halogenDust != null) {
+                                output.accept(halogenDust.get());
+                            }
                             ItemRegistryObject<Item> denseDust = ORE_DENSE_DUST.get(ore);
                             if (denseDust != null) {
                                 output.accept(denseDust.get());
                             }
                         });
 
-                        // 没有污浊水晶条目的矿（例如外部提供钨时的致密粉）放在末尾兜底。
+                        // 没有污浊水晶条目的矿（例如外部提供钨时的致密粉）放在末尾兜底；
+                        // 同一矿的含卤粉仍排在其致密粉之前。
                         ORE_DENSE_DUST.forEach((ore, item) -> {
                             if (!ORE_PLASMA.containsKey(ore)) {
+                                ItemRegistryObject<Item> halogenDust = ORE_HALOGEN_DUST.get(ore);
+                                if (halogenDust != null) {
+                                    output.accept(halogenDust.get());
+                                }
                                 output.accept(item.get());
                             }
                         });
@@ -516,7 +527,7 @@ public final class MPPLRegistration {
             }
         }
 
-        // 研磨系列致密粉：始终注册为下落方块；grindingMultiplier=0 时只取消研磨/烧炼配方。
+        // 研磨系列致密粉：始终注册为下落方块；grindingMultiplier=0 时只取消研磨配方。
         for (OreKind ore : OreKind.values()) {
             if (!ore.isAvailable() || !MPPLConfig.isOreEnabled(ore.id())) {
                 continue;
@@ -527,6 +538,17 @@ public final class MPPLRegistration {
             ORE_DENSE_DUST_BLOCKS.put(ore.id(), block);
             ORE_DENSE_DUST.put(ore.id(), ITEMS.register(ore.denseDustName(),
                     () -> new BlockItem(block.get(), new Item.Properties())));
+        }
+
+        // 再处理/研磨中间体：含卤矿物粉；reprocessingMultiplier=0 时随所有再处理配方一起不注册。
+        if (MPPLConfig.reprocessingMultiplierEarly() > 0L) {
+            for (OreKind ore : OreKind.values()) {
+                if (!ore.isAvailable() || !MPPLConfig.isOreEnabled(ore.id())) {
+                    continue;
+                }
+                ORE_HALOGEN_DUST.put(ore.id(), ITEMS.register(ore.halogenDustName(),
+                        () -> new Item(new Item.Properties())));
+            }
         }
 
         // 玩偶：doll_658（测试玩偶）+ doll_659..doll_670（1..12 号囚犯）

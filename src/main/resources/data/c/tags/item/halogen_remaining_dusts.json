@@ -1,0 +1,228 @@
+{
+  "values": [
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_iron_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_gold_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_osmium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_copper_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_tin_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_lead_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_uranium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_allthemodium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_vibranium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_unobtainium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_naquadah_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_aluminum_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_iridium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_nickel_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_platinum_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_silver_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_zinc_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_desh_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_calorite_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_ostrum_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_abyssium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_albedon_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_antimony_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_aurorium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_azurane_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_azure_silver_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_cassinium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_chasmal_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_cloggrum_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_cobalt_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_cordium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_crimson_iron_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_deepsilver_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_eonyx_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_ferrolith_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_froststeel_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_helionite_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_hellforged_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_iesnium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_igneum_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_mordrine_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_mosaicon_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_nitralis_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_nivalum_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_obscurex_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_pallorite_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_replica_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_shardex_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_starmetal_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_stormium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_tempestine_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_tholinar_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_titanium_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_tungsten_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_umbrite_dust",
+      "required": false
+    },
+    {
+      "id": "mekanism_processing_line_extension:halogen_remaining_vesperine_dust",
+      "required": false
+    }
+  ]
+}

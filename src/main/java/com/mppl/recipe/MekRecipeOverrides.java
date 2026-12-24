@@ -190,15 +190,18 @@ public final class MekRecipeOverrides {
      * 无限矿石再处理（mekanismelements:infinity_ore_reprocessing）：共 56 种矿（污浊粉 → 粉；其中 Ad Astra 3 种、其余新适配 36 种，含钴）。
      * <ul>
      *   <li>已有的 7 条（iron/copper/gold/lead/tin/osmium/uranium）覆写：输入统一为
-     *       {@code c:dirty_dusts/<ore>} tag，催化剂 9500 → 1000 mB 气态海水，输出粉数量 = 再处理系数；</li>
+     *       {@code c:dirty_dusts/<ore>} tag，催化剂 9500 → 1000 mB 气态海水，输出含卤矿物粉数量 = 再处理系数；</li>
      *   <li>其余 48 种（allthemodium/aluminum/iridium/naquadah/nickel/platinum/silver/unobtainium/vibranium/zinc/desh/calorite/ostrum + 新适配 35 种）
-     *       直接注入同类型配方（tag 输入 + 1000 mB 气态海水 + 输出粉 × 再处理系数），
-     *       带 {@code neoforge:mod_loaded} 条件（输出粉来自 alltheores / allthemodium / mekanism_extras / ad_astra）。</li>
+     *       直接注入同类型配方（tag 输入 + 1000 mB 气态海水 + 含卤矿物粉 × 再处理系数），
+     *       带 {@code neoforge:mod_loaded} 条件（输出含卤矿物粉为本模组物品）。</li>
      * </ul>
      * 配方 id 统一改到本模组命名空间 {@code infinity_ore_reprocessing/dirty_<ore>}，配方类型保持不变。
      */
     /** 当前环境下预期会加载的再处理配方数（基础 7 条 + 条件满足的额外矿）。用于 selftest。 */
     public static int expectedReprocessingRecipeCount() {
+        if (MPPLConfig.reprocessingMultiplier() <= 0L) {
+            return 0;
+        }
         int count = 7;
         for (String[] extra : EXTRA_REPROCESSING_ORES) {
             com.mppl.content.OreKind kind = com.mppl.content.OreKind.byId(extra[0]);
@@ -281,7 +284,13 @@ public final class MekRecipeOverrides {
             }
             json.getAsJsonObject("chemical_input").addProperty("amount", 1000L);
             if (json.has("output") && json.get("output").isJsonObject()) {
-                json.getAsJsonObject("output").addProperty("count", multiplier);
+                JsonObject output = json.getAsJsonObject("output");
+                output.addProperty("count", multiplier);
+                com.mppl.content.OreKind kind = com.mppl.content.OreKind.byId(ore);
+                if (kind != null) {
+                    output.remove("tag");
+                    output.addProperty("id", halogenDustId(kind));
+                }
             }
             if (id.getPath().endsWith("dirty_copper")) {
                 summary = "dirty_copper chem=1000 output=" + multiplier;
@@ -356,7 +365,7 @@ public final class MekRecipeOverrides {
             json.add("item_input", itemInput);
             JsonObject output = new JsonObject();
             output.addProperty("count", multiplier);
-            output.addProperty("id", extra[1]);
+            output.addProperty("id", kind == null ? extra[1] : halogenDustId(kind));
             json.add("output", output);
             result.put(newId, json);
             count++;
@@ -367,6 +376,10 @@ public final class MekRecipeOverrides {
                     count, multiplier);
         }
         return count;
+    }
+
+    private static String halogenDustId(com.mppl.content.OreKind ore) {
+        return OUR_NAMESPACE + ":" + ore.halogenDustName();
     }
 
     private static boolean isOreMachineType(JsonObject json) {

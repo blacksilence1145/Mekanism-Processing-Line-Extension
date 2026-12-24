@@ -62,6 +62,8 @@ public class MPPLLanguageProvider extends LanguageProvider {
                     chinese ? ore.zhName() + "等离子体" : ore.enName() + " Plasma");
             add("block." + MPPLRegistration.MODID + "." + ore.denseDustName(),
                     chinese ? "致密" + ore.zhName() + "粉" : "Dense " + ore.enName() + " Dust");
+            add("item." + MPPLRegistration.MODID + "." + ore.halogenDustName(),
+                    chinese ? "含卤" + ore.zhName() + "粉" : "Halogen-Containing " + ore.enName() + " Dust");
             if (ore.definesNativeIntermediates()) {
                 add("item." + MPPLRegistration.MODID + "." + ore.clumpName(),
                         chinese ? ore.zhName() + "碎块" : ore.enName() + " Clump");
@@ -292,6 +294,10 @@ public class MPPLLanguageProvider extends LanguageProvider {
                 chinese ? "大型异步工厂输出罐容量 (mB)" : "Large Chemical Async Factory Output Tank Capacity (mB)",
                 chinese ? "大型化学品异步处理工厂输出罐容量，默认 10000000 mB（对齐 MekMM 大型化学灌注器输出罐）"
                         : "Output tank capacity of the large chemical async factory; default 10000000 mB (matches MekMM's Large Chemical Infuser output tank)");
+        addConfig("machines.largeChemicalAsyncSpeedMultiplier",
+                chinese ? "大型异步工厂处理速度倍率" : "Large Chemical Async Factory Speed Multiplier",
+                chinese ? "相对小型异步处理工厂的处理速度倍率，默认 4.0（参考 MekMM 大型化学灌注器无速度升级时相对小型机的 4 倍处理量）；速度升级会继续乘算"
+                        : "Processing speed multiplier relative to the small async factory; default 4.0 (matches MekMM's Large Chemical Infuser being 4x its small machine before speed upgrades); speed upgrades multiply on top");
         addConfig("machines.integratedOreProcessingUsage",
                 chinese ? "集成矿物处理系统能耗 (J/t)" : "Integrated Ore Processing System Usage (J/t)",
                 chinese ? "固定基础能耗，默认 15000 J/t；本机升级按 Mekanism 标准作用"
@@ -313,11 +319,11 @@ public class MPPLLanguageProvider extends LanguageProvider {
         addConfig("machines.chemicalAsyncMaxNodesPerPlan", chinese ? "单方案节点上限" : "Max Recipe Nodes per Plan",
                 chinese ? "单个方案最多包含多少个灌注配方节点" : "Maximum number of infusing recipe nodes in one plan");
         addConfig("multipliers.grindingMultiplier", chinese ? "研磨倍矿系数 (x)" : "Grinding Multiplier (x)",
-                chinese ? "1 矿粉 + 1 砂叶粉 → 多少致密粉（默认 2）；设为 0 时仅取消研磨配方和致密粉的熔炼配方（修改后需重启游戏）"
-                        : "Dense dust per ore dust + sandleaf dust (default 2); 0 disables grinding recipes and dense dust smelting recipes only (restart required)");
+                chinese ? "1 含卤矿物粉 + 1 砂叶粉 → 多少致密粉（默认 2）；设为 0 时仅取消研磨配方（修改后需重启游戏）"
+                        : "Dense dust per halogen-containing ore dust + sandleaf dust (default 2); 0 disables grinding recipes only (restart required)");
         addConfig("multipliers.reprocessingMultiplier", chinese ? "再处理系数 (x)" : "Reprocessing Multiplier (x)",
-                chinese ? "无限矿石再处理：1 污浊粉 → 多少份粉（催化剂 1000 mB 气态海水，默认 10）；设为 0 时不注册再处理配方"
-                        : "Infinity ore reprocessing: dusts per dirty dust (1000 mB gaseous seawater catalyst, default 10); 0 disables reprocessing recipes");
+                chinese ? "无限矿石再处理：1 污浊粉 → 多少份含卤矿物粉（催化剂 1000 mB 气态海水，默认 10）；设为 0 时不注册再处理配方及含卤矿物粉物品（修改后需重启游戏）"
+                        : "Infinity ore reprocessing: halogen-containing dust per dirty dust (1000 mB gaseous seawater catalyst, default 10); 0 disables reprocessing recipes and the halogen-containing dust items (restart required)");
         addConfig("multipliers.tokamakMultiplier", chinese ? "托卡马克倍矿系数 (x)" : "Tokamak Multiplier (x)",
                 chinese ? "1 原矿最终得到多少锭；必须是高能反应系数的整数倍；设为 0 时不注册原矿/粗矿/粗矿块配方，高能反应系数也自动视为 0"
                         : "Ingots per ore; must be a multiple of the stellarator ratio; 0 disables ore/raw/raw-block recipes and also forces the high-energy ratio to 0");

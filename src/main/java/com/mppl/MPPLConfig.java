@@ -67,6 +67,8 @@ public final class MPPLConfig {
     public static final ModConfigSpec.LongValue LARGE_CHEMICAL_ASYNC_INPUT_TANK_CAPACITY;
     /** 大型化学品异步工厂输出罐容量（对齐大型化学灌注器输出罐 10000000 mB） */
     public static final ModConfigSpec.LongValue LARGE_CHEMICAL_ASYNC_OUTPUT_TANK_CAPACITY;
+    /** 大型化学品异步工厂相对小型工厂的处理速度倍率；默认参考大型/小型化学灌注器的 4 倍关系 */
+    public static final ModConfigSpec.DoubleValue LARGE_CHEMICAL_ASYNC_SPEED_MULTIPLIER;
     /** 集成矿物处理系统输出缓存行数 n（9×n 蓝色输出缓存区，显示两行、滚轮滚动） */
     public static final ModConfigSpec.IntValue INTEGRATED_ORE_OUTPUT_ROWS;
     /** 集成矿物处理系统固定基础能耗（J/t） */
@@ -115,6 +117,8 @@ public final class MPPLConfig {
     private static volatile String oreWhitelistSource = "(默认全部)";
     /** 注册阶段预读的研磨倍率；默认 2，和配置项默认值一致。 */
     private static volatile long grindingMultiplierEarly = 2L;
+    /** 注册阶段预读的再处理倍率；默认 10，决定含卤矿物粉物品是否注册。 */
+    private static volatile long reprocessingMultiplierEarly = 10L;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -169,6 +173,8 @@ public final class MPPLConfig {
                 .defineInRange("largeChemicalAsyncInputTankCapacity", 5_000_000L, 1L, Long.MAX_VALUE);
         LARGE_CHEMICAL_ASYNC_OUTPUT_TANK_CAPACITY = builder.comment("大型化学品异步处理工厂输出罐容量（对齐 MekMM 大型化学灌注器输出罐，默认 10000000 mB）")
                 .defineInRange("largeChemicalAsyncOutputTankCapacity", 10_000_000L, 1L, Long.MAX_VALUE);
+        LARGE_CHEMICAL_ASYNC_SPEED_MULTIPLIER = builder.comment("大型化学品异步处理工厂处理速度倍率（相对小型工厂；默认 4.0 参考 MekMM 大型化学灌注器无速度升级时相对小型化学灌注器的 4 倍处理量；速度升级再乘算）")
+                .defineInRange("largeChemicalAsyncSpeedMultiplier", 4.0D, 0.1D, 64.0D);
         INTEGRATED_ORE_OUTPUT_ROWS = builder.comment("集成矿物处理系统 9×n 蓝色输出缓存区的行数 n（最小 6、默认 6、最大 1024；GUI 每次显示 2 行，可用鼠标滚轮滚动）。修改后需要重新进入世界/服务器，缩小 n 会丢弃超出范围的槽内物品")
                 .defineInRange("integratedOreOutputRows", 6, 6, 1024);
         INTEGRATED_ORE_USAGE = builder.comment("集成矿物处理系统固定基础能耗（J/t；机器自身升级按 Mekanism 标准作用）")
@@ -190,11 +196,11 @@ public final class MPPLConfig {
         builder.pop();
         builder.comment("倍矿系数（改完需要重新加载配置/重进世界才会重新计算配方数值；任一系数为 0 时不注册对应机器输入原矿/粗矿/粗矿块的配方，中间产物配方保留；再处理与高能反应机器的配方整体由该系数控制，为 0 时整机配方不注册）").push("multipliers");
         // 研磨系数用户要求放在倍矿系数最上方，且区别于其他倍矿系数。
-        GRINDING_MULTIPLIER = builder.comment("研磨倍矿系数：1 矿粉 + 1 砂叶粉 → 多少致密粉；设为 0 时只取消研磨和致密粉的熔炼配方，致密粉方块仍注册（修改后需重启游戏）")
+        GRINDING_MULTIPLIER = builder.comment("研磨倍矿系数：1 含卤矿物粉 + 1 砂叶粉 → 多少致密粉；设为 0 时只取消研磨配方，致密粉方块仍注册（修改后需重启游戏）")
                 .defineInRange("grindingMultiplier", 2L, 0L, Long.MAX_VALUE);
         // 顺序：再处理系数、其次高能反应系数；其余按默认倍矿系数从大到小：
         // tokamak 3250 > leaching 25 > dissolution 5 > injection 4 > purification 3 > enrichment 2
-        REPROCESSING_MULTIPLIER = builder.comment("无限矿石再处理系数：1 污浊粉 → 多少份粉（覆写 mekanismelements 污浊粉配方：催化剂改为 1000 mB 气态海水）；设为 0 时不注册再处理配方")
+        REPROCESSING_MULTIPLIER = builder.comment("无限矿石再处理系数：1 污浊粉 → 多少份含卤矿物粉（覆写 mekanismelements 污浊粉配方：催化剂改为 1000 mB 气态海水）；设为 0 时不注册再处理配方及含卤矿物粉物品（修改后需重启游戏）")
                 .defineInRange("reprocessingMultiplier", 10L, 0L, Long.MAX_VALUE);
         STELLARATOR_RATIO = builder.comment("仿星器高能反应系数：1 球 → 多少残片；设为 0 时不注册高能反应（cracking）配方；托卡马克系数为 0 时也自动按 0 处理")
                 .defineInRange("stellaratorRatio", 10L, 0L, Long.MAX_VALUE);
@@ -247,6 +253,10 @@ public final class MPPLConfig {
                 Object grindingRaw = config.get("multipliers.grindingMultiplier");
                 if (grindingRaw instanceof Number number) {
                     grindingMultiplierEarly = Math.max(0L, number.longValue());
+                }
+                Object reprocessingRaw = config.get("multipliers.reprocessingMultiplier");
+                if (reprocessingRaw instanceof Number number) {
+                    reprocessingMultiplierEarly = Math.max(0L, number.longValue());
                 }
                 if (raw instanceof List<?> list) {
                     Set<String> known = new HashSet<>(ALL_ORE_IDS);
@@ -402,7 +412,21 @@ public final class MPPLConfig {
     }
 
     public static long reprocessingMultiplier() {
-        return Math.max(0L, get(REPROCESSING_MULTIPLIER, 10L));
+        return Math.max(0L, get(REPROCESSING_MULTIPLIER, reprocessingMultiplierEarly));
+    }
+
+    /** 注册阶段（common config 尚未加载）可用的再处理倍率。 */
+    public static long reprocessingMultiplierEarly() {
+        return Math.max(0L, reprocessingMultiplierEarly);
+    }
+
+    /** 大型异步工厂处理速度倍率；速度升级会再叠加在基础速度上。 */
+    public static double largeChemicalAsyncSpeedMultiplier() {
+        try {
+            return Math.max(0.1D, LARGE_CHEMICAL_ASYNC_SPEED_MULTIPLIER.get());
+        } catch (Throwable ignored) {
+            return 4.0D;
+        }
     }
 
     private MPPLConfig() {

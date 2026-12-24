@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "silver"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "alltheores"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_enriching",
+  "input": {
+    "count": 1,
+    "tag": "c:dense_dusts/silver"
+  },
+  "output": {
+    "count": 1,
+    "tag": "c:dusts/silver"
+  },
+  "scale": "none"
+}

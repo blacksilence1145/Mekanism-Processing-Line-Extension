@@ -268,6 +268,11 @@ public enum OreKind {
         return "dense_" + id + "_dust";
     }
 
+    /** 再处理产物/研磨原料：含卤<矿物>粉。 */
+    public String halogenDustName() {
+        return "halogen_remaining_" + id + "_dust";
+    }
+
     /**
      * 致密粉烧炼时的主锭物品。既有新矿使用 ingotProviders，旧矿补一套默认映射（基础 7 矿、
      * allthemodium、alltheores 与 mekanism_extras）。自保底钨由配方生成器单独加保底变体。

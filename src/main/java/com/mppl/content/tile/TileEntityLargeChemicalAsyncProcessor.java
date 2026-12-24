@@ -51,6 +51,15 @@ public class TileEntityLargeChemicalAsyncProcessor extends TileEntityChemicalAsy
         return true;
     }
 
+    /**
+     * 大型工厂默认处理速度为小型工厂的 4 倍，参考 MekMM 大型化学灌注器相对小型化学灌注器
+     * 无速度升级时的 4 倍批量处理量；配置项可调，速度升级继续在此基础上乘算。
+     */
+    @Override
+    protected double operationSpeed() {
+        return Math.min(64.0, super.operationSpeed() * MPPLConfig.largeChemicalAsyncSpeedMultiplier());
+    }
+
     @Override
     protected long inputTankCapacity() {
         return MPPLConfig.LARGE_CHEMICAL_ASYNC_INPUT_TANK_CAPACITY.get();

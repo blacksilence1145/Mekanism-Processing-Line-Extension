@@ -1102,6 +1102,17 @@ public final class MPPLCommonEvents {
                                     && h.id().getPath().startsWith("infinity_ore_reprocessing/"))
                             .count(),
                     com.mppl.recipe.MekRecipeOverrides.expectedReprocessingRecipeCount());
+            var reprocessingRecipe = recipeManager.byKey(ResourceLocation.fromNamespaceAndPath(
+                    MPPLRegistration.MODID, "infinity_ore_reprocessing/dirty_copper")).orElse(null);
+            var copperHalogenDust = MPPLRegistration.ORE_HALOGEN_DUST.get("copper");
+            boolean reprocessingOutputHalogen = reprocessingRecipe != null
+                    && copperHalogenDust != null
+                    && reprocessingRecipe.value() instanceof
+                    fixdol.mekanismelements.api.recipes.InfinityOreReprocessingRecipe recipe
+                    && recipe.getOutputDefinition().stream().anyMatch(stack -> stack.is(copperHalogenDust.get()));
+            MPPLMod.LOGGER.info(
+                    "[selftest] reprocessing output halogenDust={} newDustPresent={}",
+                    reprocessingOutputHalogen, copperHalogenDust != null);
             MPPLMod.LOGGER.info("[selftest] mek override: oldIronClumpPresent={} newIronClumpPresent={} summary=[{}]",
                     recipeManager.byKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mekanism",
                             "processing/iron/clump/from_ore")).isPresent(),
@@ -2460,14 +2471,25 @@ public final class MPPLCommonEvents {
                     MPPLRegistration.MODID, "crushing/sandleaf")).isPresent();
             boolean ironGrinding = manager.byKey(ResourceLocation.fromNamespaceAndPath(
                     MPPLRegistration.MODID, "grinding/iron")).isPresent();
-            boolean ironDenseSmelting = manager.byKey(ResourceLocation.fromNamespaceAndPath(
+            boolean oldDenseDustSmelting = manager.byKey(ResourceLocation.fromNamespaceAndPath(
                     MPPLRegistration.MODID, "grinding/iron/ingot/from_dense_dust_smelting")).isPresent();
+            boolean ironDenseEnriching = manager.byKey(ResourceLocation.fromNamespaceAndPath(
+                    MPPLRegistration.MODID, "grinding/iron/dust/from_dense_dust")).isPresent();
+            var ironHalogenDust = MPPLRegistration.ORE_HALOGEN_DUST.get("iron");
+            boolean halogenDustRegistered = ironHalogenDust != null
+                    && net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(
+                    ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID,
+                            "halogen_remaining_iron_dust")).isPresent();
+            boolean halogenDustTag = ironHalogenDust != null
+                    && itemTagContains(server, "c:halogen_remaining_dusts/iron", ironHalogenDust.get());
             MPPLMod.LOGGER.info(
                     "[selftest] 120 sandleaf block={} flowerTag={} dustTag={} crushing={} grinder={} grindingFactory={} grindingRecipes={} denseDusts={}",
                     sandleafBlock, sandleafFlowerTag, sandleafDustTag, crushing, grinder, grindingFactory,
                     com.mppl.recipe.GrindingRecipeCache.all().size(), MPPLRegistration.ORE_DENSE_DUST.size());
-            MPPLMod.LOGGER.info("[selftest] 120 grinding ironRecipe={} ironDenseSmelting={} multiplier={}",
-                    ironGrinding, ironDenseSmelting, MPPLConfig.grindingMultiplier());
+            MPPLMod.LOGGER.info(
+                    "[selftest] 120 grinding ironRecipe={} oldDenseSmelting={} ironDenseEnriching={} multiplier={} halogenDustRegistered={} halogenDustTag={}",
+                    ironGrinding, oldDenseDustSmelting, ironDenseEnriching, MPPLConfig.grindingMultiplier(),
+                    halogenDustRegistered, halogenDustTag);
 
             boolean ma = net.neoforged.fml.ModList.get().isLoaded("mysticalagriculture");
             boolean crop = false;
@@ -2578,17 +2600,17 @@ public final class MPPLCommonEvents {
         if (testLevel == null || testPos == null) {
             return;
         }
-        if (MPPLConfig.grindingMultiplier() <= 0) {
-            MPPLMod.LOGGER.info("[selftest] 120 mechanical probes skipped: grindingMultiplier=0");
+        if (MPPLConfig.grindingMultiplier() <= 0 || MPPLConfig.reprocessingMultiplier() <= 0) {
+            MPPLMod.LOGGER.info("[selftest] 120 mechanical probes skipped: grindingMultiplier={} reprocessingMultiplier={}",
+                    MPPLConfig.grindingMultiplier(), MPPLConfig.reprocessingMultiplier());
             return;
         }
-        var ironDustItem = net.minecraft.core.registries.BuiltInRegistries.ITEM
-                .get(ResourceLocation.fromNamespaceAndPath("mekanism", "dust_iron"));
-        if (ironDustItem == net.minecraft.world.item.Items.AIR) {
-            MPPLMod.LOGGER.warn("[selftest] 120 iron dust missing; grinding probes skipped");
+        var ironHalogenDust = MPPLRegistration.ORE_HALOGEN_DUST.get("iron");
+        if (ironHalogenDust == null) {
+            MPPLMod.LOGGER.warn("[selftest] 120 halogen iron dust missing; grinding probes skipped");
             return;
         }
-        ItemStack ironDust = new ItemStack(ironDustItem);
+        ItemStack ironDust = new ItemStack(ironHalogenDust.get());
         ItemStack sandleafDust = new ItemStack(MPPLRegistration.SANDLEAF_DUST.get());
         var recipe = com.mppl.recipe.GrindingRecipeCache.find(ironDust, sandleafDust);
         if (recipe == null) {
@@ -2841,12 +2863,12 @@ public final class MPPLCommonEvents {
                     mekanism.common.registries.MekanismBlocks.CREATIVE_CHEMICAL_TANK.get().asItem()));
         }
         MPPLMod.LOGGER.info(
-                "[selftest] 120 large controller={} bounding={}/26 mainMatches={} inputFaces={}/10 inputTanksEach={} outputFaces={}/1 outputTanks={} energyFaces={}/2 energyAccepted={} directChemical={} directChemicalTanks={} directEnergy={} nonPortChemical={} creativeTankSlot={} jadeInfo={}",
+                "[selftest] 120 large controller={} bounding={}/26 mainMatches={} inputFaces={}/10 inputTanksEach={} outputFaces={}/1 outputTanks={} energyFaces={}/2 energyAccepted={} directChemical={} directChemicalTanks={} directEnergy={} nonPortChemical={} creativeTankSlot={} jadeInfo={} speedMultiplier={}",
                 controller, bounding, mainMatches,
                 inputFaces, inputFaces == 0 ? 0 : inputTanks / inputFaces,
                 outputHandler == null ? 0 : 1, outputTanks, energyFaces, energyAccepted,
                 directChemical != null, directChemicalTanks, directEnergy != null, nonPort != null,
-                creativeTankSlot, lookingAtSummary(controller));
+                creativeTankSlot, lookingAtSummary(controller), MPPLConfig.largeChemicalAsyncSpeedMultiplier());
     }
 
     /** 用 Mekanism 自己的 LookingAt/Jade 数据源模拟一次机器信息读取，确认储罐/能量元素数量。 */

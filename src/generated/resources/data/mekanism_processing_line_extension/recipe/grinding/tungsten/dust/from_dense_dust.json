@@ -1,0 +1,18 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "tungsten"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_enriching",
+  "input": {
+    "count": 1,
+    "tag": "c:dense_dusts/tungsten"
+  },
+  "output": {
+    "count": 1,
+    "tag": "c:dusts/tungsten"
+  },
+  "scale": "none"
+}

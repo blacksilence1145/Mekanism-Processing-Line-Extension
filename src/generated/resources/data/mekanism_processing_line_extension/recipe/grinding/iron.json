@@ -7,6 +7,10 @@
     {
       "type": "mekanism_processing_line_extension:scale_enabled",
       "scale": "grinding"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "reprocessing"
     }
   ],
   "type": "mekanism_processing_line_extension:grinding",
@@ -16,7 +20,7 @@
   },
   "main_input": {
     "count": 1,
-    "tag": "c:dusts/iron"
+    "tag": "c:halogen_remaining_dusts/iron"
   },
   "output": {
     "count": 1,
