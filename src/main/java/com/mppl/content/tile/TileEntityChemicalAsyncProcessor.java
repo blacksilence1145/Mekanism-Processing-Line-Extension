@@ -42,7 +42,6 @@ import mekanism.common.tile.component.config.DataType;
 import mekanism.common.tile.component.config.slot.InventorySlotInfo;
 import mekanism.common.tile.interfaces.IHasDumpButton;
 import mekanism.common.tile.prefab.TileEntityConfigurableMachine;
-import mekanism.common.util.MekanismUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
@@ -87,10 +86,13 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
     private static final String NBT_WORKER_PROGRESS = "AsyncWorkerProgress";
     private static final String NBT_INTERMEDIATE_PREFIX = "AsyncIntermediateTank";
     private static final String NBT_BATCH_COPIES = "AsyncBatchCopies";
-    /** 与速度倍率一致的单 tick 操作上限；需覆盖 useless_mod 等提高速度上限的环境。 */
-    private static final int MAX_OPERATIONS_PER_WORKER_TICK = 4096;
-    /** 一次作业最多按速度倍率合并的基准批次数。 */
-    private static final int MAX_BATCH_COPIES = 4096;
+    /**
+     * 与 MekMM 大型化学灌注器在 useless_mod 环境中 16 次速度升级的倍率一致：
+     * 4 × 16 × 2^16 = 4194304。它同时作为操作速度、单 tick 操作数与批量份数上限。
+     */
+    protected static final int MAX_SPEED_FACTOR = 4_194_304;
+    private static final int MAX_OPERATIONS_PER_WORKER_TICK = MAX_SPEED_FACTOR;
+    private static final int MAX_BATCH_COPIES = MAX_SPEED_FACTOR;
 
     private IChemicalTank[] inputTanks;
     /** 内部中间体罐：不进入 capability holder，外部管道看不到。 */
@@ -114,6 +116,8 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
     private long targetReserved;
     /** 当前作业合并的基准批次数；客户端通过容器同步用于进程面板显示。 */
     private long batchCopies = 1L;
+    /** 最近一次启动的作业实际批数；用于自检记录（作业结束后仍保留）。 */
+    private long lastBatchCopies = 1L;
 
     /** 上一次看到的重载代数；初始为 -1，首个 tick 只记录不切换。 */
     private long lastSeenReloadGeneration = -1;
@@ -369,6 +373,7 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         activePlanId = null;
         remainingOperations = null;
         batchCopies = 1L;
+        lastBatchCopies = 1L;
         Arrays.fill(workerNodes, -1);
         Arrays.fill(workerProgress, 0.0);
         Arrays.fill(intermediateReserved, 0L);
@@ -512,6 +517,7 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
     private void beginJob(AsyncPlan plan, long copies) {
         activePlanId = plan.planId();
         batchCopies = copies;
+        lastBatchCopies = copies;
         remainingOperations = new long[plan.steps().size()];
         for (int i = 0; i < remainingOperations.length; i++) {
             remainingOperations[i] = Math.multiplyExact(plan.steps().get(i).operations(), copies);
@@ -604,14 +610,27 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         }
     }
 
+    /**
+     * 对应 Mekanism 化学灌注器的 {@code baselineMaxOperations = 2^速度升级数}。
+     * 小型灌注器没有额外批量因子；大型灌注器另乘 baseOperations = 4 × max(1, 速度升级数)
+     * （见 TileEntityLargeChemicalAsyncProcessor）。这里的值仍以基础 1 操作/tick 为单位。
+     */
+    protected double speedUpgradeFactor() {
+        int speedUpgrades = getComponent().getUpgrades(mekanism.api.Upgrade.SPEED);
+        double factor = speedUpgrades >= 31 ? MAX_SPEED_FACTOR : Math.pow(2.0D, speedUpgrades);
+        if (!Double.isFinite(factor) || factor <= 0.0D) {
+            return 1.0D;
+        }
+        return Math.min(MAX_SPEED_FACTOR, factor);
+    }
+
     protected double operationSpeed() {
         int baseTicks = Math.max(1, MPPLConfig.CHEMICAL_ASYNC_TICKS_PER_OPERATION.get());
-        double seconds = MekanismUtils.getTicksD(this, baseTicks);
-        if (!(seconds > 0.0) || !Double.isFinite(seconds)) {
-            return 1.0;
+        double speed = speedUpgradeFactor();
+        if (!Double.isFinite(speed) || speed <= 0.0D) {
+            return 1.0D;
         }
-        double speed = 1.0 / seconds;
-        return Double.isFinite(speed) && speed > 0.0 ? speed : 1.0;
+        return Math.min(MAX_SPEED_FACTOR, speed) / baseTicks;
     }
 
     private boolean advanceWorker(int worker, AsyncPlan plan, double speed) {
@@ -926,6 +945,11 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
     /** 当前作业合并的基准批次数（无作业时为 1）。 */
     public long getBatchCopies() {
         return batchCopies;
+    }
+
+    /** 最近一次作业启动时使用的批次数；用于自检在作业结束后核对。 */
+    public long getLastBatchCopies() {
+        return lastBatchCopies;
     }
 
     public void applySyncedBatchCopies(long copies) {

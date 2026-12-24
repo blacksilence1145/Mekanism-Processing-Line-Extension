@@ -1190,16 +1190,16 @@ record AsyncProcessNode(
 - 实现为 `largeChemicalAsyncSpeedMultiplier`（默认 4.0，范围 0.1–64.0）：大型工厂的 `operationSpeed` 为小型工厂基础速度 × 该倍率，速度升级再按 Mekanism 标准乘算；小型工厂行为不变。该数值为可调默认值，用户尚未最终定值。
 - 同次调整还新增再处理/研磨中间体“含卤<矿物>粉”（`halogen_remaining_<ore>_dust`，父标签 `c:halogen_remaining_dusts`）、删除全部致密粉烧炼/高炉成锭配方并改为 Mek 富集仓 1:1 富集；这些配方/物品改动见 README 与项目状态 §7.124。
 
-## 19. 速度升级批量合并（2026-12-24）
+## 19. 速度升级按 Mek 化学灌注器缓存配方规则与批量合并（2026-12-24，修订）
 
-- 问题：v0.5 固定 4 个虚拟进程、每次只跑一个最小批。速度升级虽按 Mek `getTicksD` 提高每秒操作数，但王水全展开有 51 次操作、5 层依赖；高速度下进程在层间等待，吞吐提升远低于速度倍率。
+- 问题：v0.5 固定 4 个虚拟进程、每次只跑一个最小批。先用 `getTicksD` 估算速度升级得到约 10×，但 Mek 的化学灌注器实际不走 `getTicksD` 的 10× 时间公式，而走 `CachedRecipe.baselineMaxOperations = 2^速度升级数`；MekMM 大型化学灌注器另外设置 `baseOperations = 4 × max(1, 速度升级数)`，并把两者相乘作为每 tick 最大操作数。因此 8 次速度升级的大型灌注器相对未升级小型为 `4×8×2^8 = 8192` 倍（`TileEntityLargeChemicalInfuser.recalculateUpgrades` 字节码与 `lambda$createNewCachedRecipe$8` 的乘积），16 次升级为 `4×16×2^16 = 4,194,304` 倍。
 - 方案比较：
   - **每个配方节点固定进程**：会让一个节点的所有操作串行（如氯化氢 30 次操作），基准吞吐反而下降，还需要节点数级进程、GUI/同步/存档改造；不采用。
   - **只放大产出、不放大输入**：破坏物质守恒和平衡；不采用。
   - **采用速度升级驱动的基础批合并**：保留 4 个通用进程；一次作业合并 `B` 个基础批。每个节点的操作数、叶子投入、中间体流量与目标产出都乘 `B`，保持守恒；高速度下进程始终有足够操作，不再在依赖层间空转。这实现 §3.6 的多批并行思路。
-- 规则：`S = 当前速度倍率 = operationSpeed × baseTicks`（包含速度升级与大型倍率），`B_target = clamp(ceil(S), 1, 4096)`；启动时再按输出空间、各叶子库存和 long 溢出限制取实际 `B`。资源不足时自动缩小并启动，不为凑满目标批量而等待。
-- 数值：王水基础批 8 mB / 51 次操作；标准满速 S=10 → B=10、每批 80 mB / 510 次操作；大型基础 S=4 → B=4、32 mB / 204 次操作；大型满速 S=40 → B=40、320 mB / 2040 次操作。实际吞吐随 S 提升，能量继续用 Mekanism 原版 `MachineEnergyContainer` 公式（用户确认不改为线性功率）。
-- 外部提速模组兼容：不再对 `operationSpeed` 或每 tick 操作数施加固定的 64 上限；`MekUtils`/`getTicksD` 的实际结果直接决定 S 和 B。`useless_mod` 提高速度升级安装上限和倍率时，B 随之增大（已验证标准小型的 16 次升级/100×速度环境）。
-- 界面：进程面板底部显示 `进程 x/4 · 批量×B`（B 为当前作业实际批数）；目标选择界面的方案数值标为“基础每批”。当前批数用 `SyncableLong` 同步，作业结束/无作业时显示 1。
-- 实现文件：`TileEntityChemicalAsyncProcessor` 新增 `getSpeedBatchCopies()`、`startCopiesForPlan()`、`batchCopies` 同步与 NBT；保留 `WORKER_COUNT=4`。`TileEntityLargeChemicalAsyncProcessor.operationSpeed()` 取消 64 上限并继续乘大型倍率。
-- 测试：`1.21.1-NeoForge_21.1.268` 标准环境（Mek `maxUpgradeMultiplier=10`、速度升级上限 8）冒烟：小型满速运行期 `copies=10`、`copies=10 observedCopies=10 expectedOut=80 output=80 PASS=true`；临时放入 `useless_mod`（`max_upgrade=16`、`time_multiplier=10`）后：`copies=100 observedCopies=100 expectedOut=800 output=800 PASS=true`；两次基础王水仍为 `output=8 PASS=true`，大型基础仍为 `output=32 PASS=true`，无新增崩溃/模型错误。测试后已从第二个实例移除临时 `useless_mod` 与测试世界。
+- 规则（与 Mek 缓存配方一致）：设实际安装的速度升级数为 `n`，小型速度倍率 `S = 2^n`；大型 `S = largeChemicalAsyncSpeedMultiplier × max(1,n) × 2^n`，默认常数为 4.0（无升级时为4，8次升级为8192，16次升级为4,194,304）。`B_target = clamp(ceil(S), 1, 4194304)`；启动时再按输出空间、各叶子库存和 long 溢出限制取实际 `B`。资源不足时自动缩小并启动，不为凑满目标批量而等待。操作速度因子与 B 使用同一个 S。
+- 数值：王水基础批 8 mB / 51 次操作；无速度升级时小型 S=1、大型 S=4；标准 8 次升级时小型 S=256、大型 S=8192；`useless_mod` 的 16 次升级时小型 S=65,536、大型 S=4,194,304。能量继续用 Mekanism 原版 `MachineEnergyContainer` 公式（用户确认不改为线性功率）。
+- 上限：操作速度、单 tick 操作数与批量份数统一封顶 4,194,304（Mek 大型灌注器 16 次升级值）；高于此的升级/配置不再放大。先前临时加入的 64 上限已被移除。
+- 界面：进程面板的“进程 x/4”与“批量×B”分成两行，批量行位于进程行下一行、左侧宽度 70px，避开右侧“返回”按钮；目标选择界面的方案数值标为“基础每批”。当前批数用 `SyncableLong` 同步，作业结束/无作业时显示 1。
+- 实现文件：`TileEntityChemicalAsyncProcessor` 新增 `speedUpgradeFactor()`、`getSpeedBatchCopies()`、`startCopiesForPlan()`、`batchCopies` 同步/NBT 与 `lastBatchCopies` 自检保留；`TileEntityLargeChemicalAsyncProcessor.speedUpgradeFactor()` 使用 `largeChemicalAsyncSpeedMultiplier × max(1,n) × 2^n`；保留 `WORKER_COUNT=4`。
+- 测试：`1.21.1-NeoForge_21.1.268` 标准环境（Mek 速度升级上限 8）冒烟：小型满速度 target=256（受 10k 输入罐容量限制实际 copies=238，输出 1904 mB）；大型无升级 output=32 mB；大型满速度 `copies=8192 observedCopies=8192 expectedOut=65536 output=65536 target=8192 PASS=true`。临时放入 `useless_mod`（`max_upgrade=16`）后：小型 target=65,536（实际 copies=238，输出1904）；大型 `copies=119047 observedCopies=119047 expectedOut=952376 output=952376 target=4194304 PASS=true`；基础小型 output=8、基础大型 output=32，全部通过，无新增崩溃/模型错误。测试后已从第二个实例移除临时 `useless_mod` 与测试世界。

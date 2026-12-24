@@ -213,7 +213,9 @@ public class MPPLLanguageProvider extends LanguageProvider {
         add("gui." + MPPLRegistration.MODID + ".chemical_async.worker_waiting",
                 chinese ? "等待" : "Waiting");
         add("gui." + MPPLRegistration.MODID + ".chemical_async.process_summary",
-                chinese ? "进程 %s/%s · 批量×%s" : "Processes %s/%s · batch x%s");
+                chinese ? "进程 %s/%s" : "Processes %s/%s");
+        add("gui." + MPPLRegistration.MODID + ".chemical_async.process_batch",
+                chinese ? "批量×%s" : "Batch x%s");
         add("gui." + MPPLRegistration.MODID + ".integrated.machines",
                 chinese ? "机器" : "Machines");
         add("gui." + MPPLRegistration.MODID + ".integrated.back",
@@ -295,9 +297,9 @@ public class MPPLLanguageProvider extends LanguageProvider {
                 chinese ? "大型化学品异步处理工厂输出罐容量，默认 10000000 mB（对齐 MekMM 大型化学灌注器输出罐）"
                         : "Output tank capacity of the large chemical async factory; default 10000000 mB (matches MekMM's Large Chemical Infuser output tank)");
         addConfig("machines.largeChemicalAsyncSpeedMultiplier",
-                chinese ? "大型异步工厂处理倍率" : "Large Chemical Async Factory Processing Multiplier",
-                chinese ? "相对小型异步处理工厂的处理倍率，默认 4.0（参考 MekMM 大型化学灌注器无速度升级时相对小型机的 4 倍处理量）；速度升级会继续乘算，并决定一次作业合并的基础批数"
-                        : "Processing multiplier relative to the small async factory; default 4.0 (matches MekMM's Large Chemical Infuser being 4x its small machine before speed upgrades); speed upgrades multiply on top and the multiplier also determines merged base batches per job");
+                chinese ? "大型异步工厂基础倍率" : "Large Chemical Async Factory Base Multiplier",
+                chinese ? "大型异步工厂的基础操作常数，默认 4.0（对齐 MekMM 大型化学灌注器 baseOperations）。大型速度倍率 = 该值 × max(1,速度升级数) × 2^速度升级数；8 次升级时为 8192 倍，无升级时为 4 倍"
+                        : "Base operations constant for the large async factory; default 4.0 (matches MekMM's Large Chemical Infuser baseOperations). Large speed factor = this value × max(1, speed upgrades) × 2^speed upgrades; 8192x at 8 upgrades, 4x at none");
         addConfig("machines.integratedOreProcessingUsage",
                 chinese ? "集成矿物处理系统能耗 (J/t)" : "Integrated Ore Processing System Usage (J/t)",
                 chinese ? "固定基础能耗，默认 15000 J/t；本机升级按 Mekanism 标准作用"

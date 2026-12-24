@@ -52,12 +52,21 @@ public class TileEntityLargeChemicalAsyncProcessor extends TileEntityChemicalAsy
     }
 
     /**
-     * 大型工厂默认处理速度为小型工厂的 4 倍，参考 MekMM 大型化学灌注器相对小型化学灌注器
-     * 无速度升级时的 4 倍批量处理量；配置项可调，速度升级继续在此基础上乘算。
+     * 对齐 MekMM 大型化学灌注器的缓存配方速度：
+     * {@code baseOperations = 4 × max(1, 速度升级数)}，再乘小型机共用的 {@code 2^速度升级数}。
+     * 因此 8 次速度升级时相对小型机基础值为 4×8×2^8 = 8192 倍；无速度升级时为 4 倍。
+     * 配置项 largeChemicalAsyncSpeedMultiplier 是其中的 baseOperations 常数（默认 4.0）。
      */
     @Override
-    protected double operationSpeed() {
-        return super.operationSpeed() * MPPLConfig.largeChemicalAsyncSpeedMultiplier();
+    protected double speedUpgradeFactor() {
+        int speedUpgrades = getComponent().getUpgrades(mekanism.api.Upgrade.SPEED);
+        double baseOperations = MPPLConfig.largeChemicalAsyncSpeedMultiplier()
+                * Math.max(1, speedUpgrades);
+        double factor = super.speedUpgradeFactor() * baseOperations;
+        if (!Double.isFinite(factor) || factor <= 0.0D) {
+            return 1.0D;
+        }
+        return Math.min(MAX_SPEED_FACTOR, factor);
     }
 
     @Override

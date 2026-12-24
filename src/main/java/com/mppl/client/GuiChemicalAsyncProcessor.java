@@ -201,10 +201,13 @@ public class GuiChemicalAsyncProcessor extends GuiConfigurableTile<TileEntityChe
             }
         }
         Component summary = Component.translatable("gui." + MPPLRegistration.MODID
-                + ".chemical_async.process_summary", running, TileEntityChemicalAsyncProcessor.WORKER_COUNT,
-                tile.getBatchCopies());
-        String shownSummary = font.plainSubstrByWidth(summary.getString(), 100);
+                + ".chemical_async.process_summary", running, TileEntityChemicalAsyncProcessor.WORKER_COUNT);
+        String shownSummary = font.plainSubstrByWidth(summary.getString(), 70);
         graphics.drawString(font, shownSummary, 8, 82, titleTextColor(), false);
+        Component batch = Component.translatable("gui." + MPPLRegistration.MODID
+                + ".chemical_async.process_batch", tile.getBatchCopies());
+        String shownBatch = font.plainSubstrByWidth(batch.getString(), 70);
+        graphics.drawString(font, shownBatch, 8, 92, titleTextColor(), false);
     }
 
     @EventBusSubscriber(modid = MPPLRegistration.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
