@@ -2,8 +2,10 @@ package com.mppl.content.tile;
 
 import com.mppl.MPPLConfig;
 import com.mppl.MPPLCommonEvents;
+import com.mppl.MPPLMod;
 import com.mppl.content.ExtractingTier;
 import com.mppl.content.FactorySeries;
+import com.mppl.content.OreKind;
 import com.mppl.content.MekTierCompat;
 import com.mppl.inventory.slot.IntegratedSlot;
 import com.mppl.recipe.integrated.IntegratedOrePlan;
@@ -57,9 +59,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -77,6 +81,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 
 /**
@@ -200,6 +205,8 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
     private ItemStack targetEntry = ItemStack.EMPTY;
     private int routeStart;
     private int status = STATUS_IDLE;
+    /** 物品形态重新放置后目标丢失时，仅尝试一次从内部缓存推断目标。 */
+    private transient boolean targetInferenceAttempted;
     private int[] stageProgress = new int[STAGE_COUNT + 1];
     private int[] stageBatch = new int[STAGE_COUNT + 1];
     private int[] stageProgressPercent = new int[STAGE_COUNT + 1];
@@ -865,6 +872,20 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
             return;
         }
 
+        if (plan == null && targetEntry.isEmpty()
+                && (oreInputSlot == null || oreInputSlot.isEmpty())
+                && hasBuffers() && !targetInferenceAttempted) {
+            // 带内容物的机器物品放置/拆装后不保存目标；若内部还有中间体，按缓存里的矿物身份
+            // 恢复目标，使流水线能从剩余中间体继续，而不是永久停在“无目标”。
+            targetInferenceAttempted = true;
+            ItemStack inferred = inferTargetFromBuffers(detectedRoute);
+            if (!inferred.isEmpty()) {
+                targetEntry = inferred.copyWithCount(1);
+                setChanged();
+                MPPLMod.LOGGER.info("[mppl] integrated machine at {} recovered missing target {} from cached buffers",
+                        worldPosition, BuiltInRegistries.ITEM.getKey(inferred.getItem()));
+            }
+        }
         if (plan == null) {
             RecipeManager manager = level.getRecipeManager();
             ItemStack candidate = !targetEntry.isEmpty() ? targetEntry
@@ -1017,6 +1038,104 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         Arrays.fill(stageBatch, 0);
         resetProgressDisplay();
         setChanged();
+    }
+
+    /**
+     * 机器物品被移动/重新放置后，目标选择（TargetEntry）不随物品保存；若内部还留有
+     * 上一批的等离子体/浆液/中间物品，从这些内容物的矿物身份恢复目标。
+     * 只有所有可见中间体都指向同一 OreKind 时才恢复，避免混矿时误判。
+     */
+    private ItemStack inferTargetFromBuffers(int routeStart) {
+        if (routeStart == 0) {
+            return ItemStack.EMPTY;
+        }
+        EnumSet<OreKind> found = EnumSet.noneOf(OreKind.class);
+        if (internalChemicalTanks != null) {
+            for (IChemicalTank tank : internalChemicalTanks) {
+                if (tank == null || tank.isEmpty()) {
+                    continue;
+                }
+                OreKind kind = oreKindFromChemical(tank.getStack().getChemical());
+                if (kind == null) {
+                    return ItemStack.EMPTY;
+                }
+                found.add(kind);
+            }
+        }
+        if (stageItemSlots != null) {
+            for (int stage : INTERMEDIATE_STAGES) {
+                IntegratedSlot slot = stageItemSlots[stage];
+                if (slot == null || slot.isEmpty()) {
+                    continue;
+                }
+                OreKind kind = oreKindFromItem(slot.getStack());
+                if (kind == null) {
+                    return ItemStack.EMPTY;
+                }
+                found.add(kind);
+            }
+        }
+        if (found.size() != 1) {
+            return ItemStack.EMPTY;
+        }
+        return findRecoveryTarget(found.iterator().next(), routeStart);
+    }
+
+    @Nullable
+    private static OreKind oreKindFromChemical(Chemical chemical) {
+        ResourceLocation key = MekanismAPI.CHEMICAL_REGISTRY.getKey(chemical);
+        if (key == null) {
+            return null;
+        }
+        String path = key.getPath();
+        String ore;
+        if (path.endsWith("_plasma")) {
+            ore = path.substring(0, path.length() - "_plasma".length());
+        } else if (path.startsWith("dirty_")) {
+            ore = path.substring("dirty_".length());
+        } else if (path.startsWith("clean_")) {
+            ore = path.substring("clean_".length());
+        } else {
+            return null;
+        }
+        return OreKind.byId(ore);
+    }
+
+    @Nullable
+    private static OreKind oreKindFromItem(ItemStack stack) {
+        ResourceLocation key = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if (key == null) {
+            return null;
+        }
+        String path = key.getPath();
+        for (OreKind kind : OreKind.values()) {
+            if (path.equals(kind.pelletName()) || path.equals(kind.fragmentName())
+                    || path.equals(kind.crystalName()) || path.equals(kind.nativeCrystalName())
+                    || path.equals(kind.clumpName()) || path.equals(kind.shardName())) {
+                return kind;
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private ItemStack findRecoveryTarget(OreKind kind, int routeStart) {
+        TagKey<Item> tag = TagKey.create(Registries.ITEM, ResourceLocation.parse(kind.sourceTag()));
+        var holders = level.registryAccess().lookupOrThrow(Registries.ITEM).get(tag).orElse(null);
+        if (holders == null) {
+            return ItemStack.EMPTY;
+        }
+        RecipeManager manager = level.getRecipeManager();
+        for (Holder<Item> holder : holders) {
+            ItemStack candidate = new ItemStack(holder.value());
+            if (candidate.isEmpty() || candidate.is(net.minecraft.world.item.Items.BARRIER)) {
+                continue;
+            }
+            if (IntegratedOrePlan.build(manager, routeStart, candidate) != null) {
+                return candidate;
+            }
+        }
+        return ItemStack.EMPTY;
     }
 
     private int chooseBatch(int stage, IntegratedOrePlan.StagePlan stagePlan) {

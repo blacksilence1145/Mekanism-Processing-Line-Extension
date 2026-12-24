@@ -457,3 +457,23 @@ GUI 建议采用与异步处理工厂类似的“主界面 + 流程页”结构�
   - 支持点击轨道定位、按住拖动、松开结束；`outputScrollRow` 映射到上/下滚动范围，滑块高度按可见行数比例计算并设 8px 最小高度。鼠标滚轮（缓存区或滑块上）仍可逐行滚动；产物视图和机器视图都保留滑块。
   - 客户端 probe20 新增滑块拖动自检：`clicked=true dragged=true released=true row=4`；原滚轮自检与 `findSlot` hit-test 仍为 `row=2 column=4 active=true`。
 - **验证（1.21.1-NeoForge_21.1.268）**：最终冒烟通过，无新增崩溃/模型错误；probe20 生成带滑块的 `mppl-probe20` 与滑块拉到底部的 `mppl-probe20-scrolled` 截图，内部 gauge 在 800 mB 种子下能看到至少 1px 的填充。
+
+## 22. 1.0.0-release 带内容物机器物品 Shift 崩溃与一体机目标恢复（2026-12-24）
+
+- **Shift 崩溃**：
+  - 崩溃报告：`java.lang.IllegalArgumentException: No known containers for item mekanism_processing_line_extension:integrated_ore_processing_system`，调用链为 `ItemBlockTooltip.addDetails → StorageUtils.getStoredFluidFromAttachment → ContainerType.getAttachmentContainersIfPresent → ContainerType.createContainer`。
+  - 根因：机器的物品形态由 Mekanism 隐式数据组件保存内容物（如 `mekanism:items`、`mekanism:fluids`、`mekanism:chemicals`），但我们的 ItemRegistryObject 从未注册对应的 `addAttachmentOnlyContainers`；当物品带有内容物组件时，Shift 详情回读找不到 `ContainerType` 的容器创建器。
+  - 修复：为全部自定义机器物品注册原生容器创建器：
+    - 浸出室/全部浸出工厂等级：item `1+2p`（单体 3）、化学 1、流体 1；
+    - 恒星/托卡马克/再处理/研磨工厂：item 分别为 `2+2p`、`1+p`、`1+2p`、`2+2p`；托卡马克另 chemical `1+p`，其余化学 1（研磨 0）；只有浸出有 1 个流体罐；
+    - 微缩托卡马克：item 2、chemical 2；微缩仿星器：item 4、chemical 1；
+    - 小型异步：item 2、chemical 16；大型异步：item 2、chemical 10 输入 + 5 中间体 + 1 输出（分别使用大机器输入/输出容量）；
+    - 集成机：item `20+9n`、fluid 2、chemical 9；研磨机：item 4；
+    - 容量都使用与 tile 相同的配置 supplier，item 槽数量使用 tile 原生槽数。
+  - **Mek-Energistics 样板槽兼容**：该模组通过 `EnrichmentChamberItemContainerCreatorMixin` 对所有 `BaseContainerCreator` 的 ITEM 容器在 `index ≥ 原生 creators.size()` 时返回样板槽。因此只注册原生槽位，不把 72 个样板槽算进我们的 creator 数量；实际玩家的集成机物品为 `native 74 + 72 = 146` 个 item 容器。
+  - 验证（WSQbeta 全模组包）：真实玩家背包中的带内容物一体机物品 `itemContainers=146 fluidContainers=2 chemicalContainers=9 storedFluid=3240000 storedChemical=3240000 hasInventory=true PASS=true`；自检生成的集成机物品为 `itemContainers=74 ... PASS=true`；Shift 详情回读不再抛异常。
+- **“合成不进行”**：
+  - 从用户存档 `MPPLTEST` 副本的 `x=4,y=-60,z=23` 实体读取到：模块 1–10 全在、氟石粉 32768、内部 `iron_plasma` 975 mB、矿石输入空、但 **没有 `TargetEntry`**；因此下一 tick 找不到目标，无法重建计划，机器停住。
+  - 原因：目标选择不随机器物品的数据组件保存；带内容物的一体机被重新放置后，内部中间体还在、目标却丢失。已增加 **一次性缓存恢复**：当目标为空、矿石输入为空、计划为空且仍有内部缓存时，从内部等离子体/污浊浆液/纯净浆液和中间物品解析矿物身份；只有全部缓存指向同一 `OreKind` 时才恢复，并从该矿物的物品标签中找一个能构建当前路线计划的矿石作为目标；结果非空才写入 `targetEntry`，并记录 `recovered missing target ... from cached buffers`。
+  - 验证（WSQbeta 全模组包、用户存档副本）：`[mppl] integrated machine at BlockPos{x=4, y=-60, z=23} recovered missing target minecraft:iron_ore from cached buffers`；随后机器可重建路线 1-10 计划并继续处理剩余等离子体。`targetInferenceAttempted` 为 transient，每次放置/读档最多尝试一次；若无法唯一恢复（混矿/未知缓存）则不猜，需放入新矿石。
+- **附加现状**：此前报告的内部罐客户端同步与滑块测试仍在同一轮 WSQbeta 自检中通过；当前最终 jar 见项目状态 §7.128。

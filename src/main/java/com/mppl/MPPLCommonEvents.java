@@ -520,6 +520,85 @@ public final class MPPLCommonEvents {
         }
     }
 
+    /**
+     * 复现“有内容物的一体机物品 Shift 详情崩溃”的回读路径：
+     * 把集成机的真实物品/流体/化学品/能量容器复制进物品组件，再按 ItemBlockTooltip
+     * 的路径创建容器并读取储存显示。Mek-Energistics 额外注入的样板槽由它的
+     * BaseContainerCreator mixin 接管；这里一并验证。
+     */
+    private static void probeIntegratedItemContent() {
+        if (integratedPos == null || !(testLevel.getBlockEntity(integratedPos)
+                instanceof com.mppl.content.tile.TileEntityIntegratedOreProcessor tile)) {
+            MPPLMod.LOGGER.warn("[selftest] integrated item content SKIP tile missing");
+            return;
+        }
+        try {
+            ItemStack stack = new ItemStack(MPPLRegistration.INTEGRATED_ORE_PROCESSING_SYSTEM_ITEM.get());
+            var registries = testLevel.registryAccess();
+            var itemType = mekanism.common.attachments.containers.ContainerType.ITEM;
+            var fluidType = mekanism.common.attachments.containers.ContainerType.FLUID;
+            var chemicalType = mekanism.common.attachments.containers.ContainerType.CHEMICAL;
+            var energyType = mekanism.common.attachments.containers.ContainerType.ENERGY;
+            itemType.copyToStack(registries, itemType.getContainers(tile), stack);
+            fluidType.copyToStack(registries, fluidType.getContainers(tile), stack);
+            chemicalType.copyToStack(registries, chemicalType.getContainers(tile), stack);
+            energyType.copyToStack(registries, energyType.getContainers(tile), stack);
+            int itemContainers = itemType.getAttachmentContainersIfPresent(stack).size();
+            int fluidContainers = fluidType.getAttachmentContainersIfPresent(stack).size();
+            int chemicalContainers = chemicalType.getAttachmentContainersIfPresent(stack).size();
+            FluidStack storedFluid = mekanism.common.util.StorageUtils.getStoredFluidFromAttachment(stack);
+            ChemicalStack storedChemical = mekanism.common.util.StorageUtils.getStoredChemicalFromAttachment(stack);
+            long storedEnergy = mekanism.common.util.StorageUtils.getStoredEnergyFromAttachment(stack);
+            boolean hasInventory = mekanism.common.util.text.BooleanStateDisplay.YesNo.hasInventory(stack)
+                    .getTextComponent().getString().length() > 0;
+            boolean pass = itemContainers >= 74 && fluidContainers == 2
+                    && chemicalContainers == 9 && hasInventory;
+            MPPLMod.LOGGER.info(
+                    "[selftest] integrated item content itemContainers={} fluidContainers={} chemicalContainers={} "
+                            + "storedFluid={} storedChemical={} storedEnergy={} hasInventory={} PASS={}",
+                    itemContainers, fluidContainers, chemicalContainers,
+                    storedFluid.getAmount(), storedChemical.getAmount(), storedEnergy, hasInventory, pass);
+        } catch (Throwable error) {
+            MPPLMod.LOGGER.warn("[selftest] integrated item content FAIL: {}", error.toString(), error);
+        }
+
+        // 真实玩家物品（例如创造模式中键复制出的带内容物一体机）还会带有
+        // Mek-Energistics 追加的 72 个样板槽。扫描玩家背包并用同一条回读路径验证，
+        // 避免只在“自建 74 槽测试物品”上通过、真实物品仍然崩溃。
+        try {
+            for (var player : testLevel.getServer().getPlayerList().getPlayers()) {
+                for (ItemStack held : player.getInventory().items) {
+                    if (held == null || held.isEmpty()
+                            || !held.is(MPPLRegistration.INTEGRATED_ORE_PROCESSING_SYSTEM_ITEM.get())) {
+                        continue;
+                    }
+                    try {
+                        var itemType = mekanism.common.attachments.containers.ContainerType.ITEM;
+                        var fluidType = mekanism.common.attachments.containers.ContainerType.FLUID;
+                        var chemicalType = mekanism.common.attachments.containers.ContainerType.CHEMICAL;
+                        int itemCount = itemType.getAttachmentContainersIfPresent(held).size();
+                        int fluidCount = fluidType.getAttachmentContainersIfPresent(held).size();
+                        int chemicalCount = chemicalType.getAttachmentContainersIfPresent(held).size();
+                        FluidStack fluid = mekanism.common.util.StorageUtils.getStoredFluidFromAttachment(held);
+                        ChemicalStack chemical = mekanism.common.util.StorageUtils.getStoredChemicalFromAttachment(held);
+                        boolean hasInventory = mekanism.common.util.text.BooleanStateDisplay.YesNo.hasInventory(held)
+                                .getTextComponent().getString().length() > 0;
+                        MPPLMod.LOGGER.info(
+                                "[selftest] player integrated item owner={} itemContainers={} fluidContainers={} "
+                                        + "chemicalContainers={} storedFluid={} storedChemical={} hasInventory={} PASS=true",
+                                player.getName().getString(), itemCount, fluidCount, chemicalCount,
+                                fluid.getAmount(), chemical.getAmount(), hasInventory);
+                    } catch (Throwable error) {
+                        MPPLMod.LOGGER.warn("[selftest] player integrated item FAIL owner={}: {}",
+                                player.getName().getString(), error.toString(), error);
+                    }
+                }
+            }
+        } catch (Throwable error) {
+            MPPLMod.LOGGER.warn("[selftest] player integrated item scan failed: {}", error.toString());
+        }
+    }
+
     /** 集成机结构与固定端口自检：29 个 bounding、正面 2 个物品口、背面 10 个介质口。 */
     private static void probeIntegratedPorts(BlockPos controller) {
         try {
@@ -1820,6 +1899,7 @@ public final class MPPLCommonEvents {
         logIntegratedMachineResult();
         if (integratedPos != null) {
             probeIntegratedPorts(integratedPos);
+            probeIntegratedItemContent();
         }
         if (net.neoforged.fml.ModList.get().isLoaded("mekenergistics")) {
             com.mppl.compat.mekenergistics.MeSelfTest.log(testLevel, testPos, ionizerPos, stellaratorPos,

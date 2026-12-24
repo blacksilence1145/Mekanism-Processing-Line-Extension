@@ -25,6 +25,10 @@ import mekanism.common.block.attribute.AttributeTier;
 import mekanism.common.block.attribute.AttributeUpgradeable;
 import mekanism.common.block.attribute.Attributes;
 import mekanism.common.block.prefab.BlockTile;
+import mekanism.common.attachments.containers.ContainerType;
+import mekanism.common.attachments.containers.chemical.ChemicalTanksBuilder;
+import mekanism.common.attachments.containers.fluid.FluidTanksBuilder;
+import mekanism.common.attachments.containers.item.ItemSlotsBuilder;
 import mekanism.common.content.blocktype.Machine;
 import mekanism.common.inventory.container.tile.MekanismTileContainer;
 import mekanism.common.lib.transmitter.TransmissionType;
@@ -63,11 +67,14 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntSupplier;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 /** 所有注册项集中在这里 */
@@ -500,8 +507,12 @@ public final class MPPLRegistration {
                 return created;
             });
             MACHINES.put(tier, block);
-            MACHINE_ITEMS.put(tier, ITEMS.register(tier.blockName(),
-                    (Supplier<BlockItem>) () -> createItem(block.get(), tier)));
+            ItemRegistryObject<BlockItem> registeredItem = ITEMS.register(tier.blockName(),
+                    (Supplier<BlockItem>) () -> createItem(block.get(), tier));
+            if (tier.hasTileEntity()) {
+                registeredItem = addLeachingMachineContainers(registeredItem, tier);
+            }
+            MACHINE_ITEMS.put(tier, registeredItem);
             TILE_TYPES.put(tier, TILES.mekBuilder(block, factoryTileSupplier())
                     .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
                     .build());
@@ -568,8 +579,9 @@ public final class MPPLRegistration {
         // 微缩托卡马克
         PLASMA_IONIZER = BLOCKS.register("miniature_tokamak",
                 () -> new BlockTile.BlockTileModel<>(plasmaIonizerBlockType(), PROPS));
-        PLASMA_IONIZER_ITEM = ITEMS.register("miniature_tokamak",
-                (Supplier<BlockItem>) () -> createPlainMachineItem(PLASMA_IONIZER.get()));
+        PLASMA_IONIZER_ITEM = addMachineContainers(ITEMS.register("miniature_tokamak",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(PLASMA_IONIZER.get())),
+                2, 0, () -> 0, 2, () -> MPPLConfig.TOKAMAK_TANK_CAPACITY.get());
         PLASMA_IONIZER_TILE = TILES.mekBuilder(PLASMA_IONIZER, plasmaTileSupplier())
                 .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
                 .build();
@@ -578,8 +590,9 @@ public final class MPPLRegistration {
         // 微缩仿星器
         STELLARATOR = BLOCKS.register("miniature_stellarator",
                 () -> new BlockTile.BlockTileModel<>(stellaratorBlockType(), PROPS));
-        STELLARATOR_ITEM = ITEMS.register("miniature_stellarator",
-                (Supplier<BlockItem>) () -> createPlainMachineItem(STELLARATOR.get()));
+        STELLARATOR_ITEM = addMachineContainers(ITEMS.register("miniature_stellarator",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(STELLARATOR.get())),
+                4, 0, () -> 0, 1, () -> MPPLConfig.STELLARATOR_TANK_CAPACITY.get());
         STELLARATOR_TILE = TILES.mekBuilder(STELLARATOR, stellaratorTileSupplier())
                 .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
                 .build();
@@ -588,8 +601,9 @@ public final class MPPLRegistration {
         // 化学品异步处理工厂：单体机，9 输入罐 + 1 输出罐；独立于 MekMM 注册
         CHEMICAL_ASYNC = BLOCKS.register("chemical_asynchronous_processing_factory",
                 () -> new BlockTile.BlockTileModel<>(chemicalAsyncBlockType(), PROPS));
-        CHEMICAL_ASYNC_ITEM = ITEMS.register("chemical_asynchronous_processing_factory",
-                (Supplier<BlockItem>) () -> createPlainMachineItem(CHEMICAL_ASYNC.get()));
+        CHEMICAL_ASYNC_ITEM = addMachineContainers(ITEMS.register("chemical_asynchronous_processing_factory",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(CHEMICAL_ASYNC.get())),
+                2, 0, () -> 0, 16, () -> MPPLConfig.CHEMICAL_ASYNC_TANK_CAPACITY.get());
         CHEMICAL_ASYNC_TILE = TILES.mekBuilder(CHEMICAL_ASYNC, chemicalAsyncTileSupplier())
                 .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
                 .build();
@@ -600,8 +614,15 @@ public final class MPPLRegistration {
         // 大型化学品异步处理工厂：3×3×3，控制器在底面中心，bounding 块由 AttributeHasBounding 自动生成。
         LARGE_CHEMICAL_ASYNC = BLOCKS.register("large_chemical_asynchronous_processing_factory",
                 () -> new BlockTile.BlockTileModel<>(largeChemicalAsyncBlockType(), PROPS));
-        LARGE_CHEMICAL_ASYNC_ITEM = ITEMS.register("large_chemical_asynchronous_processing_factory",
-                (Supplier<BlockItem>) () -> createPlainMachineItem(LARGE_CHEMICAL_ASYNC.get()));
+        List<LongSupplier> largeChemicalTanks = new ArrayList<>();
+        LongSupplier largeInputCapacity = () -> MPPLConfig.LARGE_CHEMICAL_ASYNC_INPUT_TANK_CAPACITY.get();
+        largeChemicalTanks.addAll(Collections.nCopies(10, largeInputCapacity));
+        largeChemicalTanks.addAll(Collections.nCopies(5, largeInputCapacity));
+        largeChemicalTanks.add(() -> MPPLConfig.LARGE_CHEMICAL_ASYNC_OUTPUT_TANK_CAPACITY.get());
+        LARGE_CHEMICAL_ASYNC_ITEM = addMachineContainers(
+                ITEMS.register("large_chemical_asynchronous_processing_factory",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(LARGE_CHEMICAL_ASYNC.get())),
+                () -> 2, 0, () -> 0, largeChemicalTanks);
         LARGE_CHEMICAL_ASYNC_TILE = TILES.mekBuilder(LARGE_CHEMICAL_ASYNC,
                         largeChemicalAsyncTileSupplier())
                 .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
@@ -610,8 +631,12 @@ public final class MPPLRegistration {
         // 集成矿物处理系统：5×2×3，控制器在正面底层中心，其余 29 格自动 bounding。
         INTEGRATED_ORE_PROCESSING_SYSTEM = BLOCKS.register("integrated_ore_processing_system",
                 () -> new BlockTile.BlockTileModel<>(integratedOreBlockType(), PROPS));
-        INTEGRATED_ORE_PROCESSING_SYSTEM_ITEM = ITEMS.register("integrated_ore_processing_system",
-                (Supplier<BlockItem>) () -> createPlainMachineItem(INTEGRATED_ORE_PROCESSING_SYSTEM.get()));
+        INTEGRATED_ORE_PROCESSING_SYSTEM_ITEM = addMachineContainers(
+                ITEMS.register("integrated_ore_processing_system",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(INTEGRATED_ORE_PROCESSING_SYSTEM.get())),
+                MPPLRegistration::integratedNativeItemSlots,
+                2, () -> 3_240_000,
+                Collections.nCopies(9, () -> 3_240_000L));
         INTEGRATED_ORE_PROCESSING_SYSTEM_TILE = TILES.mekBuilder(INTEGRATED_ORE_PROCESSING_SYSTEM,
                         integratedOreTileSupplier())
                 .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
@@ -764,7 +789,10 @@ public final class MPPLRegistration {
                     return created;
                 });
                 blocks.put(tier, block);
-                items.put(tier, ITEMS.register(name, (Supplier<BlockItem>) () -> createItem(block.get(), tier)));
+                ItemRegistryObject<BlockItem> registeredItem = ITEMS.register(name,
+                        (Supplier<BlockItem>) () -> createItem(block.get(), tier));
+                registeredItem = addFactorySeriesContainers(registeredItem, series, tier);
+                items.put(tier, registeredItem);
                 tiles.put(tier, TILES.mekBuilder(block, factoryTileSupplier())
                         .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
                         .build());
@@ -778,8 +806,9 @@ public final class MPPLRegistration {
             BLOCK_TO_SERIES.put(created, FactorySeries.GRINDING);
             return created;
         });
-        GRINDER_ITEM = ITEMS.register("grinder",
-                (Supplier<BlockItem>) () -> createPlainMachineItem(GRINDER.get()));
+        GRINDER_ITEM = addMachineContainers(ITEMS.register("grinder",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(GRINDER.get())),
+                4, 0, () -> 0, 0, () -> 0L);
         GRINDER_TILE = TILES.mekBuilder(GRINDER, factoryTileSupplier())
                 .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
                 .build();
@@ -801,6 +830,105 @@ public final class MPPLRegistration {
             return new mekanism.common.item.block.ItemBlockTooltip(model, true, new Item.Properties());
         }
         return new BlockItem(block, new Item.Properties());
+    }
+
+    /**
+     * 机器的物品形态也会通过 Mekanism 的隐式组件保存内容物（物品/流体/化学品/能量）。
+     * Shift 详情会按容器创建器回读这些组件；未注册对应容器创建器时，有内容物的机器物品
+     * 会在 ItemBlockTooltip 中抛出 "No known containers for item"。
+     *
+     * <p>这里只注册机器自身原生槽位/储罐数量。Mek-Energistics 会在 BaseContainerCreator
+     * 之上追加自己的 72 个样板槽，因此不能用包含样板槽的总数；否则会把样板槽误当普通槽。</p>
+     */
+    private static ItemRegistryObject<BlockItem> addMachineContainers(
+            ItemRegistryObject<BlockItem> item, IntSupplier itemSlots,
+            int fluidTanks, IntSupplier fluidCapacity,
+            List<LongSupplier> chemicalCapacities) {
+        if (itemSlots != null) {
+            item.addAttachmentOnlyContainers(ContainerType.ITEM,
+                    () -> ItemSlotsBuilder.builder().addBasic(itemSlots.getAsInt()).build());
+        }
+        if (fluidTanks > 0) {
+            item.addAttachmentOnlyContainers(ContainerType.FLUID, () -> {
+                FluidTanksBuilder builder = FluidTanksBuilder.builder();
+                for (int i = 0; i < fluidTanks; i++) {
+                    builder.addBasic(fluidCapacity);
+                }
+                return builder.build();
+            });
+        }
+        if (chemicalCapacities != null && !chemicalCapacities.isEmpty()) {
+            item.addAttachmentOnlyContainers(ContainerType.CHEMICAL, () -> {
+                ChemicalTanksBuilder builder = ChemicalTanksBuilder.builder();
+                for (LongSupplier capacity : chemicalCapacities) {
+                    builder.addBasic(capacity);
+                }
+                return builder.build();
+            });
+        }
+        return item;
+    }
+
+    private static ItemRegistryObject<BlockItem> addMachineContainers(
+            ItemRegistryObject<BlockItem> item, int itemSlots,
+            int fluidTanks, IntSupplier fluidCapacity,
+            int chemicalTanks, LongSupplier chemicalCapacity) {
+        return addMachineContainers(item, () -> itemSlots, fluidTanks, fluidCapacity,
+                chemicalTanks <= 0 ? Collections.emptyList()
+                        : Collections.nCopies(chemicalTanks, chemicalCapacity));
+    }
+
+    private static ItemRegistryObject<BlockItem> addLeachingMachineContainers(
+            ItemRegistryObject<BlockItem> item, ExtractingTier tier) {
+        int processes = Math.max(1, tier.processes());
+        int itemSlots = tier.isFactory() ? 1 + 2 * processes : 3;
+        IntSupplier fluidCapacity = () -> (int) tier.tankCapacity();
+        LongSupplier chemicalCapacity = () -> tier.tankCapacity(FactorySeries.LEACHING.tankCapacityBase());
+        return addMachineContainers(item, itemSlots, 1, fluidCapacity, 1, chemicalCapacity);
+    }
+
+    private static ItemRegistryObject<BlockItem> addFactorySeriesContainers(
+            ItemRegistryObject<BlockItem> item, FactorySeries series, ExtractingTier tier) {
+        int processes = Math.max(1, tier.processes());
+        int itemSlots;
+        int chemicalTanks;
+        int fluidTanks;
+        switch (series) {
+            case LEACHING -> {
+                itemSlots = 1 + 2 * processes;
+                chemicalTanks = 1;
+                fluidTanks = 1;
+            }
+            case STELLARATOR -> {
+                itemSlots = 2 + 2 * processes;
+                chemicalTanks = 1;
+                fluidTanks = 0;
+            }
+            case TOKAMAK -> {
+                itemSlots = 1 + processes;
+                chemicalTanks = 1 + processes;
+                fluidTanks = 0;
+            }
+            case REPROCESSING -> {
+                itemSlots = 1 + 2 * processes;
+                chemicalTanks = 1;
+                fluidTanks = 0;
+            }
+            case GRINDING -> {
+                itemSlots = 2 + 2 * processes;
+                chemicalTanks = 0;
+                fluidTanks = 0;
+            }
+            default -> throw new IllegalStateException("Unexpected factory series: " + series);
+        }
+        LongSupplier chemicalCapacity = () -> tier.tankCapacity(series.tankCapacityBase());
+        IntSupplier fluidCapacity = () -> (int) tier.tankCapacity();
+        return addMachineContainers(item, itemSlots, fluidTanks, fluidCapacity, chemicalTanks, chemicalCapacity);
+    }
+
+    private static int integratedNativeItemSlots() {
+        // 能量 1 + 10 机器槽 + 矿石 1 + 氟石粉 1 + 6 中间物品缓存 + 末端 1 + 9×n 输出缓存
+        return 20 + 9 * MPPLConfig.integratedOreOutputRows();
     }
 
     private static Machine<TileEntityLeachingFactory> blockType(ExtractingTier tier) {
