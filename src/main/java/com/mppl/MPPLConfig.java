@@ -67,7 +67,7 @@ public final class MPPLConfig {
     public static final ModConfigSpec.LongValue LARGE_CHEMICAL_ASYNC_INPUT_TANK_CAPACITY;
     /** 大型化学品异步工厂输出罐容量（对齐大型化学灌注器输出罐 10000000 mB） */
     public static final ModConfigSpec.LongValue LARGE_CHEMICAL_ASYNC_OUTPUT_TANK_CAPACITY;
-    /** 大型化学品异步工厂相对小型工厂的处理速度倍率；默认参考大型/小型化学灌注器的 4 倍关系 */
+    /** 大型化学品异步工厂相对小型工厂的处理倍率（同时决定速度与基础批合并份数）；默认参考大型/小型化学灌注器的 4 倍关系 */
     public static final ModConfigSpec.DoubleValue LARGE_CHEMICAL_ASYNC_SPEED_MULTIPLIER;
     /** 集成矿物处理系统输出缓存行数 n（9×n 蓝色输出缓存区，显示两行、滚轮滚动） */
     public static final ModConfigSpec.IntValue INTEGRATED_ORE_OUTPUT_ROWS;
@@ -173,7 +173,7 @@ public final class MPPLConfig {
                 .defineInRange("largeChemicalAsyncInputTankCapacity", 5_000_000L, 1L, Long.MAX_VALUE);
         LARGE_CHEMICAL_ASYNC_OUTPUT_TANK_CAPACITY = builder.comment("大型化学品异步处理工厂输出罐容量（对齐 MekMM 大型化学灌注器输出罐，默认 10000000 mB）")
                 .defineInRange("largeChemicalAsyncOutputTankCapacity", 10_000_000L, 1L, Long.MAX_VALUE);
-        LARGE_CHEMICAL_ASYNC_SPEED_MULTIPLIER = builder.comment("大型化学品异步处理工厂处理速度倍率（相对小型工厂；默认 4.0 参考 MekMM 大型化学灌注器无速度升级时相对小型化学灌注器的 4 倍处理量；速度升级再乘算）")
+        LARGE_CHEMICAL_ASYNC_SPEED_MULTIPLIER = builder.comment("大型化学品异步处理工厂处理倍率（相对小型工厂；默认 4.0 参考 MekMM 大型化学灌注器无速度升级时相对小型化学灌注器的 4 倍处理量；速度升级再乘算；该倍率也决定一次作业合并的基础批数）")
                 .defineInRange("largeChemicalAsyncSpeedMultiplier", 4.0D, 0.1D, 64.0D);
         INTEGRATED_ORE_OUTPUT_ROWS = builder.comment("集成矿物处理系统 9×n 蓝色输出缓存区的行数 n（最小 6、默认 6、最大 1024；GUI 每次显示 2 行，可用鼠标滚轮滚动）。修改后需要重新进入世界/服务器，缩小 n 会丢弃超出范围的槽内物品")
                 .defineInRange("integratedOreOutputRows", 6, 6, 1024);

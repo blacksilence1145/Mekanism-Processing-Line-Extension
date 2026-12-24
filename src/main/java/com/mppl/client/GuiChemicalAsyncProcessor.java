@@ -201,8 +201,9 @@ public class GuiChemicalAsyncProcessor extends GuiConfigurableTile<TileEntityChe
             }
         }
         Component summary = Component.translatable("gui." + MPPLRegistration.MODID
-                + ".chemical_async.process_summary", running, TileEntityChemicalAsyncProcessor.WORKER_COUNT);
-        String shownSummary = font.plainSubstrByWidth(summary.getString(), 70);
+                + ".chemical_async.process_summary", running, TileEntityChemicalAsyncProcessor.WORKER_COUNT,
+                tile.getBatchCopies());
+        String shownSummary = font.plainSubstrByWidth(summary.getString(), 100);
         graphics.drawString(font, shownSummary, 8, 82, titleTextColor(), false);
     }
 

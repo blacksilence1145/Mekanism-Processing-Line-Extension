@@ -1189,3 +1189,17 @@ record AsyncProcessNode(
 - 用户要求大型异步工厂的处理效率与小型区分；默认值参考 MekMM 大型化学灌注器相对小型化学灌注器的关系：大型机在无速度升级时的批量处理量为小型机的 4 倍。
 - 实现为 `largeChemicalAsyncSpeedMultiplier`（默认 4.0，范围 0.1–64.0）：大型工厂的 `operationSpeed` 为小型工厂基础速度 × 该倍率，速度升级再按 Mekanism 标准乘算；小型工厂行为不变。该数值为可调默认值，用户尚未最终定值。
 - 同次调整还新增再处理/研磨中间体“含卤<矿物>粉”（`halogen_remaining_<ore>_dust`，父标签 `c:halogen_remaining_dusts`）、删除全部致密粉烧炼/高炉成锭配方并改为 Mek 富集仓 1:1 富集；这些配方/物品改动见 README 与项目状态 §7.124。
+
+## 19. 速度升级批量合并（2026-12-24）
+
+- 问题：v0.5 固定 4 个虚拟进程、每次只跑一个最小批。速度升级虽按 Mek `getTicksD` 提高每秒操作数，但王水全展开有 51 次操作、5 层依赖；高速度下进程在层间等待，吞吐提升远低于速度倍率。
+- 方案比较：
+  - **每个配方节点固定进程**：会让一个节点的所有操作串行（如氯化氢 30 次操作），基准吞吐反而下降，还需要节点数级进程、GUI/同步/存档改造；不采用。
+  - **只放大产出、不放大输入**：破坏物质守恒和平衡；不采用。
+  - **采用速度升级驱动的基础批合并**：保留 4 个通用进程；一次作业合并 `B` 个基础批。每个节点的操作数、叶子投入、中间体流量与目标产出都乘 `B`，保持守恒；高速度下进程始终有足够操作，不再在依赖层间空转。这实现 §3.6 的多批并行思路。
+- 规则：`S = 当前速度倍率 = operationSpeed × baseTicks`（包含速度升级与大型倍率），`B_target = clamp(ceil(S), 1, 4096)`；启动时再按输出空间、各叶子库存和 long 溢出限制取实际 `B`。资源不足时自动缩小并启动，不为凑满目标批量而等待。
+- 数值：王水基础批 8 mB / 51 次操作；标准满速 S=10 → B=10、每批 80 mB / 510 次操作；大型基础 S=4 → B=4、32 mB / 204 次操作；大型满速 S=40 → B=40、320 mB / 2040 次操作。实际吞吐随 S 提升，能量继续用 Mekanism 原版 `MachineEnergyContainer` 公式（用户确认不改为线性功率）。
+- 外部提速模组兼容：不再对 `operationSpeed` 或每 tick 操作数施加固定的 64 上限；`MekUtils`/`getTicksD` 的实际结果直接决定 S 和 B。`useless_mod` 提高速度升级安装上限和倍率时，B 随之增大（已验证标准小型的 16 次升级/100×速度环境）。
+- 界面：进程面板底部显示 `进程 x/4 · 批量×B`（B 为当前作业实际批数）；目标选择界面的方案数值标为“基础每批”。当前批数用 `SyncableLong` 同步，作业结束/无作业时显示 1。
+- 实现文件：`TileEntityChemicalAsyncProcessor` 新增 `getSpeedBatchCopies()`、`startCopiesForPlan()`、`batchCopies` 同步与 NBT；保留 `WORKER_COUNT=4`。`TileEntityLargeChemicalAsyncProcessor.operationSpeed()` 取消 64 上限并继续乘大型倍率。
+- 测试：`1.21.1-NeoForge_21.1.268` 标准环境（Mek `maxUpgradeMultiplier=10`、速度升级上限 8）冒烟：小型满速运行期 `copies=10`、`copies=10 observedCopies=10 expectedOut=80 output=80 PASS=true`；临时放入 `useless_mod`（`max_upgrade=16`、`time_multiplier=10`）后：`copies=100 observedCopies=100 expectedOut=800 output=800 PASS=true`；两次基础王水仍为 `output=8 PASS=true`，大型基础仍为 `output=32 PASS=true`，无新增崩溃/模型错误。测试后已从第二个实例移除临时 `useless_mod` 与测试世界。

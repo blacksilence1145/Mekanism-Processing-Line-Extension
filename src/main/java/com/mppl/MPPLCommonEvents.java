@@ -81,6 +81,10 @@ public final class MPPLCommonEvents {
     private static BlockPos guiTestPos6;
     private static BlockPos guiTestPos7;
     private static BlockPos asyncPos;
+    private static BlockPos asyncSpeedPos;
+    private static int asyncSpeedCopies = -1;
+    private static long asyncSpeedExpectedOutput = -1L;
+    private static long asyncSpeedObservedCopies = -1L;
     private static BlockPos guiTestPos8;
 
     // ---- 1.2.0 new-feature probes ----
@@ -1215,6 +1219,22 @@ public final class MPPLCommonEvents {
                 MPPLMod.LOGGER.warn("[selftest] async placement failed: {}", error.toString());
             }
 
+            // 满速度异步工厂：验证速度倍率被换算成批量份数，而不是被固定 4 进程/依赖层拖住。
+            try {
+                asyncSpeedPos = testPos.offset(44, 0, 0);
+                testLevel.setBlockAndUpdate(asyncSpeedPos,
+                        MPPLRegistration.CHEMICAL_ASYNC.get().defaultBlockState());
+                if (seedAsyncSpeedProbe(asyncSpeedPos)) {
+                    MPPLMod.LOGGER.info(
+                            "[selftest] async speed seeded at {} target=aqua_regia copies={} expectedOut={}",
+                            asyncSpeedPos, asyncSpeedCopies, asyncSpeedExpectedOutput);
+                } else {
+                    MPPLMod.LOGGER.warn("[selftest] async speed seed failed at {}", asyncSpeedPos);
+                }
+            } catch (Throwable error) {
+                MPPLMod.LOGGER.warn("[selftest] async speed placement failed: {}", error.toString());
+            }
+
             // 高能反应工厂（基础）
             try {
                 if (MPPLRegistration.FACTORY_MACHINES.get(com.mppl.content.FactorySeries.STELLARATOR) == null) {
@@ -1708,6 +1728,10 @@ public final class MPPLCommonEvents {
                 || testTicks == 16 || testTicks == 32)) {
             logAsyncRuntimeSnapshot(testTicks);
         }
+        if (asyncSpeedPos != null && (testTicks == 2 || testTicks == 4 || testTicks == 8
+                || testTicks == 16 || testTicks == 32)) {
+            logAsyncSpeedRuntimeSnapshot(testTicks);
+        }
         // 新工厂的储能较短（再处理工厂 = 并行数 × 40000 J）：自检期间每 tick 补满能量，模拟外部持续供电
         if (testTicks < CHECK_AT_TICK) {
             for (BlockPos pos : new BlockPos[]{highEnergyPos, plasmaFactoryPos, reprocessingPos, stackProbePos,
@@ -1718,6 +1742,10 @@ public final class MPPLCommonEvents {
             }
             if (asyncPos != null && testLevel.getBlockEntity(asyncPos) instanceof TileEntityChemicalAsyncProcessor asyncTile) {
                 asyncTile.getEnergyContainer().setEnergy(asyncTile.getEnergyContainer().getMaxEnergy());
+            }
+            if (asyncSpeedPos != null
+                    && testLevel.getBlockEntity(asyncSpeedPos) instanceof TileEntityChemicalAsyncProcessor speedTile) {
+                speedTile.getEnergyContainer().setEnergy(speedTile.getEnergyContainer().getMaxEnergy());
             }
             if (integratedPos != null && testLevel.getBlockEntity(integratedPos)
                     instanceof com.mppl.content.tile.TileEntityIntegratedOreProcessor integratedTile) {
@@ -1748,6 +1776,7 @@ public final class MPPLCommonEvents {
             return;
         }
         logAsyncMachineResult();
+        logAsyncSpeedResult();
         log120MachineResults();
         logIntegratedMachineResult();
         if (integratedPos != null) {
@@ -2132,7 +2161,7 @@ public final class MPPLCommonEvents {
     /** 自检结束（含客户端 GUI 窗口）后清理测试方块 */    private static void cleanup() {
         for (BlockPos pos : new BlockPos[]{testPos, ionizerPos, stellaratorPos, highEnergyPos, plasmaFactoryPos, reprocessingPos, mekeFactoryPos, stackProbePos,
                 redstonePos, sortingPos, guiTestPos, guiTestPos2, guiTestPos3, guiTestPos4, guiTestPos5,
-                guiTestPos6, guiTestPos7, asyncPos, guiTestPos8, guiTestPos9, guiTestPos10,
+                guiTestPos6, guiTestPos7, asyncPos, asyncSpeedPos, guiTestPos8, guiTestPos9, guiTestPos10,
                 grinderPos, grindingFactoryPos, extraTankProbePos}) {
             if (pos != null) {
                 testLevel.removeBlock(pos, false);
@@ -2165,6 +2194,10 @@ public final class MPPLCommonEvents {
         guiTestPos6 = null;
         guiTestPos7 = null;
         asyncPos = null;
+        asyncSpeedPos = null;
+        asyncSpeedCopies = -1;
+        asyncSpeedExpectedOutput = -1L;
+        asyncSpeedObservedCopies = -1L;
         guiTestPos8 = null;
         guiTestPos9 = null;
         guiTestPos10 = null;
@@ -2947,6 +2980,92 @@ public final class MPPLCommonEvents {
         return true;
     }
 
+    /**
+     * 满速度探针：给小型异步工厂装当前环境允许的全部速度升级，按速度倍率灌入对应份数的叶子，
+     * 例如标准 10× 时灌 10 批王水原料，预期一批产出 80 mB。
+     */
+    private static boolean seedAsyncSpeedProbe(BlockPos pos) {
+        if (testLevel == null || !(testLevel.getBlockEntity(pos) instanceof TileEntityChemicalAsyncProcessor machine)) {
+            return false;
+        }
+        Chemical aqua = aquaChemical();
+        if (aqua == null || aqua.isEmptyType()) {
+            return false;
+        }
+        if (!machine.getComponent().supports(mekanism.api.Upgrade.SPEED)) {
+            return false;
+        }
+        machine.getComponent().addUpgrades(mekanism.api.Upgrade.SPEED,
+                mekanism.api.Upgrade.SPEED.getMax());
+        machine.recalculateUpgrades(mekanism.api.Upgrade.SPEED);
+        int copies = machine.getSpeedBatchCopies();
+        if (!machine.setTarget(aqua)) {
+            return false;
+        }
+        com.mppl.recipe.async.AsyncVariant variant = machine.getSelectedVariant();
+        if (variant == null || variant.plans().isEmpty() || machine.getOutputTank() == null) {
+            return false;
+        }
+        com.mppl.recipe.async.AsyncPlan plan = variant.plans().get(0);
+        if (plan.batchOutput() <= 0L) {
+            return false;
+        }
+        copies = (int) Math.min(copies,
+                machine.getOutputTank().getCapacity() / plan.batchOutput());
+        for (var entry : plan.leaves().entrySet()) {
+            int inputIndex = variant.inputChemicals().indexOf(entry.getKey());
+            if (inputIndex < 0 || inputIndex >= TileEntityChemicalAsyncProcessor.INPUT_TANKS) {
+                return false;
+            }
+            var tank = machine.getInputTank(inputIndex);
+            if (tank == null) {
+                return false;
+            }
+            copies = (int) Math.min(copies, tank.getCapacity() / entry.getValue());
+        }
+        if (copies < 2) {
+            MPPLMod.LOGGER.warn("[selftest] async speed batch copies too small: {}", copies);
+            return false;
+        }
+        for (var entry : plan.leaves().entrySet()) {
+            int inputIndex = variant.inputChemicals().indexOf(entry.getKey());
+            var tank = machine.getInputTank(inputIndex);
+            long amount;
+            try {
+                amount = Math.multiplyExact(entry.getValue(), (long) copies);
+            } catch (ArithmeticException overflow) {
+                return false;
+            }
+            if (amount > tank.getCapacity()) {
+                return false;
+            }
+            tank.setStack(new ChemicalStack(entry.getKey(), amount));
+        }
+        long expected;
+        try {
+            expected = Math.multiplyExact(plan.batchOutput(), (long) copies);
+        } catch (ArithmeticException overflow) {
+            return false;
+        }
+        machine.getEnergyContainer().setEnergy(machine.getEnergyContainer().getMaxEnergy());
+        asyncSpeedCopies = copies;
+        asyncSpeedExpectedOutput = expected;
+        return true;
+    }
+
+    private static void logAsyncSpeedRuntimeSnapshot(int tick) {
+        if (testLevel == null || asyncSpeedPos == null
+                || !(testLevel.getBlockEntity(asyncSpeedPos) instanceof TileEntityChemicalAsyncProcessor machine)) {
+            return;
+        }
+        long copies = machine.getBatchCopies();
+        if (copies > asyncSpeedObservedCopies) {
+            asyncSpeedObservedCopies = copies;
+        }
+        MPPLMod.LOGGER.info("[selftest] async speed runtime tick={} copies={} speedBatchTarget={}",
+                tick, copies, machine.getSpeedBatchCopies());
+    }
+
     private static void logAsyncRuntimeSnapshot(int tick) {
         if (testLevel == null || asyncPos == null
                 || !(testLevel.getBlockEntity(asyncPos) instanceof TileEntityChemicalAsyncProcessor machine)) {
@@ -3096,6 +3215,26 @@ public final class MPPLCommonEvents {
         } catch (Throwable error) {
             MPPLMod.LOGGER.warn("[selftest] 120 machine result probe failed: {}", error.toString(), error);
         }
+    }
+
+    private static void logAsyncSpeedResult() {
+        if (asyncSpeedPos == null) {
+            return;
+        }
+        if (!(testLevel.getBlockEntity(asyncSpeedPos) instanceof TileEntityChemicalAsyncProcessor machine)) {
+            MPPLMod.LOGGER.warn("[selftest] async speed tile missing");
+            return;
+        }
+        Chemical aqua = aquaChemical();
+        ChemicalStack output = machine.getOutputTank() == null
+                ? ChemicalStack.EMPTY : machine.getOutputTank().getStack();
+        boolean pass = aqua != null && !output.isEmpty() && output.getChemical() == aqua
+                && asyncSpeedExpectedOutput > 0L && output.getAmount() == asyncSpeedExpectedOutput;
+        boolean observedCopies = asyncSpeedObservedCopies >= asyncSpeedCopies;
+        MPPLMod.LOGGER.info(
+                "[selftest] async speed copies={} observedCopies={} expectedOut={} output={} speedBatchTarget={} PASS={}",
+                asyncSpeedCopies, asyncSpeedObservedCopies, asyncSpeedExpectedOutput, output,
+                machine.getSpeedBatchCopies(), pass && observedCopies);
     }
 
     private static void logAsyncMachineResult() {

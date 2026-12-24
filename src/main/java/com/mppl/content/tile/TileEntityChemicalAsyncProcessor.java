@@ -31,6 +31,7 @@ import mekanism.common.capabilities.holder.slot.IInventorySlotHolder;
 import mekanism.common.capabilities.holder.slot.InventorySlotHelper;
 import mekanism.common.inventory.container.MekanismContainer;
 import mekanism.common.inventory.container.sync.SyncableInt;
+import mekanism.common.inventory.container.sync.SyncableLong;
 import mekanism.common.inventory.container.sync.chemical.SyncableChemicalStack;
 import mekanism.common.inventory.slot.EnergyInventorySlot;
 import mekanism.common.lib.transmitter.TransmissionType;
@@ -85,7 +86,11 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
     private static final String NBT_WORKER_NODES = "AsyncWorkerNodes";
     private static final String NBT_WORKER_PROGRESS = "AsyncWorkerProgress";
     private static final String NBT_INTERMEDIATE_PREFIX = "AsyncIntermediateTank";
-    private static final int MAX_OPERATIONS_PER_WORKER_TICK = 64;
+    private static final String NBT_BATCH_COPIES = "AsyncBatchCopies";
+    /** 与速度倍率一致的单 tick 操作上限；需覆盖 useless_mod 等提高速度上限的环境。 */
+    private static final int MAX_OPERATIONS_PER_WORKER_TICK = 4096;
+    /** 一次作业最多按速度倍率合并的基准批次数。 */
+    private static final int MAX_BATCH_COPIES = 4096;
 
     private IChemicalTank[] inputTanks;
     /** 内部中间体罐：不进入 capability holder，外部管道看不到。 */
@@ -107,6 +112,8 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
     private double[] workerProgress;
     private long[] intermediateReserved;
     private long targetReserved;
+    /** 当前作业合并的基准批次数；客户端通过容器同步用于进程面板显示。 */
+    private long batchCopies = 1L;
 
     /** 上一次看到的重载代数；初始为 -1，首个 tick 只记录不切换。 */
     private long lastSeenReloadGeneration = -1;
@@ -361,6 +368,7 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         }
         activePlanId = null;
         remainingOperations = null;
+        batchCopies = 1L;
         Arrays.fill(workerNodes, -1);
         Arrays.fill(workerProgress, 0.0);
         Arrays.fill(intermediateReserved, 0L);
@@ -402,9 +410,11 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         if (!intermediateTanksEmpty()) {
             return false;
         }
+        long desiredCopies = getSpeedBatchCopies();
         for (AsyncPlan plan : variant.plans()) {
-            if (canStartPlan(variant, plan)) {
-                beginJob(plan);
+            long copies = startCopiesForPlan(variant, plan, desiredCopies);
+            if (copies > 0L) {
+                beginJob(plan, copies);
                 return true;
             }
         }
@@ -420,45 +430,91 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         return true;
     }
 
-    private boolean canStartPlan(AsyncVariant variant, AsyncPlan plan) {
-        if (plan == null || plan.steps().isEmpty()) {
-            return false;
+    /**
+     * 速度升级（以及大型工厂倍率）不仅加快每个操作，还会把一次作业按该倍率合并成更多基准批。
+     * 例如王水全展开的基础批是 8 mB；满速度时按 10 批合并，达到 80 mB 的一批。
+     * 这避免高速度下固定 4 个进程在层与层之间等待，使速度升级真正转化为吞吐。
+     */
+    public int getSpeedBatchCopies() {
+        int baseTicks = Math.max(1, MPPLConfig.CHEMICAL_ASYNC_TICKS_PER_OPERATION.get());
+        double factor = operationSpeed() * baseTicks;
+        if (!(factor > 1.0D)) {
+            return 1;
         }
-        // 输出罐必须能容纳整批目标产物。
-        if (!outputTank.insert(new ChemicalStack(plan.target(), plan.batchOutput()),
-                Action.SIMULATE, AutomationType.INTERNAL).isEmpty()) {
-            return false;
+        if (!Double.isFinite(factor) || factor >= MAX_BATCH_COPIES) {
+            return MAX_BATCH_COPIES;
         }
-        // 叶子原料全部到位，且每个节点的输入/输出都能找到对应罐。标签叶子的候选任一都算到位。
-        for (var entry : plan.leaves().entrySet()) {
-            IChemicalTank tank = inputTankFor(variant, entry.getKey());
-            if (!hasChemical(variant, tank, entry.getKey(), entry.getValue())) {
-                return false;
-            }
+        return (int) Math.max(1L, (long) Math.ceil(factor - 1.0E-9));
+    }
+
+    /**
+     * 计算当前资源条件下能一次启动的基础批次份数；0 表示不能启动。
+     * 输入资源不足时自动缩小批量，不会让机器等待凑满速度倍率。
+     */
+    private long startCopiesForPlan(AsyncVariant variant, AsyncPlan plan, long desiredCopies) {
+        if (plan == null || plan.steps().isEmpty() || plan.batchOutput() <= 0L) {
+            return 0L;
         }
         for (AsyncStep step : plan.steps()) {
             if (step.output() != plan.target()) {
                 int index = variant.intermediateChemicals().indexOf(step.output());
                 if (index < 0 || index >= intermediateTanks.length) {
-                    return false;
+                    return 0L;
                 }
                 IChemicalTank tank = intermediateTanks[index];
                 if (tank == null || step.outputAmount() > tank.getCapacity()) {
-                    return false;
+                    return 0L;
                 }
             }
             if (tankForInput(variant, step.left()) == null || tankForInput(variant, step.right()) == null) {
-                return false;
+                return 0L;
             }
         }
-        return true;
+
+        long copies = Math.max(1L, Math.min(MAX_BATCH_COPIES, desiredCopies));
+        long maxByOperations = Long.MAX_VALUE;
+        for (AsyncStep step : plan.steps()) {
+            if (step.operations() > 0L) {
+                maxByOperations = Math.min(maxByOperations, Long.MAX_VALUE / step.operations());
+            }
+        }
+        copies = Math.min(copies, maxByOperations);
+
+        long freeOutput = 0L;
+        if (outputTank != null) {
+            ChemicalStack outputStack = outputTank.getStack();
+            if (outputStack.isEmpty() || outputStack.getChemical() == plan.target()) {
+                freeOutput = outputTank.getCapacity() - (outputStack.isEmpty() ? 0L : outputStack.getAmount());
+            }
+        }
+        copies = Math.min(copies, freeOutput / plan.batchOutput());
+        if (copies <= 0L) {
+            return 0L;
+        }
+
+        for (var entry : plan.leaves().entrySet()) {
+            IChemicalTank tank = inputTankFor(variant, entry.getKey());
+            if (tank == null) {
+                return 0L;
+            }
+            long available = availableChemical(variant, tank, entry.getKey());
+            if (available < entry.getValue()) {
+                return 0L;
+            }
+            copies = Math.min(copies, available / entry.getValue());
+            if (copies <= 0L) {
+                return 0L;
+            }
+        }
+        return copies;
     }
 
-    private void beginJob(AsyncPlan plan) {
+    private void beginJob(AsyncPlan plan, long copies) {
         activePlanId = plan.planId();
+        batchCopies = copies;
         remainingOperations = new long[plan.steps().size()];
         for (int i = 0; i < remainingOperations.length; i++) {
-            remainingOperations[i] = plan.steps().get(i).operations();
+            remainingOperations[i] = Math.multiplyExact(plan.steps().get(i).operations(), copies);
         }
         Arrays.fill(workerNodes, -1);
         Arrays.fill(workerProgress, 0.0);
@@ -551,10 +607,11 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
     protected double operationSpeed() {
         int baseTicks = Math.max(1, MPPLConfig.CHEMICAL_ASYNC_TICKS_PER_OPERATION.get());
         double seconds = MekanismUtils.getTicksD(this, baseTicks);
-        if (seconds <= 0.0) {
+        if (!(seconds > 0.0) || !Double.isFinite(seconds)) {
             return 1.0;
         }
-        return Math.min(64.0, 1.0 / seconds);
+        double speed = 1.0 / seconds;
+        return Double.isFinite(speed) && speed > 0.0 ? speed : 1.0;
     }
 
     private boolean advanceWorker(int worker, AsyncPlan plan, double speed) {
@@ -725,6 +782,7 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         }
         activePlanId = null;
         remainingOperations = null;
+        batchCopies = 1L;
         Arrays.fill(workerNodes, -1);
         Arrays.fill(workerProgress, 0.0);
         Arrays.fill(intermediateReserved, 0L);
@@ -770,16 +828,19 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
      */
     private static boolean hasChemical(AsyncVariant variant, IChemicalTank tank,
                                        Chemical required, long amount) {
-        if (variant == null || tank == null || tank.getStack().isEmpty()
-                || tank.getStack().getAmount() < amount) {
-            return false;
+        return availableChemical(variant, tank, required) >= amount;
+    }
+
+    /** 罐内当前化学品若是该输入（或中间体）的合法候选，返回其实际存量。 */
+    private static long availableChemical(AsyncVariant variant, IChemicalTank tank, Chemical required) {
+        if (variant == null || tank == null || tank.getStack().isEmpty()) {
+            return 0L;
         }
         Chemical held = tank.getStack().getChemical();
-        boolean intermediate = variant.intermediateChemicals().contains(required);
-        if (intermediate) {
-            return held == required;
+        if (variant.intermediateChemicals().contains(required)) {
+            return held == required ? tank.getStack().getAmount() : 0L;
         }
-        return variant.inputCandidates(required).contains(held);
+        return variant.inputCandidates(required).contains(held) ? tank.getStack().getAmount() : 0L;
     }
 
     private static boolean inputTankAccepts(AsyncVariant variant, int index, Chemical chemical) {
@@ -860,6 +921,15 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
 
     public int getWorkerCount() {
         return WORKER_COUNT;
+    }
+
+    /** 当前作业合并的基准批次数（无作业时为 1）。 */
+    public long getBatchCopies() {
+        return batchCopies;
+    }
+
+    public void applySyncedBatchCopies(long copies) {
+        this.batchCopies = Math.max(1L, copies);
     }
 
     public Chemical getTargetChemical() {
@@ -1005,6 +1075,7 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         // 目标必须先于变体索引同步，客户端才能正确解析当前变体。
         container.track(SyncableChemicalStack.create(this::getTargetStack, this::applySyncedTarget));
         container.track(SyncableInt.create(this::getSelectedVariantIndexForSync, this::applySyncedVariantIndex));
+        container.track(SyncableLong.create(this::getBatchCopies, this::applySyncedBatchCopies));
         for (int i = 0; i < intermediateTanks.length; i++) {
             final int index = i;
             container.track(SyncableChemicalStack.create(() -> getIntermediateStack(index),
@@ -1032,6 +1103,7 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         }
         if (activePlanId != null) {
             tag.putString(NBT_ACTIVE_PLAN, activePlanId);
+            tag.putLong(NBT_BATCH_COPIES, batchCopies);
         }
         if (remainingOperations != null) {
             tag.putLongArray(NBT_REMAINING, remainingOperations);
@@ -1065,6 +1137,7 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         String variant = tag.getString(NBT_VARIANT);
         this.selectedVariantId = variant.isEmpty() ? null : variant;
         this.activePlanId = tag.getString(NBT_ACTIVE_PLAN).isEmpty() ? null : tag.getString(NBT_ACTIVE_PLAN);
+        this.batchCopies = activePlanId == null ? 1L : Math.max(1L, tag.getLong(NBT_BATCH_COPIES));
 
         long[] remaining = tag.getLongArray(NBT_REMAINING);
         this.remainingOperations = remaining.length == 0 ? null : remaining;

@@ -27,7 +27,7 @@ public class MPPLLanguageProvider extends LanguageProvider {
         add("jei." + MPPLRegistration.MODID + ".cracking", chinese ? "高能反应" : "High-Energy Reaction");
         add("jei." + MPPLRegistration.MODID + ".chemical_async", chinese ? "化学品异步处理" : "Chemical Async Processing");
         add("jei." + MPPLRegistration.MODID + ".chemical_async.plan_info",
-                chinese ? "每批 %s mB · %s 次操作 · %s 层" : "%s mB / batch · %s operations · %s levels");
+                chinese ? "基础每批 %s mB · %s 次操作 · %s 层" : "%s mB / base batch · %s operations · %s levels");
         add("jei." + MPPLRegistration.MODID + ".chemical_async.leaf_count",
                 chinese ? "原料 %s 种 · 配方节点 %s 个" : "%s leaf chemicals · %s recipe nodes");
 
@@ -183,7 +183,7 @@ public class MPPLLanguageProvider extends LanguageProvider {
         add("gui." + MPPLRegistration.MODID + ".chemical_async.no_targets",
                 chinese ? "没有可生产的目标" : "No producible targets");
         add("gui." + MPPLRegistration.MODID + ".chemical_async.plan_info",
-                chinese ? "%s mB · %s 次操作" : "%s mB · %s ops");
+                chinese ? "基础每批 %s mB · %s 次操作" : "%s mB / base batch · %s ops");
         add("gui." + MPPLRegistration.MODID + ".chemical_async.select_short",
                 chinese ? "目标" : "Target");
         add("gui." + MPPLRegistration.MODID + ".chemical_async.no_target",
@@ -213,7 +213,7 @@ public class MPPLLanguageProvider extends LanguageProvider {
         add("gui." + MPPLRegistration.MODID + ".chemical_async.worker_waiting",
                 chinese ? "等待" : "Waiting");
         add("gui." + MPPLRegistration.MODID + ".chemical_async.process_summary",
-                chinese ? "进程 %s/%s" : "Processes %s/%s");
+                chinese ? "进程 %s/%s · 批量×%s" : "Processes %s/%s · batch x%s");
         add("gui." + MPPLRegistration.MODID + ".integrated.machines",
                 chinese ? "机器" : "Machines");
         add("gui." + MPPLRegistration.MODID + ".integrated.back",
@@ -295,9 +295,9 @@ public class MPPLLanguageProvider extends LanguageProvider {
                 chinese ? "大型化学品异步处理工厂输出罐容量，默认 10000000 mB（对齐 MekMM 大型化学灌注器输出罐）"
                         : "Output tank capacity of the large chemical async factory; default 10000000 mB (matches MekMM's Large Chemical Infuser output tank)");
         addConfig("machines.largeChemicalAsyncSpeedMultiplier",
-                chinese ? "大型异步工厂处理速度倍率" : "Large Chemical Async Factory Speed Multiplier",
-                chinese ? "相对小型异步处理工厂的处理速度倍率，默认 4.0（参考 MekMM 大型化学灌注器无速度升级时相对小型机的 4 倍处理量）；速度升级会继续乘算"
-                        : "Processing speed multiplier relative to the small async factory; default 4.0 (matches MekMM's Large Chemical Infuser being 4x its small machine before speed upgrades); speed upgrades multiply on top");
+                chinese ? "大型异步工厂处理倍率" : "Large Chemical Async Factory Processing Multiplier",
+                chinese ? "相对小型异步处理工厂的处理倍率，默认 4.0（参考 MekMM 大型化学灌注器无速度升级时相对小型机的 4 倍处理量）；速度升级会继续乘算，并决定一次作业合并的基础批数"
+                        : "Processing multiplier relative to the small async factory; default 4.0 (matches MekMM's Large Chemical Infuser being 4x its small machine before speed upgrades); speed upgrades multiply on top and the multiplier also determines merged base batches per job");
         addConfig("machines.integratedOreProcessingUsage",
                 chinese ? "集成矿物处理系统能耗 (J/t)" : "Integrated Ore Processing System Usage (J/t)",
                 chinese ? "固定基础能耗，默认 15000 J/t；本机升级按 Mekanism 标准作用"

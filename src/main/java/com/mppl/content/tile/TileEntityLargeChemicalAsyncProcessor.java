@@ -57,7 +57,7 @@ public class TileEntityLargeChemicalAsyncProcessor extends TileEntityChemicalAsy
      */
     @Override
     protected double operationSpeed() {
-        return Math.min(64.0, super.operationSpeed() * MPPLConfig.largeChemicalAsyncSpeedMultiplier());
+        return super.operationSpeed() * MPPLConfig.largeChemicalAsyncSpeedMultiplier();
     }
 
     @Override
