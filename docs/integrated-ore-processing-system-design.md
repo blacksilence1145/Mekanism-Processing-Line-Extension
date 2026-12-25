@@ -492,3 +492,62 @@ GUI 建议采用与异步处理工厂类似的“主界面 + 流程页”结构�
   - `TileEntityIntegratedOreProcessor#getChemicalTanks(null)` 仅对空方向把内部 `DisplayTanks.Chemical` 换成 `ChemicalDrainOnly`（`extract` 委托真实罐、`insert` 仍拒绝），使玩家滴管可吸出卡住的等离子体/浆液；带方向的外壳侧配置仍只暴露 6 个外部化学品罐，内部缓存不在其中。
   - WSQbeta 自检：`externalIndex3=true dropperView=true internalIndex7Extract=true insertBlocked=true sideExposed=false ... PASS=true`；内部 `DisplayTanks` 的只读/同步测试仍通过。
 - **验证**：WSQbeta 全模组包自检通过，21 个 client GUI probe 全部打开/关闭成功，probe20 生成四张新布局截图（`mppl-probe20{,-gray,-scrolled,-machines}`，位于实例 `screenshots/`），无新增崩溃/模型贴图错误；最终 jar 2,653,489 B，SHA-256 `9697DBC695CC8FD38F8AC4729B8243DDCA380A480F8A8DF3B17E17A695E1E00E`；已部署 WSQbeta 与第二实例（两处哈希一致）；**未 push**。
+
+## 24. 1.0.0-release 待实施：主动下单定位、原生速度公式与处理模块物品（2026-12-25 设计）
+
+> 状态：仅设计/交接，**尚未实现**。当前代码仍为 `e073f5a`，jar 仍是 2,653,489 B；版本保持 `1.0.0-release`，不 bump，不 push。
+
+### 24.1 定位与本次范围（2026-12-25 用户确认）
+
+- 一体机的定位改为**主动下单/小批量处理机**，而不是持续吞吐的被动产线。用户会用每阶段只放一台同样模块的小批量产线做对照；少量原矿的主动下单应接近秒处理。需要持续吞吐时，实际产线会自行堆上游机器。
+- 因此本次**不做**：
+  - 每阶段多模块槽/多机并行倍率；
+  - 持续吞吐、端口吞吐与端口背压的对齐；
+  - 能耗与实际产线对齐；
+  - 第 0 步分阶段吞吐对照审计（用户明确跳过，实现后直接验收速度公式结果）。
+- 本次只做：
+  1. 按模块原始工厂的原生速度公式修正一体机阶段速度（核心是第 6 步洗涤的 `2^速度` 模型）；
+  2. 用新的**处理模块物品**替换模块槽中的工厂方块，并让模块直接决定基础并行数；
+  3. 保留现有单机/反质子合成器方块在对应模块槽的可放置性。
+- 验收目标从“持续等效整条产线”改为：**相同模块、相同速度等级、一个小批量订单时，每个阶段不应慢于对应单机，尤其第 6 步洗涤不得继续成为堵点**。
+
+### 24.2 速度公式（待实现）
+
+- 一体机自己的速度升级等级 `n` 继续作为全局速度等级；新的模块物品没有升级/能量/内部升级组件。
+- 基础并行来自模块物品的 `processes`，不再从工厂方块/Tier/`ExtractingTier` 推算。集成机现有全局并行（堆叠/`STACK`）升级若安装，继续作为其上乘的并行倍数。
+- 定义模块速度档案（`IntegratedSpeedProfile`）：
+  - `GENERIC`：沿用原生机器的 tick 模型（`MekanismUtils.getTicks`/`operationsPerTick`）。用于阶段 1、2、3、4、5、7、8、9、10，包括自建三线工厂、MekMM/EMExtras 通用工厂、大型/小型反质子合成器。现有通用公式已与单机通用模型一致；本次不改成 `2^n`。
+  - `WASHING_2N`：用于阶段 6 的所有洗涤来源（无限多元/高级洗涤工厂、单个化学洗涤机）。Mekanism 洗涤配方没有时长，单个洗涤机和 EMExtras/MekMM 化学→化学高级工厂都用 `requiredTicks=1`、`baselineMaxOperations = 2^速度升级数`。一体机应按 `每 tick 操作数 = 模块 processes × 2^n × 现有集成机堆叠倍数`，`requiredTicks = 1`，一次操作仍是 1 mB 脏浆液 + 5 mB 水 → 1 mB 纯净浆液。
+    - 当前 WSQ 机器：p18、16 级速度 → 名义 `18 × 2^16 = 1,179,648 mB/t`；不再被全局 `getTicks` 在 1 tick 处截断为 18 mB/t。
+  - 若将来新增某类原生工厂使用其他速度公式，由模块的 speed profile 指定；不要把所有阶段粗暴统一成 `2^n`。
+- 实现要点：
+  - 用“阶段速度档案 + 周期 tick 数”替代当前单一 `requiredTicks`/全局 ticks 对洗涤的硬套；
+  - `stageBatch` 仍受可用物品、化学品、水、输出容量、整数上限约束；
+  - 模块更换、速度/堆叠升级变化时必须使缓存的 `stageBatch` 失效；
+  - 不对能耗、端口持续吞吐做额外改动；creative 现有行为保留；
+  - 不运行第 0 步独立对照台；实现后直接用 WSQ 的当前 p18 + 16 级速度环境验证第 6 步不再满仓，并自检 `WASHING_2N` 的批量/速度结果。
+
+### 24.3 处理模块物品（待实现）
+
+- **模块槽中的工厂方块改为新模块物品**；同一 `stage` 仍只接受一个模块槽位，不增加槽位。非工厂来源（单个洗涤机/溶解室/结晶器/压射室/提纯室/粉碎机、红石等离子化器、仿星器、浸出室、小型/大型反质子合成器）**继续以原方块物品形式接受**；本次不把它们也强制模块化。工厂方块不再允许作为模块放入（保留单机方块的兼容）。
+- 新注册模块物品，一对一对应当前所有被接受的**工厂**：
+  - 自建三线：各级 `plasma_ionizing`、`cracking`、`leaching` 工厂；
+  - 外部工厂族：各级 `dissolving`、`washing`、`crystallizing`、`injecting`、`purifying`、`crushing` 工厂；
+  - ID 建议使用逻辑名 `<tier>_<type>_module`（例如 `basic_washing_module`、`infinite_multiversal_washing_module`）；同一 tier/type 若未来出现不同来源且并行数不同，可另注册带来源限定的模块，不在模块系统内强制依赖 `ExtractingTier`。
+- 新增独立模块注册/规格系统，不依赖 `ExtractingTier` 或工厂方块类：
+  - `IntegratedModuleSpec` 至少包含：逻辑 id、适用阶段、`processes`（基础并行）、`speedProfile`、显示名/颜色；物品实现可作为迁移映射的 `legacyFactoryIds`。
+  - 基础模块的 `processes` 对应当前工厂等级的进程数；之后注册的模块可以任意指定 `processes`，不需要存在对应工厂方块。
+  - 模块物品只是物品，不带升级、能量、槽位、存储或方块实体；不能作为方块放置。
+  - 集成机的 `validModule`、`baseParallelForModule` 及选择/速度逻辑改为读取模块规格；阶段 6 的模块规格为 `WASHING_2N`。
+- **旧存档迁移**：旧一体机模块槽中原本接受的工厂方块（例如 `emextras:infinite_multiversal_washing_factory`）在读取/首 tick 时原位转换为对应模块物品；目标选择、内部缓存、能量、流体、化学品、输出槽状态不变。旧工厂方块物品自带的升级/能量本来就不参与一体机（新模块也没有这些组件），转换不返还方块；非工厂单机方块保持原样。无法映射的未知物品保持原槽并记录警告，不静默丢弃。
+- **获取方式仍未定**（下一会话需与用户确认）：新模块需要合成/转换来源，当前设计不指定配方；可选方案是“对应工厂方块 → 对应模块”的无序转换，或单独配方/仅创造模式。模块加入创造栏、模型/中英文名、工具提示（阶段、基础并行、速度档案）也随实现补齐。
+
+### 24.4 下一会话实现清单与验收
+
+- 文件范围：`MPPLRegistration`/新模块物品与注册、`TileEntityIntegratedOreProcessor` 的模块校验/并行/速度档案/旧存档迁移、`IntegratedOrePlan` 的洗涤基准、`MPPLCommonEvents` 的模块验收与洗涤吞吐自检、datagen（物品模型/语言/创造栏/可选配方）、README 与本文档。
+- 验收：
+  - WSQbeta 当前机器迁移后模块槽显示新模块；旧的 p18 无限多元洗涤模块用 `WASHING_2N`，16 级速度下污浊罐不再长期满仓；
+  - 新注册一个任意 `processes` 的测试模块，确认一体机 base parallel 直接读取该值，不依赖 `ExtractingTier`/工厂方块；
+  - 阶段 1/3/4、5、7-10 的通用速度行为不被改成 `2^n`；
+  - 不测能耗/端口持续吞吐；无新增崩溃/模型语言缺失；
+  - 不 bump 版本、不 push，最终构建/推送等用户验收后另行处理。
