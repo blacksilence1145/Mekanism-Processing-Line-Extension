@@ -309,7 +309,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
 
         this.oreInputSlot = IntegratedSlot.of(ORE_LIMIT,
                 (stack, automation) -> automation == AutomationType.INTERNAL
-                        || (automation == AutomationType.MANUAL && !isMachineLocked()),
+                        || automation == AutomationType.MANUAL,
                 (stack, automation) -> canAcceptEntryItem(stack),
                 stack -> true,
                 listener, ORE_INPUT_X, ORE_INPUT_Y, ContainerSlotType.INPUT);
@@ -1170,6 +1170,21 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         return ItemStack.EMPTY;
     }
 
+    /**
+     * 一次操作实际消耗的化学品数量。链条内部的等离子体、污浊浆液、纯净浆液是
+     * 严格按比例传递的中间体，必须按配方原量传递；速度/化学品升级只缩放外部试剂。
+     */
+    private long chemicalInputNeed(IntegratedOrePlan.StagePlan stagePlan) {
+        long base = stagePlan.chemicalInputAmount();
+        if (base <= 0L) {
+            return 0L;
+        }
+        if (stagePlan.chemicalSource() == IntegratedOrePlan.ChemicalSource.PREVIOUS_CHEMICAL) {
+            return base;
+        }
+        return MPPLUpgradeHelper.chemicalUsagePerOperation(this, base);
+    }
+
     private int chooseBatch(int stage, IntegratedOrePlan.StagePlan stagePlan) {
         long parallel = saturatingMultiply(baseParallel(stage), stackParallelFactor());
         if (speedProfileForStage(stage) == IntegratedSpeedProfile.WASHING_2N) {
@@ -1203,8 +1218,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
             if (tank == null || tank.getStack().getChemical() != stagePlan.chemicalInput().getChemical()) {
                 return 0;
             }
-            long need = MPPLUpgradeHelper.chemicalUsagePerOperation(this,
-                    stagePlan.chemicalInputAmount());
+            long need = chemicalInputNeed(stagePlan);
             if (need <= 0) {
                 return 0;
             }
@@ -1371,11 +1385,17 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
     }
 
     private void completeBatch(int stage, IntegratedOrePlan.StagePlan stagePlan, int batch) {
-        consumeItem(stagePlan, batch);
-        consumeChemical(stagePlan, batch);
-        consumeFluid(stagePlan, batch);
-        produceItem(stagePlan, batch);
-        produceChemical(stagePlan, batch);
+        // 批次在开始时只做了预选；完成前按当前库存/输出容量重新校验，输入曾被抽走
+        // 或容量变小时按实际可执行量缩小，绝不按原 batch 凭空产出。
+        int actualBatch = Math.min(batch, chooseBatch(stage, stagePlan));
+        if (actualBatch <= 0) {
+            return;
+        }
+        consumeItem(stagePlan, actualBatch);
+        consumeChemical(stagePlan, actualBatch);
+        consumeFluid(stagePlan, actualBatch);
+        produceItem(stagePlan, actualBatch);
+        produceChemical(stagePlan, actualBatch);
     }
 
     private void consumeItem(IntegratedOrePlan.StagePlan stagePlan, int batch) {
@@ -1393,7 +1413,9 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
             default -> null;
         };
         if (slot != null) {
-            slot.extractItem((int) Math.min(Integer.MAX_VALUE, amount), Action.EXECUTE, AutomationType.INTERNAL);
+            // 不能使用普通 extractItem：它会把单次抽取量压到物品 maxStack（通常64），
+            // 而集成机一次 batch 可能远大于64。
+            slot.extractInternal(amount, Action.EXECUTE, AutomationType.INTERNAL);
         }
     }
 
@@ -1405,8 +1427,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         if (tank == null) {
             return;
         }
-        long amount = Math.multiplyExact(MPPLUpgradeHelper.chemicalUsagePerOperation(this,
-                stagePlan.chemicalInputAmount()), batch);
+        long amount = Math.multiplyExact(chemicalInputNeed(stagePlan), batch);
         if (amount > 0) {
             tank.extract(amount, Action.EXECUTE, AutomationType.INTERNAL);
         }

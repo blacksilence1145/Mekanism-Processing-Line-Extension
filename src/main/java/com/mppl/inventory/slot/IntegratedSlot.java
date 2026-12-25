@@ -1,5 +1,6 @@
 package com.mppl.inventory.slot;
 
+import mekanism.api.Action;
 import mekanism.api.AutomationType;
 import mekanism.api.IContentsListener;
 import mekanism.common.inventory.container.slot.ContainerSlotType;
@@ -14,6 +15,7 @@ import java.util.function.Predicate;
 public class IntegratedSlot extends BasicInventorySlot {
 
     private final int limit;
+    private final BiPredicate<ItemStack, AutomationType> extractAllowed;
     private final int guiX;
     private final int guiY;
     private int outputBufferRow = -1;
@@ -28,6 +30,7 @@ public class IntegratedSlot extends BasicInventorySlot {
                            ContainerSlotType slotType) {
         super(canExtract, canInsert, validator, listener, x, y);
         this.limit = limit;
+        this.extractAllowed = canExtract;
         this.guiX = x;
         this.guiY = y;
         setSlotType(slotType);
@@ -73,5 +76,29 @@ public class IntegratedSlot extends BasicInventorySlot {
     @Override
     public int getLimit(ItemStack stack) {
         return limit;
+    }
+
+    /**
+     * 集成机内部扣料专用：一次扣除完整计划量，不受 BasicInventorySlot.extractItem 的
+     * 单次物品最大堆叠数（通常 64）限制。外部自动化仍走普通的 extractItem 路径。
+     */
+    public ItemStack extractInternal(long amount, Action action, AutomationType automation) {
+        if (amount <= 0L || automation == null) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack current = getStack();
+        if (current.isEmpty() || !extractAllowed.test(current, automation)) {
+            return ItemStack.EMPTY;
+        }
+        int toExtract = (int) Math.min(amount, current.getCount());
+        if (toExtract <= 0) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack extracted = current.copyWithCount(toExtract);
+        if (action.execute()) {
+            ItemStack remainder = current.copyWithCount(current.getCount() - toExtract);
+            setStackUnchecked(remainder.isEmpty() ? ItemStack.EMPTY : remainder);
+        }
+        return extracted;
     }
 }

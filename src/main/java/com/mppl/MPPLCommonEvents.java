@@ -709,8 +709,7 @@ public final class MPPLCommonEvents {
         } else {
             parallel *= Math.max(1L, speedFactor);
         }
-        long chemicalNeed = Math.max(1L, com.mppl.util.MPPLUpgradeHelper.chemicalUsagePerOperation(
-                tile, stage6.chemicalInputAmount()));
+        long chemicalNeed = Math.max(1L, stage6.chemicalInputAmount());
         long dirtyLimit = tile.getDirtySlurryTank().getStack().getAmount() / chemicalNeed;
         long waterNeed = Math.max(1L, stage6.fluidInputAmount());
         long waterLimit = tile.getExternalFluidTank(1).getFluidAmount() / waterNeed;
