@@ -76,6 +76,12 @@ public final class IntegratedOrePlan {
     private static final long LOOKUP_AMOUNT = 1_000_000L;
     private static final int SEARCH_ITEM_COUNT = 64;
     private static final int NATIVE_BASE_TICKS = 200;
+    /**
+     * Mekanism 化学品洗涤机的 1 mB 洗涤 recipe 没有配方时长，CachedRecipe 默认 requiredTicks=1；
+     * 工厂的并行只提高每 tick 可执行的 recipe 次数。这里若沿用 200 tick，会把每个矿物的 200 mB
+     * 洗涤放大成 200×200 tick，看起来像并行升级完全失效。
+     */
+    private static final int WASHING_BASE_TICKS = 1;
 
     private IntegratedOrePlan() {
     }
@@ -322,7 +328,7 @@ public final class IntegratedOrePlan {
             return new StagePlan(6, ItemStack.EMPTY, 0, ItemSource.NONE,
                     dirtySlurry.copyWithAmount(chemicalAmount), chemicalAmount, ChemicalSource.PREVIOUS_CHEMICAL,
                     water.copyWithAmount((int) Math.min(Integer.MAX_VALUE, fluidAmount)), fluidAmount,
-                    ItemStack.EMPTY, output.copy(), NATIVE_BASE_TICKS);
+                    ItemStack.EMPTY, output.copy(), WASHING_BASE_TICKS);
         }
         return null;
     }

@@ -349,7 +349,10 @@ public final class MPPLClientEvents {
         BlockPos found = null;
         int seen = 0;
         int radius = 12;
-        for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-radius, -4, -radius), origin.offset(radius, 4, radius))) {
+        // 用户存档常在地下/洞穴层（例如 y=-72），探针机放在高度图地表（y=-60）；只搜 ±4 会漏掉。
+        int radiusY = 24;
+        for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-radius, -radiusY, -radius),
+                origin.offset(radius, radiusY, radius))) {
             var be = mc.level.getBlockEntity(pos);
             if (be == null) {
                 continue;

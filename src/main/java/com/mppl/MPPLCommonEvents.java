@@ -27,6 +27,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -205,6 +206,11 @@ public final class MPPLCommonEvents {
                 }
                 MPPLMod.LOGGER.info("[selftest] integrated plan route {}-10 stages={} final={} detail=[{}]",
                         start, plan.stages().size(), finalOutput, detail.toString().trim());
+                if (start == 1) {
+                    var wash = plan.stage(6);
+                    MPPLMod.LOGGER.info("[selftest] integrated stage6 wash baseTicks={} expected=1 PASS={}",
+                            wash == null ? -1 : wash.baseTicks(), wash != null && wash.baseTicks() == 1);
+                }
             } catch (Throwable error) {
                 MPPLMod.LOGGER.warn("[selftest] integrated plan route {}-10 failed: {}", start, error.toString());
             }
@@ -596,6 +602,162 @@ public final class MPPLCommonEvents {
             }
         } catch (Throwable error) {
             MPPLMod.LOGGER.warn("[selftest] player integrated item scan failed: {}", error.toString());
+        }
+    }
+
+    /**
+     * 阶段 2 回归：计划用 Mekanism 氟石粉作代表物品，但配方输入是 #c:dusts/fluorite；
+     * 整合包里的 AllTheOres 等同标签氟石粉必须也能被 chooseBatch 计入。
+     */
+    private static void probeIntegratedStage2FluoriteTag(BlockPos controller) {
+        try {
+            if (!(testLevel.getBlockEntity(controller)
+                    instanceof com.mppl.content.tile.TileEntityIntegratedOreProcessor tile)) {
+                return;
+            }
+            var plan = com.mppl.recipe.integrated.IntegratedOrePlan.build(
+                    testLevel.getRecipeManager(), 1, new ItemStack(net.minecraft.world.item.Items.IRON_ORE));
+            var stage2 = plan == null ? null : plan.stage(2);
+            if (stage2 == null) {
+                MPPLMod.LOGGER.warn("[selftest] integrated stage2 tag probe SKIP plan missing");
+                return;
+            }
+            var holders = testLevel.registryAccess().lookupOrThrow(
+                    net.minecraft.core.registries.Registries.ITEM).get(net.minecraft.tags.TagKey.create(
+                    net.minecraft.core.registries.Registries.ITEM,
+                    ResourceLocation.fromNamespaceAndPath("c", "dusts/fluorite"))).orElse(null);
+            Item representative = stage2.itemInput().getItem();
+            Item alternate = null;
+            if (holders != null) {
+                for (var holder : holders) {
+                    if (holder.value() != representative) {
+                        alternate = holder.value();
+                        break;
+                    }
+                }
+            }
+            if (alternate == null) {
+                MPPLMod.LOGGER.info("[selftest] integrated stage2 tag probe SKIP no alternate #c:dusts/fluorite item");
+                return;
+            }
+
+            var fluoriteSlot = tile.getFluoriteSlot();
+            var moduleSlot = tile.getModuleSlots()[1];
+            var stageItemField = com.mppl.content.tile.TileEntityIntegratedOreProcessor.class
+                    .getDeclaredField("stageItemSlots");
+            stageItemField.setAccessible(true);
+            var stageItemSlots = (mekanism.api.inventory.IInventorySlot[]) stageItemField.get(tile);
+            var stage2OutputSlot = stageItemSlots[2];
+            var plasmaTank = tile.getPlasmaTank();
+            ItemStack fluoriteOriginal = fluoriteSlot.getStack().copy();
+            ItemStack moduleOriginal = moduleSlot.getStack().copy();
+            ItemStack outputOriginal = stage2OutputSlot.getStack().copy();
+            ChemicalStack plasmaOriginal = plasmaTank.getStack().copy();
+            int batch = -1;
+            try {
+                fluoriteSlot.setStack(new ItemStack(alternate, 64));
+                moduleSlot.setStack(new ItemStack(MekanismBlocks.ANTIPROTONIC_NUCLEOSYNTHESIZER.get()));
+                stage2OutputSlot.setStack(ItemStack.EMPTY);
+                plasmaTank.setStackUnchecked(stage2.chemicalInput().copyWithAmount(1000L));
+                var choose = com.mppl.content.tile.TileEntityIntegratedOreProcessor.class
+                        .getDeclaredMethod("chooseBatch", int.class,
+                                com.mppl.recipe.integrated.IntegratedOrePlan.StagePlan.class);
+                choose.setAccessible(true);
+                batch = (Integer) choose.invoke(tile, 2, stage2);
+            } finally {
+                fluoriteSlot.setStack(fluoriteOriginal);
+                moduleSlot.setStack(moduleOriginal);
+                stage2OutputSlot.setStack(outputOriginal);
+                plasmaTank.setStackUnchecked(plasmaOriginal);
+            }
+            String alternateId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(alternate).toString();
+            MPPLMod.LOGGER.info(
+                    "[selftest] integrated stage2 tag fluoriteRepresentative={} alternate={} batch={} PASS={}",
+                    net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(representative),
+                    alternateId, batch, batch > 0);
+        } catch (Throwable error) {
+            MPPLMod.LOGGER.warn("[selftest] integrated stage2 tag probe failed: {}", error.toString());
+        }
+    }
+
+    /**
+     * 量筒滴管回归：外部催化剂 bar 的罐索引要命中自己的外部罐；内部缓存 gauge 使用
+     * 6/7/8 号索引，服务端空方向视图只允许抽出、不允许注入；带方向能力仍保持只读。
+     */
+    private static void probeGaugeDropperAccess(BlockPos controller) {
+        try {
+            if (!(testLevel.getBlockEntity(controller)
+                    instanceof com.mppl.content.tile.TileEntityIntegratedOreProcessor tile)) {
+                return;
+            }
+            Chemical dirtyCopper = mekanism.api.MekanismAPI.CHEMICAL_REGISTRY.get(
+                    ResourceLocation.fromNamespaceAndPath("mekanism", "dirty_copper"));
+            if (dirtyCopper == null) {
+                MPPLMod.LOGGER.warn("[selftest] gauge dropper probe SKIP dirty_copper missing");
+                return;
+            }
+
+            // 外部罐：索引 3 是硫酸，和服务端 PacketDropperUse 的罐编号一致。
+            var sulfuricTank = tile.getExternalChemicalTank(3);
+            ChemicalStack sulfuricOriginal = sulfuricTank == null
+                    ? ChemicalStack.EMPTY : sulfuricTank.getStack().copy();
+            boolean externalExtractOk = false;
+            if (sulfuricTank != null) {
+                Chemical sulfuric = mekanism.api.MekanismAPI.CHEMICAL_REGISTRY.get(
+                        ResourceLocation.fromNamespaceAndPath("mekanism", "sulfuric_acid"));
+                if (sulfuric != null) {
+                    sulfuricTank.setStackUnchecked(new ChemicalStack(sulfuric, 1000));
+                    ChemicalStack pulled = tile.getChemicalTank(3, null).extract(250,
+                            Action.EXECUTE, AutomationType.EXTERNAL);
+                    externalExtractOk = pulled.getAmount() == 250
+                            && sulfuricTank.getStack().getAmount() == 750;
+                    sulfuricTank.setStackUnchecked(sulfuricOriginal);
+                }
+            }
+
+            // 内部缓存：index 7 = dirty slurry；无方向列表换成可抽出、不可注入的滴管视图。
+            var dirtyTank = tile.getDirtySlurryTank();
+            ChemicalStack dirtyOriginal = dirtyTank.getStack().copy();
+            dirtyTank.setStackUnchecked(new ChemicalStack(dirtyCopper, 1000));
+            var dropperView = tile.getChemicalTank(
+                    com.mppl.content.tile.TileEntityIntegratedOreProcessor.EXTERNAL_CHEMICAL_COUNT + 1, null);
+            boolean drainOnly = dropperView instanceof com.mppl.content.tile.DisplayTanks.ChemicalDrainOnly;
+            ChemicalStack pulled = dropperView.extract(250, Action.EXECUTE, AutomationType.EXTERNAL);
+            boolean internalExtractOk = pulled.getAmount() == 250 && dirtyTank.getStack().getAmount() == 750;
+            ChemicalStack rejected = dropperView.insert(new ChemicalStack(dirtyCopper, 100),
+                    Action.EXECUTE, AutomationType.EXTERNAL);
+            boolean insertBlocked = rejected.getAmount() == 100 && dirtyTank.getStack().getAmount() == 750;
+
+            // 带方向访问仍需拿到原始只读视图（禁止抽出）。
+            boolean sideReadOnly = false;
+            boolean sideFound = false;
+            for (Direction side : Direction.values()) {
+                for (var view : tile.getChemicalTanks(side)) {
+                    if (view instanceof com.mppl.content.tile.DisplayTanks.Chemical display
+                            && !(view instanceof com.mppl.content.tile.DisplayTanks.ChemicalDrainOnly)
+                            && display.getDelegate() == dirtyTank) {
+                        sideFound = true;
+                        sideReadOnly = view.extract(100, Action.EXECUTE, AutomationType.EXTERNAL).isEmpty()
+                                && dirtyTank.getStack().getAmount() == 750;
+                        break;
+                    }
+                }
+                if (sideFound) {
+                    break;
+                }
+            }
+            dirtyTank.setStackUnchecked(dirtyOriginal);
+
+            // 内部缓存不在带方向的外壳侧配置里（只走 6 个外部化学品罐），因此 sideFound=false
+            // 本身就表示方向自动化看不到内部罐；若将来暴露，则必须仍是只读视图。
+            boolean sideProtected = !sideFound || sideReadOnly;
+            boolean pass = externalExtractOk && drainOnly && internalExtractOk && insertBlocked && sideProtected;
+            MPPLMod.LOGGER.info(
+                    "[selftest] gauge dropper access externalIndex3={} dropperView={} internalIndex7Extract={} "
+                            + "insertBlocked={} sideExposed={} sideReadOnly={} PASS={}",
+                    externalExtractOk, drainOnly, internalExtractOk, insertBlocked, sideFound, sideReadOnly, pass);
+        } catch (Throwable error) {
+            MPPLMod.LOGGER.warn("[selftest] gauge dropper access probe failed: {}", error.toString());
         }
     }
 
@@ -1900,6 +2062,8 @@ public final class MPPLCommonEvents {
         if (integratedPos != null) {
             probeIntegratedPorts(integratedPos);
             probeIntegratedItemContent();
+            probeGaugeDropperAccess(integratedPos);
+            probeIntegratedStage2FluoriteTag(integratedPos);
         }
         if (net.neoforged.fml.ModList.get().isLoaded("mekenergistics")) {
             com.mppl.compat.mekenergistics.MeSelfTest.log(testLevel, testPos, ionizerPos, stellaratorPos,

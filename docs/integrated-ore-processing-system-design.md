@@ -477,3 +477,18 @@ GUI 建议采用与异步处理工厂类似的“主界面 + 流程页”结构�
   - 原因：目标选择不随机器物品的数据组件保存；带内容物的一体机被重新放置后，内部中间体还在、目标却丢失。已增加 **一次性缓存恢复**：当目标为空、矿石输入为空、计划为空且仍有内部缓存时，从内部等离子体/污浊浆液/纯净浆液和中间物品解析矿物身份；只有全部缓存指向同一 `OreKind` 时才恢复，并从该矿物的物品标签中找一个能构建当前路线计划的矿石作为目标；结果非空才写入 `targetEntry`，并记录 `recovered missing target ... from cached buffers`。
   - 验证（WSQbeta 全模组包、用户存档副本）：`[mppl] integrated machine at BlockPos{x=4, y=-60, z=23} recovered missing target minecraft:iron_ore from cached buffers`；随后机器可重建路线 1-10 计划并继续处理剩余等离子体。`targetInferenceAttempted` 为 transient，每次放置/读档最多尝试一次；若无法唯一恢复（混矿/未知缓存）则不猜，需放入新矿石。
 - **附加现状**：此前报告的内部罐客户端同步与滑块测试仍在同一轮 WSQbeta 自检中通过；当前最终 jar 见项目状态 §7.128。
+
+## 23. 1.0.0-release 阶段 2 标签氟石粉、洗涤计时、GUI 催化剂/水条与滴管（2026-12-25）
+
+- **阶段 2 等离子体→矿物球卡住**：`IntegratedOrePlan.findStage2` 用 `mekanism:dust_fluorite` 作为 `#c:dusts/fluorite` 的代表物品，但 WSQbeta 实际放入的是 `alltheores:fluorite_dust`；`chooseBatch` 的 `FLUORITE` 分支按精确 item id 计料，因此 `available=0`，其余阶段正常。改为按标签/槽位校验器计数任意合法氟石粉（`fluoriteCount()`），`consumeItem` 仍从氟石粉槽扣除。WSQbeta 自检：`integrated stage2 tag fluoriteRepresentative=mekanism:dust_fluorite alternate=alltheores:fluorite_dust batch=64 PASS=true`。结合 §22 的目标恢复，用户机器剩余等离子体可以继续进入阶段 2。
+- **洗涤并行“看起来无效”**：Mekanism 洗涤配方是 `1 mB dirty slurry + 5 mB water -> 1 mB clean slurry`，其 `CachedRecipe` 没有配方时长、默认 `requiredTicks=1`；工厂并行提高的是每 tick 执行的 recipe 数。集成机此前阶段 6 沿用 `NATIVE_BASE_TICKS=200`，一个晶体产生的 200 mB 浆液被放大成 200 次 × 200 tick，导致无限多元 18 并行也几乎看不出效果。新增 `WASHING_BASE_TICKS=1` 仅用于阶段 6；WSQbeta 自检 `integrated stage6 wash baseTicks=1 expected=1 PASS=true`，模块验收对全部外部工厂等级（含 18 并行的无限多元）核对 `baseParallelForModule == processes`。
+- **GUI 微调（300×235 不变）**：
+  - 阶段 2–10 整体右移 4px；`ARROW_X={29,82,132,182,233,264,208,157,107,57}`，使 1 号 gauge 元素右缘（x=78）与阶段 2 箭头（x=82）之间出现 4px 间隙，不再粘连；阶段 5 gauge 右缘 282 与输电条仍留 6px。
+  - 水平催化剂 bar 宽 30、高 3，按对应阶段进度箭头的水平中心放置（`x=ARROW_X[stage-1]-1`），顶部 y=29（第 4 步王水/熔岩仍 y=24/29），底部 HCl/O₂ 从 y=105 移到箭头正上方 y=70。第 2 步氟石粉槽移到箭头 1–2 上方 `(87,20)`；第 6 步水改为 `4×30` 竖直 `GuiFluidBar`，放在 L 箭头右侧 `(277,68)`。
+  - 未启用灰罩同步新位置/竖直尺寸；机器视图与产物视图共用同一布局。
+- **量筒滴管（gauge dropper）**：旧实现所有催化剂 bar 的 `getTankIndex()` 都返回 0；3 个内部缓存 gauge 只传入单元素 tank 列表，`indexOf` 也恒为 0，于是所有储罐都吸出 0 号外部罐的反物质。现在：
+  - 外部 bar 返回真实外部罐索引 0–5；水竖条返回外部流体索引 1；
+  - 3 个内部 cache gauge 传入 `6 外部 + 3 内部` 的客户端本地列表，`indexOf` 得到 6/7/8；
+  - `TileEntityIntegratedOreProcessor#getChemicalTanks(null)` 仅对空方向把内部 `DisplayTanks.Chemical` 换成 `ChemicalDrainOnly`（`extract` 委托真实罐、`insert` 仍拒绝），使玩家滴管可吸出卡住的等离子体/浆液；带方向的外壳侧配置仍只暴露 6 个外部化学品罐，内部缓存不在其中。
+  - WSQbeta 自检：`externalIndex3=true dropperView=true internalIndex7Extract=true insertBlocked=true sideExposed=false ... PASS=true`；内部 `DisplayTanks` 的只读/同步测试仍通过。
+- **验证**：WSQbeta 全模组包自检通过，21 个 client GUI probe 全部打开/关闭成功，probe20 生成四张新布局截图（`mppl-probe20{,-gray,-scrolled,-machines}`，位于实例 `screenshots/`），无新增崩溃/模型贴图错误；最终 jar 2,653,489 B，SHA-256 `9697DBC695CC8FD38F8AC4729B8243DDCA380A480F8A8DF3B17E17A695E1E00E`；已部署 WSQbeta 与第二实例（两处哈希一致）；**未 push**。

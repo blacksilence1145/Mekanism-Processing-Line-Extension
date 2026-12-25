@@ -15,11 +15,15 @@ public final class DisplayTanks {
     private DisplayTanks() {
     }
 
-    public static final class Chemical implements IChemicalTank {
+    public static class Chemical implements IChemicalTank {
         private final IChemicalTank delegate;
 
         public Chemical(IChemicalTank delegate) {
             this.delegate = delegate;
+        }
+
+        public IChemicalTank getDelegate() {
+            return delegate;
         }
 
         @Override
@@ -62,6 +66,21 @@ public final class DisplayTanks {
         @Override
         public void onContentsChanged() {
             // 只读视图不参与内容同步。
+        }
+    }
+
+    /**
+     * 仅用于量筒滴管（gauge dropper）在空方向访问内部缓存罐时允许抽出，仍禁止注入。
+     * 外部自动化使用带方向的能力视图，那个视图仍是 {@link Chemical}（完全只读）。
+     */
+    public static final class ChemicalDrainOnly extends Chemical {
+        public ChemicalDrainOnly(IChemicalTank delegate) {
+            super(delegate);
+        }
+
+        @Override
+        public ChemicalStack extract(long amount, Action action, AutomationType automationType) {
+            return getDelegate().extract(amount, action, automationType);
         }
     }
 

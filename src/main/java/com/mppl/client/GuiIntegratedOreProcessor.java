@@ -58,9 +58,12 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
     private static final ResourceLocation PLUS_OVERLAY =
             ResourceLocation.fromNamespaceAndPath("mekanism", "gui/slot/overlay_plus.png");
     private static final int INACTIVE_TINT = 0x88202020;
-    /** 催化剂短 bar 宽 30px，居中在对应缓存槽的中线上（高度沿用 3px）。 */
+    /** 水平催化剂短 bar 宽 30px、高 3px，居中在对应 progress 箭头上方。 */
     private static final int CATALYST_BAR_WIDTH = 30;
     private static final int CATALYST_BAR_HEIGHT = 3;
+    /** 第 6 步的水是唯一竖直催化剂 bar，贴在 L 箭头的右侧。 */
+    private static final int WATER_BAR_WIDTH = 4;
+    private static final int WATER_BAR_HEIGHT = 30;
     private static final int MACHINE_BUTTON_X = TileEntityIntegratedOreProcessor.GUI_WIDTH - 78;
     private static final int MACHINE_BUTTON_Y = 6;
     private static final int MACHINE_BUTTON_WIDTH = 64;
@@ -74,23 +77,6 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
             TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_VISIBLE_ROWS * 18;
     private static final int OUTPUT_SCROLLBAR_MIN_THUMB = 8;
 
-    /** 催化剂短 bar：fluid=是否流体，stage=阶段，tank=外部罐索引，x/y=GUI 坐标。 */
-    private record CatalystSpec(boolean fluid, int stage, int tankIndex, int x, int y) {
-    }
-
-    private static final CatalystSpec[] CATALYST_BARS = {
-            new CatalystSpec(false, 1, 0, 53, TileEntityIntegratedOreProcessor.TOP_CATALYST_Y),
-            new CatalystSpec(false, 3, 1, 152, TileEntityIntegratedOreProcessor.TOP_CATALYST_Y),
-            new CatalystSpec(false, 4, 2, 202,
-                    TileEntityIntegratedOreProcessor.TOP_CATALYST_STACKED_TOP_Y),
-            new CatalystSpec(true, 4, 0, 202,
-                    TileEntityIntegratedOreProcessor.TOP_CATALYST_STACKED_BOTTOM_Y),
-            new CatalystSpec(false, 5, 3, 253, TileEntityIntegratedOreProcessor.TOP_CATALYST_Y),
-            new CatalystSpec(true, 6, 1, 228, TileEntityIntegratedOreProcessor.BOTTOM_CATALYST_Y),
-            new CatalystSpec(false, 8, 4, 127, TileEntityIntegratedOreProcessor.BOTTOM_CATALYST_Y),
-            new CatalystSpec(false, 9, 5, 77, TileEntityIntegratedOreProcessor.BOTTOM_CATALYST_Y)
-    };
-
     /** 各阶段进度箭头：上排右向、右端 INSTALLING 拐角、下排左向。 */
     private static final ProgressType[] ARROW_TYPES = {
             ProgressType.SMALL_RIGHT, ProgressType.SMALL_RIGHT, ProgressType.SMALL_RIGHT,
@@ -99,10 +85,39 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
             ProgressType.SMALL_LEFT, ProgressType.SMALL_LEFT, ProgressType.SMALL_LEFT,
             ProgressType.SMALL_LEFT
     };
-    private static final int[] ARROW_X = {29, 78, 128, 178, 229, 260, 204, 153, 103, 53};
+    /**
+     * 阶段 2–10 整体比阶段 1 右移 4px，为 1 号等离子体缓存 gauge 与其后的箭头留出 4px 间距。
+     * 旧布局中 gauge 元素宽 18px（x60..78），箭头从 x78 开始，实际是 0px 间隙。
+     */
+    private static final int[] ARROW_X = {29, 82, 132, 182, 233, 264, 208, 157, 107, 57};
     private static final int[] ARROW_Y = {45, 45, 45, 45, 45, 77, 83, 83, 83, 83};
     private static final int[] ARROW_WIDTH = {28, 28, 28, 28, 28, 10, 28, 28, 28, 28};
     private static final int[] ARROW_HEIGHT = {8, 8, 8, 8, 8, 14, 8, 8, 8, 8};
+    /** 竖直水 bar 放在 L 箭头（第 6 阶段）右边，垂直居中于该箭头。 */
+    private static final int WATER_BAR_X = ARROW_X[5] + ARROW_WIDTH[5] + 3;
+    private static final int WATER_BAR_Y = ARROW_Y[5] - 9;
+
+    /** 催化剂短 bar：fluid=是否流体，stage=阶段，tank=外部罐索引，x/y=GUI 坐标，vertical=是否竖直。 */
+    private record CatalystSpec(boolean fluid, int stage, int tankIndex, int x, int y, boolean vertical) {
+    }
+
+    private static final CatalystSpec[] CATALYST_BARS = {
+            new CatalystSpec(false, 1, 0, ARROW_X[0] - 1,
+                    TileEntityIntegratedOreProcessor.TOP_CATALYST_Y, false),
+            new CatalystSpec(false, 3, 1, ARROW_X[2] - 1,
+                    TileEntityIntegratedOreProcessor.TOP_CATALYST_Y, false),
+            new CatalystSpec(false, 4, 2, ARROW_X[3] - 1,
+                    TileEntityIntegratedOreProcessor.TOP_CATALYST_STACKED_TOP_Y, false),
+            new CatalystSpec(true, 4, 0, ARROW_X[3] - 1,
+                    TileEntityIntegratedOreProcessor.TOP_CATALYST_STACKED_BOTTOM_Y, false),
+            new CatalystSpec(false, 5, 3, ARROW_X[4] - 1,
+                    TileEntityIntegratedOreProcessor.TOP_CATALYST_Y, false),
+            new CatalystSpec(true, 6, 1, WATER_BAR_X, WATER_BAR_Y, true),
+            new CatalystSpec(false, 8, 4, ARROW_X[7] - 1,
+                    TileEntityIntegratedOreProcessor.BOTTOM_CATALYST_Y, false),
+            new CatalystSpec(false, 9, 5, ARROW_X[8] - 1,
+                    TileEntityIntegratedOreProcessor.BOTTOM_CATALYST_Y, false)
+    };
 
     /** 产物视图：化学产物 gauge 和产物物品槽的 GUI 元素（机器视图隐藏）。 */
     private final List<GuiElement> productElements = new ArrayList<>();
@@ -190,9 +205,15 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
         addInternalChemicalCache(2, 5); // clean slurry（下排，第 6 步）
 
         for (CatalystSpec catalyst : CATALYST_BARS) {
-            GuiElement bar = catalyst.fluid()
-                    ? fluidBar(catalyst.tankIndex(), catalyst.x(), catalyst.y())
-                    : chemicalBar(catalyst.tankIndex(), catalyst.x(), catalyst.y());
+            GuiElement bar;
+            if (catalyst.vertical()) {
+                bar = fluidBar(catalyst.tankIndex(), catalyst.x(), catalyst.y(),
+                        WATER_BAR_WIDTH, WATER_BAR_HEIGHT, false);
+            } else {
+                bar = catalyst.fluid()
+                        ? fluidBar(catalyst.tankIndex(), catalyst.x(), catalyst.y())
+                        : chemicalBar(catalyst.tankIndex(), catalyst.x(), catalyst.y());
+            }
             addRenderableWidget(bar);
         }
         addProgressArrows();
@@ -219,15 +240,34 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
         }
     }
 
+    /**
+     * 客户端本地罐列表，顺序必须与服务端化学能力一致：6 个外部罐 + 3 个内部缓存罐。
+     * gauge 的 TankInfoProvider 用 indexOf(主罐) 计算滴管包里的罐索引；不能用
+     * {@code tile.getChemicalTanks(null)}，因为服务端空方向列表里内部罐已被换成滴管专用视图。
+     */
+    private List<IChemicalTank> allChemicalTanks() {
+        List<IChemicalTank> tanks = new ArrayList<>(TileEntityIntegratedOreProcessor.EXTERNAL_CHEMICAL_COUNT + 3);
+        for (int i = 0; i < TileEntityIntegratedOreProcessor.EXTERNAL_CHEMICAL_COUNT; i++) {
+            IChemicalTank tank = tile.getExternalChemicalTank(i);
+            if (tank != null) {
+                tanks.add(tank);
+            }
+        }
+        for (int i = 0; i < 3; i++) {
+            IChemicalTank tank = tile.getInternalChemicalTank(i);
+            if (tank != null) {
+                tanks.add(tank);
+            }
+        }
+        return tanks;
+    }
+
     private void addInternalChemicalCache(int tankIndex, int stageIndex) {
         int x = TileEntityIntegratedOreProcessor.STAGE_PRODUCT_X[stageIndex];
         int y = TileEntityIntegratedOreProcessor.STAGE_PRODUCT_Y[stageIndex];
         productElements.add(addRenderableWidget(new GuiChemicalGauge(
                 () -> tile.getInternalChemicalTank(tankIndex),
-                () -> {
-                    IChemicalTank tank = tile.getInternalChemicalTank(tankIndex);
-                    return tank == null ? List.of() : List.of(tank);
-                },
+                this::allChemicalTanks,
                 GaugeType.get(GaugeInfo.RED, GaugeOverlay.SMALL),
                 this, x, y) {
             @Override
@@ -252,7 +292,7 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
 
             @Override
             public int getTankIndex() {
-                return 0;
+                return tankIndex;
             }
 
             @Override
@@ -277,6 +317,10 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
     }
 
     private GuiFluidBar fluidBar(int tankIndex, int x, int y) {
+        return fluidBar(tankIndex, x, y, CATALYST_BAR_WIDTH, CATALYST_BAR_HEIGHT, true);
+    }
+
+    private GuiFluidBar fluidBar(int tankIndex, int x, int y, int width, int height, boolean horizontal) {
         return new GuiFluidBar(this, new GuiTankBar.TankInfoProvider<FluidStack>() {
             @Override
             public FluidStack getStack() {
@@ -286,7 +330,7 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
 
             @Override
             public int getTankIndex() {
-                return 0;
+                return tankIndex;
             }
 
             @Override
@@ -301,7 +345,7 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
                 IExtendedFluidTank tank = tile.getExternalFluidTank(tankIndex);
                 return tank == null ? Component.empty() : MPPLText.fluidTooltip(tank.getFluid());
             }
-        }, x, y, CATALYST_BAR_WIDTH, CATALYST_BAR_HEIGHT, true) {
+        }, x, y, width, height, horizontal) {
             @Override
             public Optional<?> getIngredient(double mouseX, double mouseY) {
                 return Optional.empty();
@@ -452,7 +496,8 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
             for (CatalystSpec catalyst : CATALYST_BARS) {
                 if (catalyst.stage() == stage) {
                     fillInactive(graphics, catalyst.x(), catalyst.y(),
-                            CATALYST_BAR_WIDTH, CATALYST_BAR_HEIGHT);
+                            catalyst.vertical() ? WATER_BAR_WIDTH : CATALYST_BAR_WIDTH,
+                            catalyst.vertical() ? WATER_BAR_HEIGHT : CATALYST_BAR_HEIGHT);
                 }
             }
             if (stage == 2) {

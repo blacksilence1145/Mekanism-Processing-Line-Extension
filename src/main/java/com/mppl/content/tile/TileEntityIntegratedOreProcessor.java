@@ -115,10 +115,11 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
 
     public static final int ORE_INPUT_X = 9;
     public static final int ORE_INPUT_Y = 41;
-    public static final int FLUORITE_SLOT_X = 109;
+    /** 氟石粉槽移到 1–2 号缓存之间的 stage2 进度箭头上方。 */
+    public static final int FLUORITE_SLOT_X = 87;
     public static final int FLUORITE_SLOT_Y = 20;
     /** U 形链末端的单个蓝色成品输出槽（下排整体左移半列后，紧邻输电口右侧）。 */
-    public static final int FINAL_OUTPUT_X = 34;
+    public static final int FINAL_OUTPUT_X = 38;
     public static final int FINAL_OUTPUT_Y = 79;
     /** 绿色输电口：固定在矿输入槽正下方，不参与下排的水平错开。 */
     public static final int ENERGY_SLOT_X = 9;
@@ -140,17 +141,19 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
     public static final int TOP_CATALYST_ITEM_Y = 20;
     public static final int TOP_CATALYST_STACKED_TOP_Y = 24;
     public static final int TOP_CATALYST_STACKED_BOTTOM_Y = 29;
-    public static final int BOTTOM_CATALYST_Y = 105;
+    /** 下排水平催化剂 bar 也移到对应进度箭头上方（箭头 y=83）。 */
+    public static final int BOTTOM_CATALYST_Y = 70;
 
     /**
      * 各阶段产物缓存（1=plasma ... 9=clump, 10=链末端成品单槽）的最左侧 x。
-     * 下排 6-10 相对上排 1-5 左移 25px，形成半格错位，让 INSTALLING 箭头指向缓存 6。
+     * 阶段 2–10 整体右移 4px，让 1 号 gauge 与 stage2 箭头之间有 4px 间距；
+     * 下排 6-10 相对上排 1-5 仍左移 25px，形成半格错位。
      */
-    public static final int[] STAGE_PRODUCT_X = {60, 109, 159, 209, 260, 235, 184, 134, 84, 34};
+    public static final int[] STAGE_PRODUCT_X = {60, 113, 163, 213, 264, 239, 188, 138, 88, 38};
     /** 各阶段产物缓存的 y；化学品 gauge 与相邻物品槽垂直居中。 */
     public static final int[] STAGE_PRODUCT_Y = {35, 41, 41, 41, 35, 73, 79, 79, 79, 79};
     /** 各阶段机器槽的最左侧 x；机器模式下就地替换同阶段产物槽。 */
-    public static final int[] STAGE_MACHINE_X = {60, 109, 159, 209, 260, 235, 184, 134, 84, 34};
+    public static final int[] STAGE_MACHINE_X = {60, 113, 163, 213, 264, 239, 188, 138, 88, 38};
     /** 各阶段机器槽的 y；化学品步骤取产物槽中线，和物品槽行对齐。 */
     public static final int[] STAGE_MACHINE_Y = {41, 41, 41, 41, 41, 79, 79, 79, 79, 79};
 
@@ -399,6 +402,40 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
             builder.addTank(new DisplayTanks.Chemical(tank));
         }
         return builder.build();
+    }
+
+    /**
+     * 量筒滴管使用 {@code PacketDropperUse}，它在服务端通过
+     * {@code tile.getChemicalTank(index, null)} 取罐。这里只对空方向把内部缓存的只读视图
+     * 换成「可抽出、不可注入」的视图，让玩家可以吸出卡住的中间产物；带方向的外部自动化
+     * 仍从化学能力拿到完全只读的 {@link DisplayTanks.Chemical}。索引顺序保持 6 个外部罐 +
+     * 3 个内部罐不变。
+     */
+    @Override
+    public List<IChemicalTank> getChemicalTanks(@Nullable Direction side) {
+        List<IChemicalTank> tanks = super.getChemicalTanks(side);
+        if (side != null || internalChemicalTanks == null || tanks.isEmpty()) {
+            return tanks;
+        }
+        List<IChemicalTank> result = null;
+        for (int i = 0; i < tanks.size(); i++) {
+            IChemicalTank tank = tanks.get(i);
+            if (!(tank instanceof DisplayTanks.Chemical display)
+                    || tank instanceof DisplayTanks.ChemicalDrainOnly) {
+                continue;
+            }
+            IChemicalTank delegate = display.getDelegate();
+            for (IChemicalTank internal : internalChemicalTanks) {
+                if (delegate == internal) {
+                    if (result == null) {
+                        result = new ArrayList<>(tanks);
+                    }
+                    result.set(i, new DisplayTanks.ChemicalDrainOnly(delegate));
+                    break;
+                }
+            }
+        }
+        return result == null ? tanks : result;
     }
 
     @Override
@@ -1152,7 +1189,9 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
             long available;
             switch (stagePlan.itemSource()) {
                 case ENTRY -> available = itemCount(oreInputSlot, input);
-                case FLUORITE -> available = itemCount(fluoriteSlot, input);
+                // 配方允许 #c:dusts/fluorite 里的任意氟石粉，但计划里的代表物品是
+                // Mekanism 氟石粉。整合包常用 AllTheOres 等同标签物品，不能按 item id 精确匹配。
+                case FLUORITE -> available = fluoriteCount();
                 case PREVIOUS_ITEM -> available = itemCount(previousItemSlot(stage, stagePlan), input);
                 default -> available = 0;
             }
@@ -1265,6 +1304,14 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
             return 0;
         }
         return stack.getCount();
+    }
+
+    private long fluoriteCount() {
+        if (fluoriteSlot == null) {
+            return 0;
+        }
+        ItemStack stack = fluoriteSlot.getStack();
+        return isFluorite(stack) ? stack.getCount() : 0;
     }
 
     private IntegratedSlot previousItemSlot(int stage, IntegratedOrePlan.StagePlan stagePlan) {
