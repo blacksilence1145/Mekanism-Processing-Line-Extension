@@ -123,10 +123,10 @@ public class ProcessingRecipe implements Recipe<RecipeInput> {
     /** 实际生效的物品输出（按 config 缩放） */
     public Optional<ItemStack> itemOutput() {
         return itemOutput.map(stack -> {
-            if (!"stellarator".equals(scale)) {
+            if (!"cracking".equals(scale) && !"stellarator".equals(scale)) {
                 return stack;
             }
-            int count = (int) Math.max(1L, RecipeScaling.scale("stellarator", stack.getCount()));
+            int count = (int) Math.max(1L, RecipeScaling.scale(scale, stack.getCount()));
             return stack.copyWithCount(count);
         });
     }
@@ -134,10 +134,11 @@ public class ProcessingRecipe implements Recipe<RecipeInput> {
     /** 实际生效的化学品输出（按 config 缩放） */
     public Optional<ChemicalStack> chemicalOutput() {
         return chemicalOutput.map(stack -> {
-            if (!"tokamak".equals(scale)) {
+            if (!"plasma_ionizing".equals(scale) && !"plasmaIonizing".equals(scale)
+                    && !"tokamak".equals(scale)) {
                 return stack;
             }
-            long amount = Math.max(1L, RecipeScaling.scale("tokamak", stack.getAmount()));
+            long amount = Math.max(1L, RecipeScaling.scale(scale, stack.getAmount()));
             return stack.copyWithAmount(amount);
         });
     }

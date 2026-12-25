@@ -1,6 +1,8 @@
 package com.mppl.client;
 
+import com.mppl.MPPLConfig;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
@@ -26,6 +28,25 @@ public class MPPLConfigScreenFactory implements IConfigScreenFactory {
     @Override
     public Screen createScreen(ModContainer container, Screen modListScreen) {
         return new ConfigurationScreen(container, modListScreen, (screen, type, modConfig, title) ->
-                new ConfigurationScreen.ConfigurationSectionScreen(screen, type, modConfig, title));
+                new MPPLConfigSectionScreen(screen, type, modConfig, title));
+    }
+
+    /**
+     * Top-level section screen for this mod's config. Before NeoForge saves the file on close,
+     * normalize the linked ore coefficients so the written TOML and the UI show the same values.
+     */
+    private static final class MPPLConfigSectionScreen extends ConfigurationScreen.ConfigurationSectionScreen {
+
+        private MPPLConfigSectionScreen(Screen parent, ModConfig.Type type, ModConfig modConfig, Component title) {
+            super(parent, type, modConfig, title);
+        }
+
+        @Override
+        public void onClose() {
+            if (MPPLConfig.normalizeLoadedConfig()) {
+                changed = true;
+            }
+            super.onClose();
+        }
     }
 }

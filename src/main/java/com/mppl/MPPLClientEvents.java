@@ -552,26 +552,32 @@ public final class MPPLClientEvents {
         seedIntegratedGuiView(tile, 1);
     }
 
+    /** Use the preferred optional-tier module when present, otherwise the always-available base module. */
+    private static String availableModule(String preferred, String fallback) {
+        return MPPLRegistration.MODULE_ITEMS.containsKey(preferred) ? preferred : fallback;
+    }
+
     private static void seedIntegratedGuiView(com.mppl.content.tile.TileEntityIntegratedOreProcessor tile,
                                                int startStage) {
         try {
             var modules = tile.getModuleSlots();
-            var moduleBlocks = new net.minecraft.world.level.block.Block[11];
-            moduleBlocks[1] = MPPLRegistration.PLASMA_IONIZER.get();
-            moduleBlocks[2] = mekanism.common.registries.MekanismBlocks.ANTIPROTONIC_NUCLEOSYNTHESIZER.get();
-            moduleBlocks[3] = MPPLRegistration.STELLARATOR.get();
-            moduleBlocks[4] = MPPLRegistration.MACHINES.get(
-                    com.mppl.content.ExtractingTier.SINGLE).get();
-            moduleBlocks[5] = mekanism.common.registries.MekanismBlocks.CHEMICAL_DISSOLUTION_CHAMBER.get();
-            moduleBlocks[6] = mekanism.common.registries.MekanismBlocks.CHEMICAL_WASHER.get();
-            moduleBlocks[7] = mekanism.common.registries.MekanismBlocks.CHEMICAL_CRYSTALLIZER.get();
-            moduleBlocks[8] = mekanism.common.registries.MekanismBlocks.CHEMICAL_INJECTION_CHAMBER.get();
-            moduleBlocks[9] = mekanism.common.registries.MekanismBlocks.PURIFICATION_CHAMBER.get();
-            moduleBlocks[10] = mekanism.common.registries.MekanismBlocks.CRUSHER.get();
+            String[] moduleIds = new String[11];
+            moduleIds[1] = "basic_plasma_ionizing_module";
+            moduleIds[2] = "antiproton_synthesis_module_4";
+            moduleIds[3] = "ultimate_cracking_module";
+            moduleIds[4] = availableModule("infinite_multiversal_leaching_module", "basic_leaching_module");
+            moduleIds[5] = availableModule("absolute_overclocked_dissolving_module", "basic_dissolving_module");
+            moduleIds[6] = availableModule("infinite_multiversal_washing_module", "basic_washing_module");
+            moduleIds[7] = availableModule("creative_crystallizing_module", "basic_crystallizing_module");
+            moduleIds[8] = "basic_injecting_module";
+            moduleIds[9] = availableModule("absolute_purifying_module", "basic_purifying_module");
+            moduleIds[10] = availableModule("infinite_multiversal_crushing_module", "basic_crushing_module");
             for (int stage = 1; stage <= 10; stage++) {
                 if (modules != null && modules[stage - 1] != null) {
-                    if (stage >= startStage && moduleBlocks[stage] != null) {
-                        modules[stage - 1].setStack(new ItemStack(moduleBlocks[stage]));
+                    var item = moduleIds[stage] == null ? null
+                            : MPPLRegistration.MODULE_ITEMS.get(moduleIds[stage]);
+                    if (stage >= startStage && item != null) {
+                        modules[stage - 1].setStack(new ItemStack(item.get()));
                     } else {
                         modules[stage - 1].setStack(ItemStack.EMPTY);
                     }

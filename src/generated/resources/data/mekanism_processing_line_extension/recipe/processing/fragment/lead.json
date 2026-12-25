@@ -6,7 +6,7 @@
     },
     {
       "type": "mekanism_processing_line_extension:scale_enabled",
-      "scale": "stellarator"
+      "scale": "cracking"
     }
   ],
   "type": "mekanism_processing_line_extension:cracking",
@@ -22,5 +22,5 @@
     "count": 10,
     "id": "mekanism_processing_line_extension:lead_fragment"
   },
-  "scale": "stellarator"
+  "scale": "cracking"
 }

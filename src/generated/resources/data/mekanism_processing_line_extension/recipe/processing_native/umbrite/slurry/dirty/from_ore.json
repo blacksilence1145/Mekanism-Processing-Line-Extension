@@ -10,7 +10,7 @@
     },
     {
       "type": "mekanism_processing_line_extension:scale_enabled",
-      "scale": "dissolution"
+      "scale": "dissolving"
     }
   ],
   "type": "mekanism_processing_line_extension:tag_dissolution",
@@ -27,5 +27,5 @@
     "id": "mekanism_processing_line_extension:dirty_umbrite"
   },
   "per_tick_usage": true,
-  "scale": "dissolution"
+  "scale": "dissolving"
 }

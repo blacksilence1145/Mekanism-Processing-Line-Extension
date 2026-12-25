@@ -1,0 +1,30 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "evolvedmekanism"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "tag": "evolvedmekanism:alloys/subatomic"
+    },
+    "F": {
+      "item": "evolvedmekanism:quantum_purifying_factory"
+    },
+    "G": {
+      "tag": "c:glass_blocks"
+    }
+  },
+  "pattern": [
+    " G ",
+    "AFA",
+    " G "
+  ],
+  "result": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:quantum_purifying_module"
+  }
+}

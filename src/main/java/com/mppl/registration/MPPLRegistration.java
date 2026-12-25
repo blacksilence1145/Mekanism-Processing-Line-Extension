@@ -6,6 +6,9 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import com.mppl.content.ExtractingTier;
 import com.mppl.content.FactorySeries;
 import com.mppl.content.OreKind;
+import com.mppl.content.item.IntegratedModuleItem;
+import com.mppl.content.module.IntegratedModuleSpec;
+import com.mppl.content.module.IntegratedModules;
 import com.mppl.content.tile.TileEntityChemicalAsyncProcessor;
 import com.mppl.content.tile.TileEntityIntegratedOreProcessor;
 import com.mppl.content.tile.TileEntityLeachingFactory;
@@ -257,6 +260,8 @@ public final class MPPLRegistration {
     public static ContainerTypeRegistryObject<com.mppl.inventory.IntegratedOreProcessorContainer>
             INTEGRATED_ORE_PROCESSING_SYSTEM_CONTAINER;
     private static Machine<TileEntityIntegratedOreProcessor> integratedOreProcessorType;
+    /** 独立处理模块物品：工厂模块、单机模块和反质子合成模块；不依赖 ExtractingTier 或工厂方块是否注册。 */
+    public static final Map<String, ItemRegistryObject<IntegratedModuleItem>> MODULE_ITEMS = new LinkedHashMap<>();
 
     // ---- 1.2.0：钨保底 / 富集钨 / 钨钢 / 砂叶 ----
     /**
@@ -275,11 +280,13 @@ public final class MPPLRegistration {
     public static ItemRegistryObject<BlockItem> TUNGSTEN_BLOCK_ITEM;
     public static ItemRegistryObject<Item> RAW_TUNGSTEN;
     public static ItemRegistryObject<Item> TUNGSTEN_INGOT;
+    public static ItemRegistryObject<Item> TUNGSTEN_NUGGET;
     /** 始终注册：富集钨物品/化学品、钨钢系列、砂叶与砂叶粉。 */
     public static ItemRegistryObject<Item> ENRICHED_TUNGSTEN;
     public static DeferredChemical<Chemical> ENRICHED_TUNGSTEN_CHEMICAL;
     public static ItemRegistryObject<Item> TUNGSTEN_STEEL_DUST;
     public static ItemRegistryObject<Item> TUNGSTEN_STEEL_INGOT;
+    public static ItemRegistryObject<Item> TUNGSTEN_STEEL_NUGGET;
     public static DeferredBlock<Block> TUNGSTEN_STEEL_BLOCK;
     public static ItemRegistryObject<BlockItem> TUNGSTEN_STEEL_BLOCK_ITEM;
     public static DeferredBlock<com.mppl.content.block.MPPLDescriptionBlock> TUNGSTEN_STEEL_CASING;
@@ -295,6 +302,7 @@ public final class MPPLRegistration {
     public static ItemRegistryObject<BlockItem> COBALT_BLOCK_ITEM;
     public static ItemRegistryObject<Item> RAW_COBALT;
     public static ItemRegistryObject<Item> COBALT_INGOT;
+    public static ItemRegistryObject<Item> COBALT_NUGGET;
     public static ItemRegistryObject<Item> ENRICHED_COBALT;
     public static DeferredChemical<Chemical> ENRICHED_COBALT_CHEMICAL;
     public static DeferredBlock<Block> SANDLEAF;
@@ -359,6 +367,8 @@ public final class MPPLRegistration {
                     .title(Component.translatable("itemGroup." + MODID))
                     .icon(() -> new ItemStack((MACHINES.containsKey(ExtractingTier.BASIC) ? MACHINES.get(ExtractingTier.BASIC) : MACHINES.get(ExtractingTier.SINGLE)).get()))
                     .displayItems((params, output) -> {
+                        boolean showFragments = MPPLConfig.crackingRatio() > 0L;
+                        boolean showExtraLine = MPPLConfig.grindingRatio() > 0L;
                         // 创造栏最前：钨系列、钴系列、钨钢系列、砂叶系列（位于化学浸出室之前）。
                         if (TUNGSTEN_FALLBACK_ACTIVE) {
                             output.accept(TUNGSTEN_ORE_ITEM.get());
@@ -366,6 +376,7 @@ public final class MPPLRegistration {
                             output.accept(RAW_TUNGSTEN_BLOCK_ITEM.get());
                             output.accept(RAW_TUNGSTEN.get());
                             output.accept(TUNGSTEN_INGOT.get());
+                            output.accept(TUNGSTEN_NUGGET.get());
                             output.accept(TUNGSTEN_BLOCK_ITEM.get());
                         }
                         output.accept(ENRICHED_TUNGSTEN.get());
@@ -383,6 +394,7 @@ public final class MPPLRegistration {
                         output.accept(RAW_COBALT_BLOCK_ITEM.get());
                         output.accept(RAW_COBALT.get());
                         output.accept(COBALT_INGOT.get());
+                        output.accept(COBALT_NUGGET.get());
                         output.accept(COBALT_BLOCK_ITEM.get());
                         output.accept(ENRICHED_COBALT.get());
                         if (ORE_NATIVE_CRYSTAL.containsKey("cobalt")) {
@@ -394,6 +406,7 @@ public final class MPPLRegistration {
                         }
                         output.accept(TUNGSTEN_STEEL_DUST.get());
                         output.accept(TUNGSTEN_STEEL_INGOT.get());
+                        output.accept(TUNGSTEN_STEEL_NUGGET.get());
                         output.accept(TUNGSTEN_STEEL_BLOCK_ITEM.get());
                         output.accept(TUNGSTEN_STEEL_CASING_ITEM.get());
                         output.accept(SANDLEAF_ITEM.get());
@@ -431,22 +444,26 @@ public final class MPPLRegistration {
 
                         ORE_PLASMA.keySet().forEach(ore -> {
                             output.accept(ORE_PELLET.get(ore).get());
-                            output.accept(ORE_FRAGMENT.get(ore).get());
-                            output.accept(ORE_CRYSTAL.get(ore).get());
-                            ItemRegistryObject<Item> halogenDust = ORE_HALOGEN_DUST.get(ore);
-                            if (halogenDust != null) {
-                                output.accept(halogenDust.get());
+                            if (showFragments) {
+                                output.accept(ORE_FRAGMENT.get(ore).get());
                             }
-                            ItemRegistryObject<Item> denseDust = ORE_DENSE_DUST.get(ore);
-                            if (denseDust != null) {
-                                output.accept(denseDust.get());
+                            output.accept(ORE_CRYSTAL.get(ore).get());
+                            if (showExtraLine) {
+                                ItemRegistryObject<Item> halogenDust = ORE_HALOGEN_DUST.get(ore);
+                                if (halogenDust != null) {
+                                    output.accept(halogenDust.get());
+                                }
+                                ItemRegistryObject<Item> denseDust = ORE_DENSE_DUST.get(ore);
+                                if (denseDust != null) {
+                                    output.accept(denseDust.get());
+                                }
                             }
                         });
 
                         // 没有污浊水晶条目的矿（例如外部提供钨时的致密粉）放在末尾兜底；
-                        // 同一矿的含卤粉仍排在其致密粉之前。
+                        // 同一矿的含卤粉仍排在其致密粉之前。额外线关闭时整组隐藏。
                         ORE_DENSE_DUST.forEach((ore, item) -> {
-                            if (!ORE_PLASMA.containsKey(ore)) {
+                            if (showExtraLine && !ORE_PLASMA.containsKey(ore)) {
                                 ItemRegistryObject<Item> halogenDust = ORE_HALOGEN_DUST.get(ore);
                                 if (halogenDust != null) {
                                     output.accept(halogenDust.get());
@@ -480,12 +497,35 @@ public final class MPPLRegistration {
                     })
                     .build());
 
+    /** 独立创造栏：全部处理模块（工厂 / 单机 / 反质子合成），无配方，仅创造模式获取。 */
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MODULES_TAB =
+            TABS.register("modules", () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup." + MODID + ".modules"))
+                    .icon(() -> new ItemStack(moduleTabIcon()))
+                    .displayItems((params, output) -> {
+                        for (IntegratedModuleSpec spec : IntegratedModules.all()) {
+                            ItemRegistryObject<IntegratedModuleItem> item = MODULE_ITEMS.get(spec.id());
+                            if (item != null) {
+                                output.accept(item.get());
+                            }
+                        }
+                    })
+                    .build());
+
     private static Item moreIntermediatesIcon() {
         for (ItemRegistryObject<Item> item : ORE_CLUMP.values()) {
             return item.get();
         }
         if (!ORE_PELLET.isEmpty()) {
             return ORE_PELLET.values().iterator().next().get();
+        }
+        return MACHINE_ITEMS.get(ExtractingTier.SINGLE).get();
+    }
+
+    private static Item moduleTabIcon() {
+        ItemRegistryObject<IntegratedModuleItem> icon = MODULE_ITEMS.get(IntegratedModules.ICON_ID);
+        if (icon != null) {
+            return icon.get();
         }
         return MACHINE_ITEMS.get(ExtractingTier.SINGLE).get();
     }
@@ -551,15 +591,13 @@ public final class MPPLRegistration {
                     () -> new BlockItem(block.get(), new Item.Properties())));
         }
 
-        // 再处理/研磨中间体：含卤矿物粉；reprocessingMultiplier=0 时随所有再处理配方一起不注册。
-        if (MPPLConfig.reprocessingMultiplierEarly() > 0L) {
-            for (OreKind ore : OreKind.values()) {
-                if (!ore.isAvailable() || !MPPLConfig.isOreEnabled(ore.id())) {
-                    continue;
-                }
-                ORE_HALOGEN_DUST.put(ore.id(), ITEMS.register(ore.halogenDustName(),
-                        () -> new Item(new Item.Properties())));
+        // 再处理/研磨中间体：含卤矿物粉始终注册；Ratio 为 0 时仅在 JEI/创造栏隐藏。
+        for (OreKind ore : OreKind.values()) {
+            if (!ore.isAvailable() || !MPPLConfig.isOreEnabled(ore.id())) {
+                continue;
             }
+            ORE_HALOGEN_DUST.put(ore.id(), ITEMS.register(ore.halogenDustName(),
+                    () -> new Item(new Item.Properties())));
         }
 
         // 玩偶：doll_658（测试玩偶）+ doll_659..doll_670（1..12 号囚犯）
@@ -645,6 +683,16 @@ public final class MPPLRegistration {
                 TileEntityIntegratedOreProcessor.class,
                 (id, inv, tile) -> new com.mppl.inventory.IntegratedOreProcessorContainer(id, inv, tile));
 
+        // 处理模块：基础等级 / 单机 / 反质子 / 管理员始终注册；EM、MEKE、EME 工厂模块按
+        // 来源模组存在性门控（与对应工厂方块一致）。
+        for (IntegratedModuleSpec spec : IntegratedModules.all()) {
+            if (!spec.isAvailable()) {
+                continue;
+            }
+            MODULE_ITEMS.put(spec.id(), ITEMS.register(spec.id(),
+                    () -> new IntegratedModuleItem(spec)));
+        }
+
         // ---- 1.2.0 钨系列：自有物品与中间产物始终按配置注册；配方冲突交给 AlmostUnified，worldgen 仍只在缺少外部钨源时启用 ----
         TUNGSTEN_FALLBACK_ACTIVE = OreKind.TUNGSTEN.usesOwnSeries()
                 && MPPLConfig.isOreEnabled(OreKind.TUNGSTEN.id());
@@ -716,6 +764,7 @@ public final class MPPLRegistration {
                 (Supplier<BlockItem>) () -> new BlockItem(COBALT_BLOCK.get(), new Item.Properties()));
         RAW_COBALT = ITEMS.register("raw_cobalt", () -> new Item(new Item.Properties()));
         COBALT_INGOT = ITEMS.register("cobalt_ingot", () -> new Item(new Item.Properties()));
+        COBALT_NUGGET = ITEMS.register("cobalt_nugget", () -> new Item(new Item.Properties()));
         ENRICHED_COBALT = ITEMS.register("enriched_cobalt", () -> new Item(new Item.Properties()));
         ENRICHED_COBALT_CHEMICAL = CHEMICALS.register("enriched_cobalt", 0xFF4F73B0);
         if (TUNGSTEN_FALLBACK_ACTIVE) {
@@ -737,6 +786,7 @@ public final class MPPLRegistration {
                     (Supplier<BlockItem>) () -> new BlockItem(TUNGSTEN_BLOCK.get(), new Item.Properties()));
             RAW_TUNGSTEN = ITEMS.register("raw_tungsten", () -> new Item(new Item.Properties()));
             TUNGSTEN_INGOT = ITEMS.register("tungsten_ingot", () -> new Item(new Item.Properties()));
+            TUNGSTEN_NUGGET = ITEMS.register("tungsten_nugget", () -> new Item(new Item.Properties()));
         }
 
         // ---- 1.2.0 始终注册：富集钨、钨钢系列、砂叶 ----
@@ -744,6 +794,7 @@ public final class MPPLRegistration {
         ENRICHED_TUNGSTEN_CHEMICAL = CHEMICALS.register("enriched_tungsten", 0xFFC39FC9);
         TUNGSTEN_STEEL_DUST = ITEMS.register("tungstensteel_dust", () -> new Item(new Item.Properties()));
         TUNGSTEN_STEEL_INGOT = ITEMS.register("tungstensteel_ingot", () -> new Item(new Item.Properties()));
+        TUNGSTEN_STEEL_NUGGET = ITEMS.register("tungstensteel_nugget", () -> new Item(new Item.Properties()));
         TUNGSTEN_STEEL_BLOCK = BLOCKS.register("tungstensteel_block",
                 () -> new Block(tungstenSteelBlockProperties));
         TUNGSTEN_STEEL_BLOCK_ITEM = ITEMS.register("tungstensteel_block",

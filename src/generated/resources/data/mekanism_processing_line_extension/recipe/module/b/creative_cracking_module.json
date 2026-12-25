@@ -1,0 +1,33 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "evolvedmekanism"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "tag": "evolvedmekanism:alloys/creative"
+    },
+    "C": {
+      "tag": "c:circuits/creative"
+    },
+    "I": {
+      "tag": "minecraft:nether_star"
+    },
+    "P": {
+      "item": "mekanism_processing_line_extension:multiversal_cracking_module"
+    }
+  },
+  "pattern": [
+    "ACA",
+    "IPI",
+    "ACA"
+  ],
+  "result": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:creative_cracking_module"
+  }
+}

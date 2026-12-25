@@ -6,7 +6,7 @@
     },
     {
       "type": "mekanism_processing_line_extension:scale_enabled",
-      "scale": "tokamak"
+      "scale": "plasma_ionizing"
     }
   ],
   "type": "mekanism_processing_line_extension:plasma_ionizing",
@@ -22,5 +22,5 @@
     "count": 3,
     "tag": "c:raw_materials/tin"
   },
-  "scale": "tokamak"
+  "scale": "plasma_ionizing"
 }

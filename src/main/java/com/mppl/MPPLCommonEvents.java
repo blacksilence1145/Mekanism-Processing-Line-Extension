@@ -2,6 +2,11 @@ package com.mppl;
 
 import com.mppl.content.ExtractingTier;
 import com.mppl.content.OreKind;
+import com.mppl.content.item.IntegratedModuleItem;
+import com.mppl.content.module.IntegratedModuleKind;
+import com.mppl.content.module.IntegratedModuleSpec;
+import com.mppl.content.module.IntegratedModules;
+import com.mppl.content.module.IntegratedSpeedProfile;
 import com.mppl.content.tile.TileEntityChemicalAsyncProcessor;
 import com.mppl.content.tile.TileEntityLeachingFactory;
 import com.mppl.content.tile.TileEntityMiniatureStellarator;
@@ -36,6 +41,7 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -233,6 +239,8 @@ public final class MPPLCommonEvents {
 
         try {
             verifyIntegratedModuleAcceptance(tile);
+            verifyIntegratedModuleNameColors();
+            verifyModuleRecipesAndNuggets();
             tile.getComponent().addUpgrades(mekanism.api.Upgrade.SPEED, 8);
             tile.recalculateUpgrades(mekanism.api.Upgrade.SPEED);
             mekanism.api.Upgrade stack = com.mppl.content.MekTierCompat.stackUpgrade();
@@ -249,18 +257,21 @@ public final class MPPLCommonEvents {
             }
             long integratedChemicalUsage1000 = com.mppl.util.MPPLUpgradeHelper.chemicalUsagePerOperation(
                     tile, 1000L);
+            probeIntegratedWashingSpeed(tile);
 
             int route;
             int expected;
             if (fast) {
                 route = 5;
                 expected = 5;
-                insertIntegratedModule(tile, 5, mekanism.common.registries.MekanismBlocks.CHEMICAL_DISSOLUTION_CHAMBER.get());
-                insertIntegratedModule(tile, 6, mekanism.common.registries.MekanismBlocks.CHEMICAL_WASHER.get());
-                insertIntegratedModule(tile, 7, mekanism.common.registries.MekanismBlocks.CHEMICAL_CRYSTALLIZER.get());
-                insertIntegratedModule(tile, 8, mekanism.common.registries.MekanismBlocks.CHEMICAL_INJECTION_CHAMBER.get());
-                insertIntegratedModule(tile, 9, mekanism.common.registries.MekanismBlocks.PURIFICATION_CHAMBER.get());
-                insertIntegratedModule(tile, 10, mekanism.common.registries.MekanismBlocks.CRUSHER.get());
+                insertIntegratedModule(tile, 5, "chemical_dissolution_chamber_module");
+                insertIntegratedModule(tile, 6,
+                        MPPLRegistration.MODULE_ITEMS.containsKey("infinite_multiversal_washing_module")
+                                ? "infinite_multiversal_washing_module" : "basic_washing_module");
+                insertIntegratedModule(tile, 7, "chemical_crystallizer_module");
+                insertIntegratedModule(tile, 8, "chemical_injection_chamber_module");
+                insertIntegratedModule(tile, 9, "purification_chamber_module");
+                insertIntegratedModule(tile, 10, "crusher_module");
                 fillIntegratedChemical(tile, 3, "mekanism", "sulfuric_acid");
                 fillIntegratedChemical(tile, 4, "mekanism", "hydrogen_chloride");
                 fillIntegratedChemical(tile, 5, "mekanism", "oxygen");
@@ -268,8 +279,8 @@ public final class MPPLCommonEvents {
             } else {
                 route = 9;
                 expected = 3;
-                insertIntegratedModule(tile, 9, mekanism.common.registries.MekanismBlocks.PURIFICATION_CHAMBER.get());
-                insertIntegratedModule(tile, 10, mekanism.common.registries.MekanismBlocks.CRUSHER.get());
+                insertIntegratedModule(tile, 9, "purification_chamber_module");
+                insertIntegratedModule(tile, 10, "crusher_module");
                 fillIntegratedChemical(tile, 4, "mekanism", "hydrogen_chloride");
                 fillIntegratedChemical(tile, 5, "mekanism", "oxygen");
             }
@@ -288,8 +299,8 @@ public final class MPPLCommonEvents {
     }
 
     /**
-     * 机器槽回归：1/3/4 的 17 级本模组工厂、5-10 的 17 级外部工厂、全部对应单体，以及 2 槽大/小反质子。
-     * 用真实模块槽的 MANUAL 模拟插入，并用与运行时一致的 baseParallelForModule 核对并行。
+     * 机器槽回归：基础/单机/反质子/管理员模块始终注册，EM/MEKE/EME 模块按来源模组门控；
+     * 只接受本阶段模块（管理员协议任意阶段）、可堆叠到 64。模块并行按 processes × 数量 计算。
      */
     private static void verifyIntegratedModuleAcceptance(
             com.mppl.content.tile.TileEntityIntegratedOreProcessor tile) {
@@ -300,133 +311,454 @@ public final class MPPLCommonEvents {
                 return;
             }
             boolean pass = true;
-            StringBuilder detail = new StringBuilder();
+            int total = 0;
+            int accepted = 0;
+            int parallelOk = 0;
+            int maxStackOk = 0;
+            int unplaceableOk = 0;
+            int factoryCount = 0;
+            int singleCount = 0;
+            int antiprotonCount = 0;
+            int adminCount = 0;
+            int adminStages = 0;
+            int adminParallelStages = 0;
+            boolean profilesOk = true;
+            boolean colorsOk = true;
 
-            String[] ownNames = {"stage1", "stage3", "stage4"};
-            int[] ownStages = {1, 3, 4};
-            com.mppl.content.FactorySeries[] ownSeries = {
-                    com.mppl.content.FactorySeries.TOKAMAK,
-                    com.mppl.content.FactorySeries.STELLARATOR,
-                    com.mppl.content.FactorySeries.LEACHING
-            };
-            for (int i = 0; i < ownStages.length; i++) {
-                int stage = ownStages[i];
-                var tiers = MPPLRegistration.FACTORY_MACHINES.get(ownSeries[i]);
-                int total = 0;
-                int accepted = 0;
-                int parallelOk = 0;
-                if (tiers != null || stage == 4) {
-                    for (ExtractingTier tier : ExtractingTier.factoryTiersInDisplayOrder()) {
-                        var blockEntry = stage == 4
-                                ? MPPLRegistration.MACHINES.get(tier)
-                                : (tiers == null ? null : tiers.get(tier));
-                        if (blockEntry == null) {
-                            continue;
-                        }
-                        ItemStack stack = new ItemStack(blockEntry.get());
-                        total++;
+            boolean emLoaded = net.neoforged.fml.ModList.get().isLoaded("evolvedmekanism");
+            boolean mekeLoaded = net.neoforged.fml.ModList.get().isLoaded("mekanism_extras");
+            boolean emeLoaded = net.neoforged.fml.ModList.get().isLoaded("emextras");
+            int expectedFactory = 4 * 9 + (emLoaded ? 5 * 9 : 0) + (mekeLoaded ? 4 * 9 : 0)
+                    + (emeLoaded ? 4 * 9 : 0);
+            int expectedTotal = expectedFactory + 9 + 4 + 1;
+
+            for (IntegratedModuleSpec spec : IntegratedModules.all()) {
+                var itemEntry = MPPLRegistration.MODULE_ITEMS.get(spec.id());
+                if (!spec.isAvailable()) {
+                    if (itemEntry != null) {
+                        pass = false;
+                    }
+                    continue;
+                }
+                total++;
+                switch (spec.kind()) {
+                    case FACTORY -> factoryCount++;
+                    case SINGLE -> singleCount++;
+                    case ANTIPROTON -> antiprotonCount++;
+                    case ADMIN -> adminCount++;
+                }
+                if (itemEntry == null) {
+                    pass = false;
+                    continue;
+                }
+                Item moduleItem = itemEntry.get();
+                ItemStack stack = new ItemStack(moduleItem, 4);
+                if (stack.getMaxStackSize() == IntegratedModuleSpec.MAX_STACK) {
+                    maxStackOk++;
+                }
+                if (!(moduleItem instanceof net.minecraft.world.item.BlockItem)) {
+                    unplaceableOk++;
+                }
+                long expected = Math.min(Integer.MAX_VALUE, (long) spec.processes() * 4L);
+                if (spec.isAllStages()) {
+                    for (int stage = 1; stage <= 10; stage++) {
                         if (moduleSlots[stage - 1].insertItem(stack, Action.SIMULATE,
                                 AutomationType.MANUAL).isEmpty()) {
-                            accepted++;
+                            adminStages++;
                         }
                         if (com.mppl.content.tile.TileEntityIntegratedOreProcessor
-                                .baseParallelForModule(stage, stack) == tier.processes()) {
-                            parallelOk++;
+                                .baseParallelForModule(stage, stack) == (int) expected) {
+                            adminParallelStages++;
                         }
                     }
-                }
-                detail.append(ownNames[i]).append('=').append(accepted).append('/').append(total)
-                        .append("(base=").append(parallelOk).append('/').append(total).append(") ");
-                pass &= total > 0 && accepted == total && parallelOk == total;
-            }
-
-            String[] externalNames = {"stage5", "stage6", "stage7", "stage8", "stage9", "stage10"};
-            int[] externalStages = {5, 6, 7, 8, 9, 10};
-            String[] externalFamilies = {"dissolving", "washing", "crystallizing", "injecting", "purifying", "crushing"};
-            String[] namespaces = {"mekanism", "mekmm", "evolvedmekanism", "mekanism_extras", "emextras"};
-            for (int s = 0; s < externalStages.length; s++) {
-                int stage = externalStages[s];
-                int total = 0;
-                int accepted = 0;
-                int parallelOk = 0;
-                for (ExtractingTier tier : ExtractingTier.factoryTiersInDisplayOrder()) {
-                    for (String namespace : namespaces) {
-                        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(namespace,
-                                tier.id() + "_" + externalFamilies[s] + "_factory");
-                        var blockOpt = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(id);
-                        if (blockOpt.isEmpty()) {
-                            continue;
-                        }
-                        ItemStack stack = new ItemStack(blockOpt.get());
-                        total++;
-                        if (moduleSlots[stage - 1].insertItem(stack, Action.SIMULATE,
-                                AutomationType.MANUAL).isEmpty()) {
-                            accepted++;
-                        }
-                        if (com.mppl.content.tile.TileEntityIntegratedOreProcessor
-                                .baseParallelForModule(stage, stack) == tier.processes()) {
-                            parallelOk++;
-                        }
+                    if (spec.speedProfile() != IntegratedSpeedProfile.ADAPTIVE
+                            || spec.speedProfile().resolveForStage(5) != IntegratedSpeedProfile.GENERIC
+                            || spec.speedProfile().resolveForStage(6) != IntegratedSpeedProfile.WASHING_2N) {
+                        profilesOk = false;
+                    }
+                } else {
+                    int stage = spec.stageNumber();
+                    if (moduleSlots[stage - 1].insertItem(stack, Action.SIMULATE,
+                            AutomationType.MANUAL).isEmpty()) {
+                        accepted++;
+                    }
+                    if (com.mppl.content.tile.TileEntityIntegratedOreProcessor
+                            .baseParallelForModule(stage, stack) == (int) expected) {
+                        parallelOk++;
+                    }
+                    boolean shouldWash = stage == 6;
+                    if (spec.speedProfile() != (shouldWash ? IntegratedSpeedProfile.WASHING_2N
+                            : IntegratedSpeedProfile.GENERIC)) {
+                        profilesOk = false;
                     }
                 }
-                detail.append(externalNames[s]).append('=').append(accepted).append('/').append(total)
-                        .append("(base=").append(parallelOk).append('/').append(total).append(") ");
-                pass &= total > 0 && accepted == total && parallelOk == total;
-            }
-
-            List<ItemStack> singles = List.of(
-                    new ItemStack(MPPLRegistration.PLASMA_IONIZER.get()),
-                    new ItemStack(MekanismBlocks.ANTIPROTONIC_NUCLEOSYNTHESIZER.get()),
-                    new ItemStack(MPPLRegistration.STELLARATOR.get()),
-                    new ItemStack(MPPLRegistration.MACHINES.get(ExtractingTier.SINGLE).get()),
-                    new ItemStack(MekanismBlocks.CHEMICAL_DISSOLUTION_CHAMBER.get()),
-                    new ItemStack(MekanismBlocks.CHEMICAL_WASHER.get()),
-                    new ItemStack(MekanismBlocks.CHEMICAL_CRYSTALLIZER.get()),
-                    new ItemStack(MekanismBlocks.CHEMICAL_INJECTION_CHAMBER.get()),
-                    new ItemStack(MekanismBlocks.PURIFICATION_CHAMBER.get()),
-                    new ItemStack(MekanismBlocks.CRUSHER.get())
-            );
-            int singleAccepted = 0;
-            int singleParallelOk = 0;
-            for (int i = 0; i < singles.size(); i++) {
-                int stage = i + 1;
-                if (moduleSlots[i].insertItem(singles.get(i), Action.SIMULATE, AutomationType.MANUAL).isEmpty()) {
-                    singleAccepted++;
-                }
-                if (com.mppl.content.tile.TileEntityIntegratedOreProcessor
-                        .baseParallelForModule(stage, singles.get(i)) == 1) {
-                    singleParallelOk++;
+                if (spec.kind() == IntegratedModuleKind.FACTORY ? spec.nameColor() == null
+                        : spec.nameColor() != null) {
+                    colorsOk = false;
                 }
             }
-            detail.append("singles=").append(singleAccepted).append("/10(base=").append(singleParallelOk).append("/10) ");
-            pass &= singleAccepted == 10 && singleParallelOk == 10;
 
-            ItemStack large = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
-                    ResourceLocation.fromNamespaceAndPath("mekmm", "large_antiprotonic_nucleosynthesizer")));
-            int largeAccepted = moduleSlots[1].insertItem(large, Action.SIMULATE, AutomationType.MANUAL).isEmpty() ? 1 : 0;
-            int largeParallel = com.mppl.content.tile.TileEntityIntegratedOreProcessor
-                    .baseParallelForModule(2, large);
-            detail.append("stage2Large=").append(largeAccepted).append("/1(base=").append(largeParallel).append(") ");
-            pass &= largeAccepted == 1 && largeParallel == 64;
+            IntegratedModuleSpec adminSpec = IntegratedModules.byId(
+                    "endministrator_operation_protocol");
+            boolean adminConfigOk = adminSpec != null
+                    && adminSpec.kind() == IntegratedModuleKind.ADMIN
+                    && adminSpec.isAllStages()
+                    && adminSpec.processes() == 33_554_431
+                    && adminSpec.speedProfile() == IntegratedSpeedProfile.ADAPTIVE
+                    && adminSpec.nameColor() == null;
+            boolean adminFirst = !IntegratedModules.all().isEmpty()
+                    && "endministrator_operation_protocol".equals(IntegratedModules.all().get(0).id());
+            boolean registered = MPPLRegistration.MODULE_ITEMS.size() == total;
+            int stage2Levels = 0;
+            boolean stage2Ok = true;
+            int[] stage2Processes = {1, 4, 16, 64};
+            for (int level = 1; level <= 4; level++) {
+                IntegratedModuleSpec spec = IntegratedModules.byId(
+                        "antiproton_synthesis_module_" + level);
+                if (spec != null && spec.stageNumber() == 2
+                        && spec.kind() == IntegratedModuleKind.ANTIPROTON
+                        && spec.processes() == stage2Processes[level - 1]) {
+                    stage2Levels++;
+                } else {
+                    stage2Ok = false;
+                }
+            }
 
-            MPPLMod.LOGGER.info("[selftest] integrated module acceptance PASS={} {}", pass, detail.toString().trim());
+            // 模块槽固定 64；同一个非空槽不能再混入另一等级的同类模块。
+            Item basicLeaching = MPPLRegistration.MODULE_ITEMS.get("basic_leaching_module").get();
+            Item advancedLeaching = MPPLRegistration.MODULE_ITEMS.get("advanced_leaching_module").get();
+            var slot4 = moduleSlots[3];
+            boolean slotLimit64 = slot4 != null
+                    && slot4.getLimit(new ItemStack(basicLeaching)) == IntegratedModuleSpec.MAX_STACK;
+            boolean accept64 = false;
+            boolean noMix = false;
+            ItemStack slot4Original = slot4 == null ? ItemStack.EMPTY : slot4.getStack().copy();
+            try {
+                if (slot4 != null) {
+                    slot4.setStack(ItemStack.EMPTY);
+                    accept64 = slot4.insertItem(new ItemStack(basicLeaching, 64),
+                            Action.SIMULATE, AutomationType.MANUAL).isEmpty();
+                    slot4.setStack(new ItemStack(basicLeaching, 1));
+                    noMix = slot4.insertItem(new ItemStack(advancedLeaching, 4),
+                            Action.SIMULATE, AutomationType.MANUAL).getCount() == 4;
+                }
+            } finally {
+                if (slot4 != null) {
+                    slot4.setStack(slot4Original);
+                }
+            }
+
+            // 旧工厂/单机/反质子方块全部退出模块槽：它们都是普通 BlockItem，必须被拒绝。
+            List<ItemStack> legacyBlocks = new ArrayList<>();
+            List<Integer> legacyStages = new ArrayList<>();
+            legacyBlocks.add(new ItemStack(MekanismBlocks.CHEMICAL_WASHER.get()));
+            legacyStages.add(6);
+            legacyBlocks.add(new ItemStack(MekanismBlocks.ANTIPROTONIC_NUCLEOSYNTHESIZER.get()));
+            legacyStages.add(2);
+            legacyBlocks.add(new ItemStack(MPPLRegistration.PLASMA_IONIZER.get()));
+            legacyStages.add(1);
+            legacyBlocks.add(new ItemStack(MPPLRegistration.MACHINES.get(ExtractingTier.SINGLE).get()));
+            legacyStages.add(4);
+            var basicWashingFactory = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(
+                    ResourceLocation.fromNamespaceAndPath("mekmm", "basic_washing_factory"));
+            if (basicWashingFactory.isPresent()) {
+                legacyBlocks.add(new ItemStack(basicWashingFactory.get()));
+                legacyStages.add(6);
+            }
+            int legacyRejected = 0;
+            for (int i = 0; i < legacyBlocks.size(); i++) {
+                int stage = legacyStages.get(i);
+                ItemStack legacy = legacyBlocks.get(i);
+                if (!moduleSlots[stage - 1].insertItem(legacy, Action.SIMULATE,
+                        AutomationType.MANUAL).isEmpty()) {
+                    legacyRejected++;
+                }
+            }
+
+            pass &= total == expectedTotal && accepted == expectedTotal - 1
+                    && parallelOk == expectedTotal - 1
+                    && maxStackOk == total && unplaceableOk == total
+                    && adminCount == 1 && adminStages == 10 && adminParallelStages == 10
+                    && adminConfigOk && adminFirst
+                    && profilesOk && colorsOk && registered
+                    && factoryCount == expectedFactory && singleCount == 9 && antiprotonCount == 4
+                    && stage2Ok && stage2Levels == 4
+                    && slotLimit64 && accept64 && noMix
+                    && legacyRejected == legacyBlocks.size();
+            MPPLMod.LOGGER.info(
+                    "[selftest] integrated module acceptance PASS={} modules={}/{} factory={}/{} singles={} antiproton={} admin={} accepted={}/{} parallel4x={}/{} em={} meke={} eme={} adminStages={}/10 adminParallel={}/10 adminConfig={} adminFirst={} maxStack={} unplaceable={} profiles={} colors={} registered={} stage2={}/4 slotLimit={} accept64={} noMix={} legacyRejected={}/{}",
+                    pass, total, expectedTotal, factoryCount, expectedFactory, singleCount,
+                    antiprotonCount, adminCount, accepted, expectedTotal - 1, parallelOk,
+                    expectedTotal - 1, emLoaded, mekeLoaded, emeLoaded, adminStages,
+                    adminParallelStages, adminConfigOk, adminFirst, maxStackOk, unplaceableOk,
+                    profilesOk, colorsOk, registered, stage2Levels, slotLimit64, accept64, noMix,
+                    legacyRejected, legacyBlocks.size());
         } catch (Throwable error) {
             MPPLMod.LOGGER.warn("[selftest] integrated module acceptance failed: {}", error.toString());
         }
     }
 
+    /**
+     * 动态名称颜色回归：把模块物品名与同等级工厂物品名逐项对比。
+     * EME 四级与 MEKE 的 COSMIC / INFINITE 应和工厂方块使用同一套实时颜色。
+     */
+    private static void verifyIntegratedModuleNameColors() {
+        try {
+            ExtractingTier[] dynamicTiers = {ExtractingTier.COSMIC, ExtractingTier.INFINITE,
+                    ExtractingTier.ABSOLUTE_OVERCLOCKED, ExtractingTier.SUPREME_QUANTUM,
+                    ExtractingTier.COSMIC_DENSE, ExtractingTier.INFINITE_MULTIVERSAL};
+            int checked = 0;
+            int matched = 0;
+            StringBuilder detail = new StringBuilder();
+            for (ExtractingTier tier : dynamicTiers) {
+                var factoryItem = MPPLRegistration.MACHINE_ITEMS.get(tier);
+                var moduleItem = MPPLRegistration.MODULE_ITEMS.get(tier.id() + "_leaching_module");
+                if (factoryItem == null || moduleItem == null) {
+                    detail.append(tier.id()).append("=skip ");
+                    continue;
+                }
+                boolean ok = false;
+                for (int attempt = 0; attempt < 3 && !ok; attempt++) {
+                    var factoryColor = new ItemStack(factoryItem.get()).getHoverName().getStyle().getColor();
+                    var moduleColor = new ItemStack(moduleItem.get()).getHoverName().getStyle().getColor();
+                    ok = factoryColor != null && moduleColor != null
+                            && factoryColor.getValue() == moduleColor.getValue();
+                }
+                checked++;
+                if (ok) {
+                    matched++;
+                }
+                detail.append(tier.id()).append('=').append(ok).append(' ');
+            }
+            MPPLMod.LOGGER.info(
+                    "[selftest] integrated module name colors PASS={} checked={} matched={} detail=[{}]",
+                    matched == checked, checked, matched, detail.toString().trim());
+        } catch (Throwable error) {
+            MPPLMod.LOGGER.warn("[selftest] integrated module name colors failed: {}", error.toString());
+        }
+    }
+
+    /**
+     * 模块配方与粒资源回归：按已加载的可选模组计算模块 a/b 应有数量，
+     * 并检查管理员协议无配方、粒物品/标签/六条无序转换配方存在。
+     */
+    private static void verifyModuleRecipesAndNuggets() {
+        try {
+            if (testLevel == null) {
+                MPPLMod.LOGGER.warn("[selftest] module recipes check skipped: no test level");
+                return;
+            }
+            var manager = testLevel.getRecipeManager();
+            boolean em = net.neoforged.fml.ModList.get().isLoaded("evolvedmekanism");
+            boolean meke = net.neoforged.fml.ModList.get().isLoaded("mekanism_extras");
+            boolean eme = net.neoforged.fml.ModList.get().isLoaded("emextras") && meke && em;
+            int tiers = 4 + (em ? 5 : 0) + (meke ? 4 : 0) + (eme ? 4 : 0);
+            int expectedA = tiers * 9 + 13;
+            int expectedB = tiers * 9;
+            long countA = manager.getRecipeIds().filter(id ->
+                    MPPLRegistration.MODID.equals(id.getNamespace())
+                            && id.getPath().startsWith("module/a/")).count();
+            long countB = manager.getRecipeIds().filter(id ->
+                    MPPLRegistration.MODID.equals(id.getNamespace())
+                            && id.getPath().startsWith("module/b/")).count();
+            boolean baseRecipes = present(manager, "module/a/chemical_washer_module")
+                    && present(manager, "module/a/basic_washing_module")
+                    && present(manager, "module/b/basic_washing_module")
+                    && present(manager, "module/a/antiproton_synthesis_module_4");
+            boolean adminRecipeFree = !present(manager, "module/a/endministrator_operation_protocol")
+                    && !present(manager, "module/b/endministrator_operation_protocol");
+            boolean emRecipes = !em
+                    || (present(manager, "module/a/overclocked_washing_module")
+                    && present(manager, "module/b/overclocked_washing_module"));
+            boolean mekeRecipes = !meke
+                    || (present(manager, "module/a/absolute_washing_module")
+                    && present(manager, "module/b/absolute_washing_module"));
+            boolean emeRecipes = !eme
+                    || (present(manager, "module/a/absolute_overclocked_washing_module")
+                    && present(manager, "module/b/absolute_overclocked_washing_module"));
+
+            boolean tungstenNugget = MPPLRegistration.TUNGSTEN_NUGGET != null;
+            boolean cargoNugget = MPPLRegistration.COBALT_NUGGET != null
+                    && MPPLRegistration.TUNGSTEN_STEEL_NUGGET != null;
+            var parentTag = net.minecraft.tags.TagKey.create(
+                    net.minecraft.core.registries.Registries.ITEM,
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("c", "nuggets"));
+            var cobaltTag = net.minecraft.tags.TagKey.create(
+                    net.minecraft.core.registries.Registries.ITEM,
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("c", "nuggets/cobalt"));
+            var tungstenTag = net.minecraft.tags.TagKey.create(
+                    net.minecraft.core.registries.Registries.ITEM,
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("c", "nuggets/tungsten"));
+            var steelTag = net.minecraft.tags.TagKey.create(
+                    net.minecraft.core.registries.Registries.ITEM,
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("c", "nuggets/tungstensteel"));
+            boolean tags = cargoNugget
+                    && new ItemStack(MPPLRegistration.COBALT_NUGGET.get()).is(parentTag)
+                    && new ItemStack(MPPLRegistration.COBALT_NUGGET.get()).is(cobaltTag)
+                    && new ItemStack(MPPLRegistration.TUNGSTEN_STEEL_NUGGET.get()).is(parentTag)
+                    && new ItemStack(MPPLRegistration.TUNGSTEN_STEEL_NUGGET.get()).is(steelTag)
+                    && (!tungstenNugget
+                    || (new ItemStack(MPPLRegistration.TUNGSTEN_NUGGET.get()).is(parentTag)
+                    && new ItemStack(MPPLRegistration.TUNGSTEN_NUGGET.get()).is(tungstenTag)));
+            boolean nuggetRecipes = present(manager, "cobalt_ingot_from_nuggets")
+                    && present(manager, "cobalt_nugget_from_ingot")
+                    && present(manager, "tungstensteel_ingot_from_nuggets")
+                    && present(manager, "tungstensteel_nugget_from_ingot")
+                    && (!tungstenNugget
+                    || (present(manager, "tungsten_ingot_from_nuggets")
+                    && present(manager, "tungsten_nugget_from_ingot")));
+            boolean pass = countA == expectedA && countB == expectedB
+                    && baseRecipes && adminRecipeFree && emRecipes && mekeRecipes && emeRecipes
+                    && tungstenNugget && cargoNugget && tags && nuggetRecipes;
+            MPPLMod.LOGGER.info(
+                    "[selftest] module recipes and nuggets PASS={} a={}/{} b={}/{} em={} meke={} eme={} baseRecipes={} adminRecipeFree={} nuggetItems={} tags={} nuggetRecipes={}",
+                    pass, countA, expectedA, countB, expectedB, em, meke, eme, baseRecipes,
+                    adminRecipeFree, tungstenNugget && cargoNugget, tags, nuggetRecipes);
+        } catch (Throwable error) {
+            MPPLMod.LOGGER.warn("[selftest] module recipes and nuggets failed: {}", error.toString());
+        }
+    }
+
+    private static boolean present(
+            net.minecraft.world.item.crafting.RecipeManager manager, String path) {
+        return manager.byKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                MPPLRegistration.MODID, path)).isPresent();
+    }
+
+    /**
+     * 阶段 6 洗涤速度回归：固定 requiredTicks=1，每 tick 操作数 = 模块 processes × 堆叠升级 × 2^速度升级，
+     * 并继续受脏浆液/水/纯净浆液罐容量限制。用当前已安装的速度/堆叠/化学品升级实测。
+     */
+    private static void probeIntegratedWashingSpeed(
+            com.mppl.content.tile.TileEntityIntegratedOreProcessor tile) {
+        try {
+            var plan = com.mppl.recipe.integrated.IntegratedOrePlan.build(
+                    testLevel.getRecipeManager(), 5, new ItemStack(net.minecraft.world.item.Items.COPPER_ORE));
+            var stage6 = plan == null ? null : plan.stage(6);
+            var slot = tile.getModuleSlots() == null ? null : tile.getModuleSlots()[5];
+            var dirty = tile.getDirtySlurryTank();
+            var clean = tile.getCleanSlurryTank();
+            var water = tile.getExternalFluidTank(1);
+            if (stage6 == null || slot == null || dirty == null || clean == null || water == null) {
+                MPPLMod.LOGGER.warn("[selftest] integrated washing speed probe SKIP plan/module/tank missing");
+                return;
+            }
+            ItemStack savedModule = slot.getStack().copy();
+            ChemicalStack savedDirty = dirty.getStack().copy();
+            ChemicalStack savedClean = clean.getStack().copy();
+            FluidStack savedWater = water.getFluid().copy();
+
+            int speedLevel = Math.max(0, tile.getComponent().getUpgrades(mekanism.api.Upgrade.SPEED));
+            long speedFactor = speedLevel >= 31 ? Integer.MAX_VALUE : 1L << speedLevel;
+            long stackFactor = 1L;
+            mekanism.api.Upgrade stackUpgrade = com.mppl.content.MekTierCompat.stackUpgrade();
+            if (stackUpgrade != null && tile.getComponent().supports(stackUpgrade)) {
+                int level = Math.max(0, tile.getComponent().getUpgrades(stackUpgrade));
+                stackFactor = level >= 30 ? 1_000_000_000L : 1L << level;
+            }
+
+            boolean pass = true;
+            StringBuilder detail = new StringBuilder();
+            try {
+                dirty.setStackUnchecked(stage6.chemicalInput().copyWithAmount(dirty.getCapacity()));
+                clean.setStackUnchecked(ChemicalStack.EMPTY);
+                water.setStack(new FluidStack(net.minecraft.world.level.material.Fluids.WATER,
+                        water.getCapacity()));
+                for (String id : new String[]{"chemical_washer_module",
+                        "infinite_multiversal_washing_module",
+                        "endministrator_operation_protocol"}) {
+                    var entry = MPPLRegistration.MODULE_ITEMS.get(id);
+                    if (entry == null) {
+                        // Optional source-mod tier may be intentionally absent; the remaining
+                        // base and admin profiles still cover the washing speed formula.
+                        continue;
+                    }
+                    slot.setStack(new ItemStack(entry.get()));
+                    IntegratedModuleSpec spec = entry.get().spec();
+                    int expected = expectedWashingBatch(tile, stage6, spec.processes(),
+                            stackFactor, speedFactor);
+                    int batch = invokeIntegratedChooseBatch(tile, 6, stage6);
+                    int ticks = invokeIntegratedRequiredTicks(tile, stage6);
+                    boolean ok = batch == expected && ticks == 1;
+                    pass &= ok;
+                    detail.append(id).append("(p=").append(spec.processes())
+                            .append(",batch=").append(batch).append(",expected=").append(expected)
+                            .append(",ticks=").append(ticks).append(",ok=").append(ok).append(") ");
+                }
+            } finally {
+                slot.setStack(savedModule);
+                dirty.setStackUnchecked(savedDirty);
+                clean.setStackUnchecked(savedClean);
+                water.setStack(savedWater);
+            }
+            MPPLMod.LOGGER.info(
+                    "[selftest] integrated washing speed PASS={} speedLevel={} speedFactor={} stackFactor={} detail=[{}]",
+                    pass, speedLevel, speedFactor, stackFactor, detail.toString().trim());
+        } catch (Throwable error) {
+            MPPLMod.LOGGER.warn("[selftest] integrated washing speed probe failed: {}", error.toString());
+        }
+    }
+
+    private static int expectedWashingBatch(
+            com.mppl.content.tile.TileEntityIntegratedOreProcessor tile,
+            com.mppl.recipe.integrated.IntegratedOrePlan.StagePlan stage6,
+            int processes, long stackFactor, long speedFactor) {
+        long parallel = (long) processes * Math.max(1L, stackFactor);
+        if (speedFactor > 0L && parallel > Long.MAX_VALUE / speedFactor) {
+            parallel = Long.MAX_VALUE;
+        } else {
+            parallel *= Math.max(1L, speedFactor);
+        }
+        long chemicalNeed = Math.max(1L, com.mppl.util.MPPLUpgradeHelper.chemicalUsagePerOperation(
+                tile, stage6.chemicalInputAmount()));
+        long dirtyLimit = tile.getDirtySlurryTank().getStack().getAmount() / chemicalNeed;
+        long waterNeed = Math.max(1L, stage6.fluidInputAmount());
+        long waterLimit = tile.getExternalFluidTank(1).getFluidAmount() / waterNeed;
+        long cleanLimit = Long.MAX_VALUE;
+        if (!stage6.chemicalOutput().isEmpty()) {
+            long remaining = tile.getCleanSlurryTank().getCapacity()
+                    - tile.getCleanSlurryTank().getStack().getAmount();
+            cleanLimit = remaining / Math.max(1L, stage6.chemicalOutput().getAmount());
+        }
+        long expected = Math.min(Math.min(parallel, dirtyLimit), Math.min(waterLimit, cleanLimit));
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(0L, expected));
+    }
+
+    private static int invokeIntegratedChooseBatch(
+            com.mppl.content.tile.TileEntityIntegratedOreProcessor tile, int stage,
+            com.mppl.recipe.integrated.IntegratedOrePlan.StagePlan stagePlan)
+            throws ReflectiveOperationException {
+        var method = com.mppl.content.tile.TileEntityIntegratedOreProcessor.class
+                .getDeclaredMethod("chooseBatch", int.class,
+                        com.mppl.recipe.integrated.IntegratedOrePlan.StagePlan.class);
+        method.setAccessible(true);
+        return (Integer) method.invoke(tile, stage, stagePlan);
+    }
+
+    private static int invokeIntegratedRequiredTicks(
+            com.mppl.content.tile.TileEntityIntegratedOreProcessor tile,
+            com.mppl.recipe.integrated.IntegratedOrePlan.StagePlan stagePlan)
+            throws ReflectiveOperationException {
+        var method = com.mppl.content.tile.TileEntityIntegratedOreProcessor.class
+                .getDeclaredMethod("requiredTicks",
+                        com.mppl.recipe.integrated.IntegratedOrePlan.StagePlan.class);
+        method.setAccessible(true);
+        return (Integer) method.invoke(tile, stagePlan);
+    }
+
     private static void insertIntegratedModule(com.mppl.content.tile.TileEntityIntegratedOreProcessor tile,
-                                               int stage, net.minecraft.world.level.block.Block block) {
+                                               int stage, String moduleId) {
         var slot = tile.getModuleSlots()[stage - 1];
-        if (slot == null) {
-            MPPLMod.LOGGER.warn("[selftest] integrated module slot {} missing", stage);
+        var module = MPPLRegistration.MODULE_ITEMS.get(moduleId);
+        if (slot == null || module == null) {
+            MPPLMod.LOGGER.warn("[selftest] integrated module slot/entry {} missing", moduleId);
             return;
         }
-        var remainder = slot.insertItem(new ItemStack(block), mekanism.api.Action.EXECUTE,
+        var remainder = slot.insertItem(new ItemStack(module.get()), mekanism.api.Action.EXECUTE,
                 mekanism.api.AutomationType.MANUAL);
         if (!remainder.isEmpty()) {
-            MPPLMod.LOGGER.warn("[selftest] integrated module stage {} rejected item (remainder {})",
-                    stage, remainder.getCount());
+            MPPLMod.LOGGER.warn("[selftest] integrated module stage {} rejected item {} (remainder {})",
+                    stage, moduleId, remainder.getCount());
         }
     }
 
@@ -656,14 +988,11 @@ public final class MPPLCommonEvents {
             int batch = -1;
             try {
                 fluoriteSlot.setStack(new ItemStack(alternate, 64));
-                moduleSlot.setStack(new ItemStack(MekanismBlocks.ANTIPROTONIC_NUCLEOSYNTHESIZER.get()));
+                moduleSlot.setStack(new ItemStack(
+                        MPPLRegistration.MODULE_ITEMS.get("antiproton_synthesis_module_1").get()));
                 stage2OutputSlot.setStack(ItemStack.EMPTY);
                 plasmaTank.setStackUnchecked(stage2.chemicalInput().copyWithAmount(1000L));
-                var choose = com.mppl.content.tile.TileEntityIntegratedOreProcessor.class
-                        .getDeclaredMethod("chooseBatch", int.class,
-                                com.mppl.recipe.integrated.IntegratedOrePlan.StagePlan.class);
-                choose.setAccessible(true);
-                batch = (Integer) choose.invoke(tile, 2, stage2);
+                batch = invokeIntegratedChooseBatch(tile, 2, stage2);
             } finally {
                 fluoriteSlot.setStack(fluoriteOriginal);
                 moduleSlot.setStack(moduleOriginal);
@@ -1399,8 +1728,8 @@ public final class MPPLCommonEvents {
                             "mekanism_processing_line_extension", "processing/iron/clump/from_ore")).isPresent(),
                     com.mppl.recipe.MekRecipeOverrides.lastSummary);
             MPPLMod.LOGGER.info("[selftest] multipliers tokamak={} ratio={} effective={} plasmaPerOre={} leaching={}",
-                    com.mppl.MPPLConfig.TOKAMAK_MULTIPLIER.get(), com.mppl.MPPLConfig.STELLARATOR_RATIO.get(),
-                    com.mppl.MPPLConfig.effectiveTokamakMultiplier(), com.mppl.MPPLConfig.plasmaPerOre(),
+                    com.mppl.MPPLConfig.PLASMA_IONIZING_MULTIPLIER.get(), com.mppl.MPPLConfig.CRACKING_RATIO.get(),
+                    com.mppl.MPPLConfig.plasmaIonizingMultiplier(), com.mppl.MPPLConfig.plasmaPerOre(),
                     com.mppl.MPPLConfig.leachingMultiplier());
             if (testLevel.getBlockEntity(testPos) instanceof TileEntityLeachingFactory tile0) {
                 MPPLMod.LOGGER.info("[selftest] basic factory slot limit in={} out={} itemBack={} itemRight={} itemFront={}",
@@ -1835,7 +2164,7 @@ public final class MPPLCommonEvents {
                     "processing_native/" + ore.id() + "/clump/from_ore")).orElse(null);
             if (purifying != null && purifying.value() instanceof BasicPurifyingRecipe recipe) {
                 ItemStack out = recipe.getOutput(ItemStack.EMPTY, ChemicalStack.EMPTY);
-                if (!out.isEmpty() && (long) out.getCount() == com.mppl.MPPLConfig.purificationMultiplier()) {
+                if (!out.isEmpty() && (long) out.getCount() == com.mppl.MPPLConfig.purifyingMultiplier()) {
                     checksOk++;
                 } else {
                     bad.append("purify/").append(ore.id()).append('=').append(out.isEmpty() ? "empty"
@@ -1848,7 +2177,7 @@ public final class MPPLCommonEvents {
                     "processing_native/" + ore.id() + "/dust/from_ore")).orElse(null);
             if (enriching != null && enriching.value() instanceof BasicEnrichingRecipe recipe) {
                 ItemStack out = recipe.getOutput(ItemStack.EMPTY);
-                if (!out.isEmpty() && (long) out.getCount() == com.mppl.MPPLConfig.enrichmentMultiplier()) {
+                if (!out.isEmpty() && (long) out.getCount() == com.mppl.MPPLConfig.enrichingMultiplier()) {
                     checksOk++;
                 } else {
                     bad.append("enrich/").append(ore.id()).append('=').append(out.isEmpty() ? "empty"
@@ -1861,7 +2190,7 @@ public final class MPPLCommonEvents {
                     "processing_native/" + ore.id() + "/shard/from_ore")).orElse(null);
             if (injecting != null && injecting.value() instanceof BasicInjectingRecipe recipe) {
                 ItemStack out = recipe.getOutput(ItemStack.EMPTY, ChemicalStack.EMPTY);
-                if (!out.isEmpty() && (long) out.getCount() == com.mppl.MPPLConfig.injectionMultiplier()) {
+                if (!out.isEmpty() && (long) out.getCount() == com.mppl.MPPLConfig.injectingMultiplier()) {
                     checksOk++;
                 } else {
                     bad.append("inject/").append(ore.id()).append('=').append(out.isEmpty() ? "empty"
@@ -1874,7 +2203,7 @@ public final class MPPLCommonEvents {
                     "processing_native/" + ore.id() + "/slurry/dirty/from_ore")).orElse(null);
             if (dissolving != null && dissolving.value() instanceof BasicChemicalDissolutionRecipe recipe) {
                 ChemicalStack out = recipe.getOutput(ItemStack.EMPTY, ChemicalStack.EMPTY);
-                long expected = 200L * com.mppl.MPPLConfig.dissolutionMultiplier();
+                long expected = 200L * com.mppl.MPPLConfig.dissolvingMultiplier();
                 if (!out.isEmpty() && out.getAmount() == expected) {
                     checksOk++;
                 } else {
@@ -2808,7 +3137,7 @@ public final class MPPLCommonEvents {
                     com.mppl.recipe.GrindingRecipeCache.all().size(), MPPLRegistration.ORE_DENSE_DUST.size());
             MPPLMod.LOGGER.info(
                     "[selftest] 120 grinding ironRecipe={} oldDenseSmelting={} ironDenseEnriching={} multiplier={} halogenDustRegistered={} halogenDustTag={}",
-                    ironGrinding, oldDenseDustSmelting, ironDenseEnriching, MPPLConfig.grindingMultiplier(),
+                    ironGrinding, oldDenseDustSmelting, ironDenseEnriching, MPPLConfig.grindingRatio(),
                     halogenDustRegistered, halogenDustTag);
 
             boolean ma = net.neoforged.fml.ModList.get().isLoaded("mysticalagriculture");
@@ -2920,9 +3249,9 @@ public final class MPPLCommonEvents {
         if (testLevel == null || testPos == null) {
             return;
         }
-        if (MPPLConfig.grindingMultiplier() <= 0 || MPPLConfig.reprocessingMultiplier() <= 0) {
+        if (MPPLConfig.grindingRatio() <= 0 || MPPLConfig.reprocessingRatio() <= 0) {
             MPPLMod.LOGGER.info("[selftest] 120 mechanical probes skipped: grindingMultiplier={} reprocessingMultiplier={}",
-                    MPPLConfig.grindingMultiplier(), MPPLConfig.reprocessingMultiplier());
+                    MPPLConfig.grindingRatio(), MPPLConfig.reprocessingRatio());
             return;
         }
         var ironHalogenDust = MPPLRegistration.ORE_HALOGEN_DUST.get("iron");
@@ -2937,7 +3266,7 @@ public final class MPPLCommonEvents {
             MPPLMod.LOGGER.warn("[selftest] 120 no iron+sandleaf grinding recipe loaded; grinding probes skipped");
             return;
         }
-        long multiplier = Math.max(1L, MPPLConfig.grindingMultiplier());
+        long multiplier = Math.max(1L, MPPLConfig.grindingRatio());
         int perOperation = (int) Math.min(Integer.MAX_VALUE, recipe.baseOutput().getCount() * multiplier);
 
         try {

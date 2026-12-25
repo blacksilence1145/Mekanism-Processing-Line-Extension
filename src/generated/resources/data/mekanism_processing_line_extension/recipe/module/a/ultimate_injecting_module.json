@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "tag": "mekanism:alloys/atomic"
+    },
+    "F": {
+      "item": "mekanism:ultimate_injecting_factory"
+    },
+    "G": {
+      "tag": "c:glass_blocks"
+    }
+  },
+  "pattern": [
+    " G ",
+    "AFA",
+    " G "
+  ],
+  "result": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:ultimate_injecting_module"
+  }
+}

@@ -56,10 +56,10 @@ public final class TagOutputResolver {
             return 1L;
         }
         return switch (scale) {
-            case "enrichment" -> MPPLConfig.enrichmentMultiplier();
-            case "purification" -> MPPLConfig.purificationMultiplier();
-            case "injection" -> MPPLConfig.injectionMultiplier();
-            case "dissolution" -> MPPLConfig.dissolutionMultiplier();
+            case "enriching", "enrichment" -> MPPLConfig.enrichingMultiplier();
+            case "purifying", "purification" -> MPPLConfig.purifyingMultiplier();
+            case "injecting", "injection" -> MPPLConfig.injectingMultiplier();
+            case "dissolving", "dissolution" -> MPPLConfig.dissolvingMultiplier();
             default -> 1L;
         };
     }

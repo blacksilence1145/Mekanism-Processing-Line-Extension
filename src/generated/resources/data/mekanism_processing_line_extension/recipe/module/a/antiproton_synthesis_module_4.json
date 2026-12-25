@@ -1,0 +1,42 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "mekanism:hdpe_sheet"
+    },
+    "B": {
+      "tag": "c:glass_blocks"
+    },
+    "C": {
+      "item": "mekanism:hdpe_sheet"
+    },
+    "D": {
+      "item": "mekanism:alloy_atomic"
+    },
+    "E": {
+      "item": "mekmm:large_antiprotonic_nucleosynthesizer"
+    },
+    "F": {
+      "item": "mekanism:alloy_atomic"
+    },
+    "G": {
+      "item": "mekanism:hdpe_sheet"
+    },
+    "H": {
+      "tag": "c:glass_blocks"
+    },
+    "I": {
+      "item": "mekanism:hdpe_sheet"
+    }
+  },
+  "pattern": [
+    "ABC",
+    "DEF",
+    "GHI"
+  ],
+  "result": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:antiproton_synthesis_module_4"
+  }
+}

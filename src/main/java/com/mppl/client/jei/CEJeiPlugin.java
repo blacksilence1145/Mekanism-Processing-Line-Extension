@@ -1,27 +1,35 @@
 package com.mppl.client.jei;
 
+import com.mppl.MPPLConfig;
+import com.mppl.MPPLMod;
 import com.mppl.recipe.ProcessingRecipe;
 import com.mppl.content.FactorySeries;
 import com.mppl.registration.MPPLRegistration;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
+import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /** JEI 插件：浸出工厂分类 + 等离子化器/微缩仿星器两个独立分类 */
 @JeiPlugin
 public class CEJeiPlugin implements IModPlugin {
 
     private static mezz.jei.api.runtime.IJeiRuntime runtime;
+    /** Items hidden from JEI by the current ore-ratio configuration. */
+    private static final Set<Item> hiddenItems = new LinkedHashSet<>();
 
     private static final ResourceLocation UID =
             ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID, "jei_plugin");
@@ -55,6 +63,48 @@ public class CEJeiPlugin implements IModPlugin {
     @Override
     public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime newRuntime) {
         runtime = newRuntime;
+        hiddenItems.clear();
+        refreshHiddenItems();
+    }
+
+    /**
+     * Recompute which intermediate items must be hidden from JEI. This is called when JEI becomes
+     * available; the config values are normalized during config load. A running client needs a
+     * recipe reload/restart for recipe conditions to change, so this mirrors the startup state.
+     */
+    public static void refreshHiddenItems() {
+        if (runtime == null) {
+            return;
+        }
+        Set<Item> desired = new LinkedHashSet<>();
+        if (MPPLConfig.crackingRatio() <= 0L) {
+            MPPLRegistration.ORE_FRAGMENT.values().forEach(item -> desired.add(item.get()));
+        }
+        if (MPPLConfig.grindingRatio() <= 0L) {
+            MPPLRegistration.ORE_HALOGEN_DUST.values().forEach(item -> desired.add(item.get()));
+            MPPLRegistration.ORE_DENSE_DUST.values().forEach(item -> desired.add(item.get()));
+        }
+
+        Set<Item> toHide = new LinkedHashSet<>(desired);
+        toHide.removeAll(hiddenItems);
+        Set<Item> toRestore = new LinkedHashSet<>(hiddenItems);
+        toRestore.removeAll(desired);
+
+        var manager = runtime.getIngredientManager();
+        if (!toRestore.isEmpty()) {
+            manager.addIngredientsAtRuntime(VanillaTypes.ITEM_STACK,
+                    toRestore.stream().map(ItemStack::new).toList());
+            hiddenItems.removeAll(toRestore);
+        }
+        if (!toHide.isEmpty()) {
+            manager.removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK,
+                    toHide.stream().map(ItemStack::new).toList());
+            hiddenItems.addAll(toHide);
+        }
+        if (!toHide.isEmpty() || !toRestore.isEmpty()) {
+            MPPLMod.LOGGER.info("[mppl] JEI hidden ore intermediates={} (crackingRatio={}, grindingRatio={})",
+                    hiddenItems.size(), MPPLConfig.crackingRatio(), MPPLConfig.grindingRatio());
+        }
     }
 
     /** 供客户端自检打开 JEI 页面截图用 */

@@ -1,0 +1,30 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mekanism_extras"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "tag": "mekanism_extras:alloys/shining"
+    },
+    "F": {
+      "item": "mekanism_processing_line_extension:cosmic_cracking_factory"
+    },
+    "G": {
+      "tag": "c:glass_blocks"
+    }
+  },
+  "pattern": [
+    " G ",
+    "AFA",
+    " G "
+  ],
+  "result": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:cosmic_cracking_module"
+  }
+}

@@ -30,6 +30,7 @@ public final class MPPLDataGenerators {
 
         generator.addProvider(event.includeServer(), new MPPLLootTableProvider(output, event.getLookupProvider()));
         generator.addProvider(event.includeServer(), new MPPLRecipeProvider(output, event.getLookupProvider()));
+        generator.addProvider(event.includeServer(), new MPPLModuleRecipeProvider(output));
         generator.addProvider(event.includeServer(), new MPPLNewOreRecipeProvider(output));
         generator.addProvider(event.includeServer(), new MPPLGrindingRecipeProvider(output));
         generator.addProvider(event.includeServer(), new MPPLMysticalAgricultureRecipeProvider(output));

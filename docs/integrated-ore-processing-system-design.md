@@ -493,63 +493,113 @@ GUI 建议采用与异步处理工厂类似的“主界面 + 流程页”结构�
   - WSQbeta 自检：`externalIndex3=true dropperView=true internalIndex7Extract=true insertBlocked=true sideExposed=false ... PASS=true`；内部 `DisplayTanks` 的只读/同步测试仍通过。
 - **验证**：WSQbeta 全模组包自检通过，21 个 client GUI probe 全部打开/关闭成功，probe20 生成四张新布局截图（`mppl-probe20{,-gray,-scrolled,-machines}`，位于实例 `screenshots/`），无新增崩溃/模型贴图错误；最终 jar 2,653,489 B，SHA-256 `9697DBC695CC8FD38F8AC4729B8243DDCA380A480F8A8DF3B17E17A695E1E00E`；已部署 WSQbeta 与第二实例（两处哈希一致）；**未 push**。
 
-## 24. 1.0.0-release 待实施：主动下单定位、原生速度公式与处理模块物品（2026-12-25 设计）
+## 24. 1.0.0-release 已实施：主动下单定位、原生速度公式与处理模块物品（2026-12-25）
 
-> 状态：仅设计/交接，**尚未实现**。当前代码仍为 `e073f5a`，jar 仍是 2,653,489 B；版本保持 `1.0.0-release`，不 bump，不 push。
+> 状态：**已实现并完成双环境冒烟**；版本保持 `1.0.0-release`，不 bump、不 push。
+> 最终 jar：3,072,077 B，SHA-256 `E3D2F9A4D18E1BF2D7C3A5CC4D4462830C27E1CFD3A77AFFE4548FFFD70A8875`。
+> 当前实现位于工作区（尚未提交）。本节记录最终实施口径，覆盖早先草案中“单机/反质子继续用方块”和“旧存档自动迁移”的安排。
+> 同日追加修复：MEKE COSMIC/INFINITE 名称颜色改为与工厂相同的实时 `TierColor`；EME 四级 + MEKE COSMIC/INFINITE 共六个等级的全部工厂模块（54 张）改为与工厂 LED 同步的 `.mcmeta` 动画；罗马数字 `I` 改为 5px 竖线并整体居中。
+> 最终收尾见 §25（模块配方 a/b、钨/钴/钨钢粒、管理员级操作协议、GUI 文案）；模块总数为 167。
 
-### 24.1 定位与本次范围（2026-12-25 用户确认）
+### 24.1 定位与范围
 
-- 一体机的定位改为**主动下单/小批量处理机**为主，而不是必须以单组模块追平持续吞吐的被动产线。少量原矿的主动下单应接近秒处理；需要持续被动处理时，可通过**模块槽内放入多个同类模块/堆叠模块**或注册**并行数很大的模块**扩展总并行，这也是本次要提升模块槽容量上限的原因。
-- 因此本次**不做**：
-  - 每阶段增加多个槽位/多机并行倍率；仍保持每阶段一个模块槽，但提高该槽的堆叠容量并允许同槽内同类模块叠加计算并行；
-  - 持续吞吐、端口吞吐与端口背压的对齐；
-  - 能耗与实际产线对齐；
-  - 第 0 步分阶段吞吐对照审计（用户明确跳过，实现后直接验收速度公式结果）。
-- 本次只做：
-  1. 按模块原始工厂的原生速度公式修正一体机阶段速度（核心是第 6 步洗涤的 `2^速度` 模型）；
-  2. 用新的**处理模块物品**替换模块槽中的工厂方块，并让模块直接决定基础并行数；
-  3. 保留现有单机/反质子合成器方块在对应模块槽的可放置性。
-- 验收目标：**相同模块、相同速度等级、一个小批量订单时，每个阶段不应慢于对应单机，尤其第 6 步洗涤不得继续成为堵点**；同时放入多个同类模块或一个高并行模块后，一体机的持续能力应按总基础并行线性放大。
+- 一体机定位为**主动下单/小批量处理机**；相同模块、相同速度等级时，各阶段不慢于对应单机，第 6 步洗涤不再被全局 `getTicks` 截断为 p18 的 `18 mB/t`。
+- 持续被动能力通过**模块槽内堆叠同类模块**或注册更高并行模块扩展；每阶段仍只有一个模块槽。
+- 本次不做：能耗对齐、端口持续吞吐/背压、T10/T20 等级、`2147483647` 并行模块、旧存档物品转换、模块合成配方。
+- 版本仍 `1.0.0-release`；没有新增配置项，模块槽容量固定 64。
 
-### 24.2 速度公式（待实现）
+### 24.2 速度公式
 
-- 一体机自己的速度升级等级 `n` 继续作为全局速度等级；新的模块物品没有升级/能量/内部升级组件。
-- 基础并行来自模块规格的 `processes` 与该槽内模块数量的乘积（每阶段仍一个槽、同槽同类模块可叠加），不再从工厂方块/Tier/`ExtractingTier` 推算。集成机现有全局并行（堆叠/`STACK`）升级若安装，继续作为其上乘的并行倍数。
-- 定义模块速度档案（`IntegratedSpeedProfile`）：
-  - `GENERIC`：沿用原生机器的 tick 模型（`MekanismUtils.getTicks`/`operationsPerTick`）。用于阶段 1、2、3、4、5、7、8、9、10，包括自建三线工厂、MekMM/EMExtras 通用工厂、大型/小型反质子合成器。现有通用公式已与单机通用模型一致；本次不改成 `2^n`。
-  - `WASHING_2N`：用于阶段 6 的所有洗涤来源（无限多元/高级洗涤工厂、单个化学洗涤机）。Mekanism 洗涤配方没有时长，单个洗涤机和 EMExtras/MekMM 化学→化学高级工厂都用 `requiredTicks=1`、`baselineMaxOperations = 2^速度升级数`。一体机应按 `每 tick 操作数 = 模块 processes × 槽内模块数量 × 2^n × 现有集成机堆叠倍数`，`requiredTicks = 1`，一次操作仍是 1 mB 脏浆液 + 5 mB 水 → 1 mB 纯净浆液。
-    - 当前 WSQ 机器：p18、16 级速度 → 名义 `18 × 2^16 = 1,179,648 mB/t`；不再被全局 `getTicks` 在 1 tick 处截断为 18 mB/t。
-  - 若将来新增某类原生工厂使用其他速度公式，由模块的 speed profile 指定；不要把所有阶段粗暴统一成 `2^n`。
-- 实现要点：
-  - 用“阶段速度档案 + 周期 tick 数”替代当前单一 `requiredTicks`/全局 ticks 对洗涤的硬套；
-  - `stageBatch` 仍受可用物品、化学品、水、输出容量、整数上限约束；
-  - 模块更换、模块数量变化、速度/堆叠升级变化时必须使缓存的 `stageBatch` 失效；
-  - 不对能耗、端口持续吞吐做额外改动；creative 现有行为保留；
-  - 不运行第 0 步独立对照台；实现后直接用 WSQ 的当前 p18 + 16 级速度环境验证第 6 步不再满仓，并自检 `WASHING_2N` 的批量/速度结果。
+- 模块规格带独立的 `IntegratedSpeedProfile`：
+  - `GENERIC`：阶段 1/2/3/4/5/7/8/9/10，沿用 `MekanismUtils.getTicks(this, baseTicks)`；不改成 `2^n`。
+  - `WASHING_2N`：阶段 6 的所有洗涤模块（工厂模块与单机清洗机模块）：
+    - `requiredTicks = 1`；
+    - 每 tick 操作数 = `模块 processes × 槽内模块数量 × 2^速度升级数 × 当前集成机堆叠升级倍数`。
+- `baseParallel = processes × 槽内数量` 在 `TileEntityIntegratedOreProcessor#baseParallelForModule` 中计算；模块自身没有升级/能量/存储，不读取任何工厂等级。
+- `chooseBatch` 仍受输入物品、化学品、水、输出槽/罐容量与整数上限约束。第 6 步在速度/堆叠放大后还要除以水 5 mB、纯净罐剩余容量等；因此 p18 + 16 级速度名义 `18×2^16 = 1,179,648 mB/t` 时，3,240,000 mB 水/纯净罐会把单批压到 **648,000 mB/t**，但仍远高于原先的约 18 mB/t。
+- 速度倍率 `2^n` 在 n≥31 时饱和到 `Integer.MAX_VALUE`；堆叠倍率沿用现有 `2^stack`/1e9 上限；组合乘法使用 `saturatingMultiply`，最终并行按 `Integer.MAX_VALUE` 截断。
+- `stageBatch` 失效：每 tick 比较模块槽物品 id/数量 + 速度/堆叠/化学品/创造升级的签名；变化时清空 `stageBatch`、`stageProgress`、阶段显示进度，重新计算。模块槽的 `canInsert/canExtract` 仍要求手动且机器未锁定，避免运行中误换模块。
 
-### 24.3 处理模块物品（待实现）
+### 24.3 处理模块
 
-- **模块槽中的工厂方块改为新模块物品**；同一 `stage` 仍只接受一个模块槽位，不增加槽位。非工厂来源（单个洗涤机/溶解室/结晶器/压射室/提纯室/粉碎机、红石等离子化器、仿星器、浸出室、小型/大型反质子合成器）**继续以原方块物品形式接受**；本次不把这些也强制模块化。工厂方块不再允许作为模块放入（保留单机方块的兼容）。
-- **模块槽容量**：从当前的 1 提高到首版默认 **64**（模块物品最大堆叠同步 64；之后可考虑配置项）。同槽只能堆叠同一种模块物品，不能在同一槽混放不同模块；总基础并行 = 单个模块 `processes` × 槽内数量。若需要超过 64 个模块的等效并行，注册一个 `processes` 更大的模块（这正是新模块系统脱离 `ExtractingTier` 的意义）；同阶段多个不同种类模块的超大组合本次不做。
-- 新注册模块物品，一对一对应当前所有被接受的**工厂**：
-  - 自建三线：各级 `plasma_ionizing`、`cracking`、`leaching` 工厂；
-  - 外部工厂族：各级 `dissolving`、`washing`、`crystallizing`、`injecting`、`purifying`、`crushing` 工厂；
-  - ID 建议使用逻辑名 `<tier>_<type>_module`（例如 `basic_washing_module`、`infinite_multiversal_washing_module`）；同一 tier/type 若未来出现不同来源且并行数不同，可另注册带来源限定的模块，不在模块系统内强制依赖 `ExtractingTier`。
-- 新增独立模块注册/规格系统，不依赖 `ExtractingTier` 或工厂方块类：
-  - `IntegratedModuleSpec` 至少包含：逻辑 id、适用阶段、`processes`（基础并行）、`speedProfile`、显示名/颜色；物品实现可作为迁移映射的 `legacyFactoryIds`。
-  - 基础模块的 `processes` 对应当前工厂等级的进程数；之后注册的模块可以任意指定 `processes`，不需要存在对应工厂方块。
-  - 模块物品只是物品，不带升级、能量、槽位、存储或方块实体；不能作为方块放置。
-  - 集成机的 `validModule`、`baseParallelForModule` 及选择/速度逻辑改为读取模块规格；`baseParallelForModule` 返回 `processes × stack count`；阶段 6 的模块规格为 `WASHING_2N`。
-- **旧存档迁移**：旧一体机模块槽中原本接受的工厂方块（例如 `emextras:infinite_multiversal_washing_factory`）在读取/首 tick 时原位转换为对应模块物品；目标选择、内部缓存、能量、流体、化学品、输出槽状态不变。旧工厂方块物品自带的升级/能量本来就不参与一体机（新模块也没有这些组件），转换不返还方块；非工厂单机方块保持原样。无法映射的未知物品保持原槽并记录警告，不静默丢弃。
-- **获取方式仍未定**（下一会话需与用户确认）：新模块需要合成/转换来源，当前设计不指定配方；可选方案是“对应工厂方块 → 对应模块”的无序转换，或单独配方/仅创造模式。模块加入创造栏、模型/中英文名、工具提示（阶段、基础并行、速度档案）也随实现补齐。
+- **共 167 个模块**（166 个工厂/单机/反质子 + 1 个管理员级操作协议），全部无条件注册，不依赖 `ExtractingTier`、工厂方块类或来源模组是否加载：
+  - 工厂模块：**9 类 × 17 级 = 153**。9 类为阶段 1/3/4 的我方等离子化/高能反应/浸出工厂，以及阶段 5–10 的溶解/洗涤/结晶/压射/提纯/粉碎工厂；模块 id 为 `<tier>_<type>_module`（如 `basic_washing_module`、`infinite_multiversal_washing_module`）。
+  - 单机模块：**9** 个（阶段 1/3/4/5/6/7/8/9/10 的单机各 1 个，并行均为 1）。阶段 2 由反质子模块独占。
+  - 反质子合成模块：**4** 个，阶段 2 专用，命名为“1/2/3/4级反质子合成模块”，并行分别 **1/4/16/64**；对应原小型/大型反质子与两个过渡档位。
+- 管理员级操作协议：基础并行 33,554,431，可在 1–10 任意阶段使用；速度档案“自适应”（第 6 步解析为 `WASHING_2N`，其余 `GENERIC`）；无配方；见 §25。
+- 模块槽只接受模块物品，不再接受工厂/单机/反质子方块；选择目标/入口的逻辑按当前模块阶段校验。旧方块留在槽中会失效，玩家需手动取出；本版本**不提供自动迁移**。
+- 模块槽容量和模块最大堆叠均为 **64**；同槽只能堆叠同一种模块，不能混放不同模块。`baseParallelForModule` 返回 `processes × 槽内数量`（饱和到 int 上限）。
+- 模块只是物品：无升级、能量、内部槽位、存储或方块实体，也不能作为方块放置。源码通过 `IntegratedModuleSpec`/`IntegratedModuleStage`/`IntegratedModuleTier`/`IntegratedSpeedProfile` 独立描述阶段、并行、等级、颜色与速度档案，不依赖工厂类。EME 等级名称颜色在 EMExtras 存在时仍通过反射读取 `EMExtraTier.getRgbSupplier()` 的实时颜色，缺失时退回静态色。
+- 名称：工厂模块沿用对应等级色，单机/反质子模块默认白色；管理员协议名称浅紫（与 MekanismExtras Creative Upgrade 的 Rarity.EPIC 名称色一致，`#FF55FF`）；EME 四级与 MEKE COSMIC/INFINITE 使用与工厂物品相同的实时颜色（COSMIC/INFINITE 经 `AdvancedTier.getPackedColor()` 读取 `TierColor`，EME 经 `EMExtraTier.getRgbSupplier()`），名称持续闪烁。提示显示适用阶段、基础并行与速度档案。
+- 模块配方已在最终收尾实现：166 条转换配方 a + 153 条升级配方 b（管理员协议无配方）；均为标准 `crafting_shaped`、忽略 NBT，详见 §25。
 
-### 24.4 下一会话实现清单与验收
+### 24.4 贴图与创造栏
 
-- 文件范围：`MPPLRegistration`/新模块物品与注册、`TileEntityIntegratedOreProcessor` 的模块校验/并行/速度档案/旧存档迁移、`IntegratedOrePlan` 的洗涤基准、`MPPLCommonEvents` 的模块验收与洗涤吞吐自检、datagen（物品模型/语言/创造栏/可选配方）、README 与本文档。
-- 验收：
-  - WSQbeta 当前机器迁移后模块槽显示新模块；旧的 p18 无限多元洗涤模块用 `WASHING_2N`，16 级速度下污浊罐不再长期满仓；
-  - 新注册一个任意 `processes` 的测试模块，确认一体机 base parallel 直接读取该值，不依赖 `ExtractingTier`/工厂方块；
-  - 同一模块槽放入多个同类模块（例如 4 个 p18 模块）时，总基础并行 = processes × 数量；模块槽容量上限达到首版 64，并可据此提供持续被动处理能力；同槽不能混放不同模块；
-  - 阶段 1/3/4、5、7-10 的通用速度行为不被改成 `2^n`；
-  - 不测能耗/端口持续吞吐；无新增崩溃/模型语言缺失；
-  - 不 bump 版本、不 push，最终构建/推送等用户验收后另行处理。
+- 167 张模块贴图（113 张静态 16×16 + 54 张动画 16×N），由 `tools/make_integrated_module_textures.py` 从 `tools/module_sources` 的两张参考模板与现有工厂 LED 条生成；`runData` 生成 167 个物品模型与中英文名称。
+- 布局：顶部 6×2 灯条位于 `x=5..10, y=1..2`（静态或逐帧动画）；中央绿色阶段罗马数字 `I..X`（1px 紧凑像素字，`VIII` 宽 9px 可放入内腔），`I` 为 5px 竖线，所有数字整体以 (8,9) 为中心居中。
+- 工厂模块：**深色底板**，顶部使用对应等级工厂 LED 色条——**上排原色、下排加深色**；中央堆叠符号替换为阶段罗马数字。**EME 四级与 MEKE COSMIC/INFINITE 共 54 张工厂模块贴图使用 `.mcmeta` 动画**：直接复用对应工厂 LED 的帧序列与 timing，上排逐帧原色、下排逐帧加深；其余等级保持静态首帧。EMExtras 1.2.2 的 ABSOLUTE_OVERCLOCKED 工厂 LED 上游实际静态，按“六个等级”的要求为其模块补了 4 帧明暗脉冲动画。
+- 单机模块：**深色底板**，顶部保留默认橙黄色 6×2 静态灯条，中央为阶段罗马数字。
+- 反质子系列：**仅阶段 2 使用白色底板**；1 级保留默认橙黄灯条，2/3/4 级分别使用蓝（`#4A9EFF`）、蓝紫（`#9B6CFF`）、玫红（`#FF4F8B`）静态灯条；中央统一为 `II`。
+- 新的独立创造栏“处理模块”（`itemGroup.mekanism_processing_line_extension.modules`），图标 `basic_leaching_module`；管理员级操作协议最前，之后按阶段排列，阶段 1/3/4/5/6/7/8/9/10 先单机模块后 17 级工厂模块，阶段 2 为 1–4 级反质子模块；模块配方见 §25。
+- 预览：`shots/integrated-modules-atlas.png`（167 个图标首帧总览）、`shots/admin-module.png`（管理员协议放大）、`shots/integrated-module-animation-frames.png`（六个动画等级 4/5/6/8 帧逐帧预览）、`shots/integrated-module-button.png`（“模块/Modules”按钮）、`shots/integrated-module-gui.png`（WSQ 一体机模块视图，模块槽中显示模块图标）、`shots/nuggets.png`（钨/钴/钨钢粒）。
+
+### 24.5 验收与验证（2026-12-25）
+
+> 以下为收尾前 166 个模块的基础验收记录；最终 167 个模块、319 条配方、管理员协议与粒的全量验收见 §25.3。
+
+- **WSQbeta**（含 EM/MEKE/EME/ME 等）：`integrated module acceptance PASS=true modules=166 factory=153 singles=9 antiproton=4 accepted=166 parallel4x=166 maxStack=166 unplaceable=166 profiles=true colors=true registered=true stage2=4/4 slotLimit=true accept64=true noMix=true legacyRejected=5/5`。
+- **WSQbeta 动态名称颜色**：`integrated module name colors PASS=true checked=6 matched=6 detail=[cosmic=true infinite=true absolute_overclocked=true supreme_quantum=true cosmic_dense=true infinite_multiversal=true]`；第二实例（无 EMExtras）`PASS=true checked=2 matched=2 detail=[cosmic=true infinite=true ...skip]`。证明 COSMIC/INFINITE 名称颜色已与工厂同步。
+- **WSQbeta**：`integrated washing speed PASS=true speedLevel=8 speedFactor=256 stackFactor=256 detail=[chemical_washer_module(p=1,batch=65536,expected=65536,ticks=1,ok=true) infinite_multiversal_washing_module(p=18,batch=648000,expected=648000,ticks=1,ok=true)]`。实验条件的速度=8、堆叠=8；p18 的理论并行被水/纯净罐限制到 648,000。
+- **WSQbeta**：`integrated result route=5-10 ... output=alltheores:dirty_copper_dust x15 slots=55 ... PASS=true`；21 个客户端 probe（含 probe20 机器视图模块图标）全部开/关；无本模组模型/贴图加载错误、无新增崩溃。
+- **第二实例**（52 mods，无 EvolvedMekanism/EMExtras，EM/EME 工厂方块 `tile=false`）：同一 `integrated module acceptance` 仍为 `modules=166`、`accepted=166`；洗涤速度探针与阶段 6 校验 PASS；`integrated result` 为 `mekanism:dirty_dust_copper x5 ... PASS=true`；无模型/贴图/崩溃。说明 166 个模块确实无条件注册。
+- `runData` 生成 166 个模块物品模型和 166 条中英文名称；静态核对：166 张贴图/模型、名称/提示/阶段/速度键齐全，无模块配方文件；jar 内 54 张动画模块贴图与 54 个 `.mcmeta`（4/5/6/8 帧），其余 112 张静态。`Basic washing module` 等名称、工厂色、工具提示均由 datagen 与注册自检验证。
+- 两个实例临时测试世界已删除；最终 jar 部署到 WSQbeta 与 1.21.1-NeoForge_21.1.268，两边文件哈希一致；当前 `.bak` 为上一模块版本（2,844,628 B，`AF616967...`），原始 1.0.0-release 基线可由提交 `d62de61` 重建。
+- 已知测试缺口：自动探针未打开“处理模块”创造栏本身（只验证了模块注册、模型/语言、机器视图渲染与名称/颜色数据）；正式创造栏排列/标题建议进游戏确认。WSQ 日志中仍有与本次无关的 `dense_*` 未注册矿石战利品表旧错误。
+
+### 24.6 后续
+
+- 模块配方已按用户给定口径实现（见 §25）；管理员协议无配方。
+- `2147483647` 并行模块本轮未做；T10/T20 开发已放弃。
+- 保持 `1.0.0-release`，等用户验收后再决定是否提交/推送。
+
+
+## 25. 2026-12-25 最终收尾：模块配方、钨/钴/钨钢粒、管理员协议与 GUI 文案
+
+> 状态：已实现并完成双环境冒烟；管理员协议贴图/名称颜色最终微调按用户要求仅静态校验。版本保持 `1.0.0-release`，不 bump、不 commit、不 push。
+> 最终 jar：3,072,077 B，SHA-256 `E3D2F9A4D18E1BF2D7C3A5CC4D4462830C27E1CFD3A77AFFE4548FFFD70A8875`。
+
+### 25.1 最终口径
+
+- 处理模块：**167 个**（工厂 153 + 单机 9 + 反质子 4 + 管理员级操作协议 1）；无条件注册不变。
+- 模块配方：**166 条转换配方 a + 153 条升级配方 b**；管理员协议无配方。全部随模组 datagen 生成、标准 `minecraft:crafting_shaped`、不参与 NBT 合成。
+- 模块配方 a：对应工厂/单机置于中心，上下 `#c:glass_blocks`，左右为当前等级合金（单机用 `#c:ingots/osmium`）；反质子 4 条按用户脚本原链（玻璃改为玻璃标签）。EME 四条左右分别放 MEKE 合金与 EM 合金。
+- 模块配方 b：9 个阶段 ×17 级，沿用本模组工厂升级配方的等级材料表与图案，只把机器输入替换为模块；基础级 P 为对应单机模块；EME 使用 `ACT/PXQ/TCA` 的二合一链路，P/Q 分别为 MEKE/EM 模块。不是逐条引用外部模组配方；配方来源按用户确认统一为本模组等级材料表。
+- 模块配方 a 的中心工厂来源：阶段 1/3/4 为本模组工厂；阶段 5–7 的基础/EM 级来自 MekMM、MEKE/EME 来自各自；阶段 8–10 的基础级来自 Mekanism、EM 级来自 EvolvedMekanism、MEKE/EME 来自各自。外部配方按引用的模组加 `neoforge:mod_loaded` 条件。
+- 管理员级操作协议：ID `endministrator_operation_protocol`，名称“管理员级操作协议 / Endministrator Operation Protocol”；基础并行 33,554,431，可放入 1–10 任意模块槽；速度档案显示“自适应”，实际第 6 步解析为 `WASHING_2N`、其余为 `GENERIC`；与其他深色模块相同底板（不再额外压黑）、白色 6×2 灯条、紫色 Ω（`#A832FB`，8×8 对称字形，顶部横条 4px 居中（x=6..9）、占 y=5..12，带 20% 紫色右下虚影）；名称浅紫 `#FF55FF`（同 MekanismExtras Creative Upgrade 的 Rarity.EPIC）；处理模块创造栏最前；无配方。
+- GUI：切换按钮由“机器 / Machines”改为“模块 / Modules”；模块视图的返回按钮仍为“返回”。
+- 钨/钴/钨钢粒：`tungsten_nugget`、`cobalt_nugget`、`tungstensteel_nugget`；加入 `c:nuggets` 父标签与 `c:nuggets/<material>` 子标签；9 个粒 ↔ 1 个锭无序配方；钨/钴配方带 `ore_enabled`，钨钢无；创造栏位于各自锭与块之间；银粒模板换色，色板取自对应锭贴图。
+
+### 25.2 代码与资源
+
+- 管理员协议：`IntegratedModuleSpec` 增加 `ALL_STAGES` 阶段/`appliesTo`，`IntegratedSpeedProfile` 增加 `ADAPTIVE.resolveForStage`，`IntegratedModuleKind` 增加 `ADMIN`；`IntegratedModules` 将管理员协议排在 ALL 首位。
+- 集成机：`validModule`/`baseParallelForModule` 用 `appliesTo`（管理员协议任意阶段），`speedProfileForStage` 用 `resolveForStage`；现有管线/批次逻辑不变。
+- 自检：`integrated module acceptance` 增加管理员协议 10/10 阶段、并行、档案、创造栏首位检查；`integrated washing speed` 增加管理员协议（p=33554431、batch=648000、ticks=1）；新增 `module recipes and nuggets` 按已加载模组核对 a/b 数量、管理员协议无配方、粒物品/标签/6 条配方。
+- 配方数据生成：新增 `MPPLModuleRecipeProvider`，生成 `src/generated/resources/data/mekanism_processing_line_extension/recipe/module/a|b/**` 共 319 个 JSON。
+- 粒资源：`MPPLRegistration` 三项物品与创造栏位置；`MPPLItemModelProvider`/`MPPLLanguageProvider`；`tools/make_nugget_textures.py` 与 `tools/nugget_sources/nugget_silver.png`；静态标签与 6 条无序配方。
+- 管理员协议/模块贴图：`tools/make_integrated_module_textures.py` 生成 167 张（113 静态 + 54 动画）；管理员协议与其它深色模块同底板、白灯、紫 Ω（8×8 对称、顶部横条 4px 居中）+ 虚影；`IntegratedModuleItem` 对管理员协议使用 `#FF55FF` 名称色（MEKE Creative Upgrade 的 `Rarity.EPIC` 显示色）；同时生成 `shots/admin-module.png`、`shots/integrated-modules-atlas.png` 等预览。
+- `MPPLLanguageProvider` 将 GUI 按钮改为“模块/Modules”，新增“自适应/Adaptive”“全部阶段/All Stages”和三个粒名称；`README.md`、`mods.toml` description 同步当前功能。
+
+### 25.3 验证
+
+- **WSQbeta**：`integrated module acceptance PASS=true modules=167 factory=153 singles=9 antiproton=4 admin=1 accepted=166 parallel4x=166 adminStages=10/10 adminParallel=10/10 adminConfig=true adminFirst=true maxStack=167 unplaceable=167 profiles=true colors=true registered=true stage2=4/4 slotLimit=true accept64=true noMix=true legacyRejected=5/5`。
+- **WSQbeta**：`integrated module name colors PASS=true checked=6 matched=6`（COSMIC/INFINITE/EME 四级）；`module recipes and nuggets PASS=true a=166/166 b=153/153 em=true meke=true eme=true`；`integrated washing speed PASS=true ... endministrator_operation_protocol(p=33554431,batch=648000,expected=648000,ticks=1,ok=true)`。
+- **WSQbeta**：21 个客户端 probe 全部通过；GUI 主视图按钮截图为“模块”；无本模组模型/贴图加载错误、无新增崩溃。
+- **第二实例**（无 EvolvedMekanism/EMExtras）：`modules=167` 同一验收通过；名称颜色 2/2（COSMIC/INFINITE）；`module recipes and nuggets PASS=true a=85/85 b=72/72 em=false meke=true eme=false`；`integrated washing speed` 管理员协议同样通过；无模型/贴图/崩溃。证明可选阶段与管理员协议均不依赖外部模组。
+- 静态核对：模块 a 166 个、b 153 个文件；全部 JSON 的图案、中心、合金、P/Q 模块与条件逐项审计 0 错误；管理员协议 a/b 均无文件；jar 内 167 张模块贴图 + 54 个 `.mcmeta`；6 条粒转换配方与父/子标签齐全。
+- 本轮管理员协议贴图/名称颜色按用户要求**只做静态校验，未启动游戏、未跑冒烟**。最终 jar 3,072,077 B / `E3D2F9A4...` 与上一版 3,072,087 B / `0292E7AE...` 逐项对比，仅 `endministrator_operation_protocol.png` 变化（改为 8×8 对称字形，顶部横条 4px 居中）；主紫色 `#A832FB`、主字形 bbox (4,5)-(11,12)、顶部横条 x=6..9、左右两侧和底脚对称、右下 20% 紫色虚影、名称色 `#FF55FF`。最终 jar 已部署到 WSQbeta 与 `1.21.1-NeoForge_21.1.268`；当前 `.bak` 为上一版（3,072,087 B / `0292E7AE...`）。双环境冒烟通过的是更早的功能基线（功能等价 jar 3,071,697 B）。
+- 临时测试世界已删除；原存档 `TEST`、`WORLD`、`新的世界` 未被改动；未 commit、未 push。
+
+### 25.4 手动验收点
+
+- 自动 probe 仍未直接打开“处理模块”创造栏；管理员协议在创造栏首位由目录顺序与 selftest 的 `adminFirst` 验证，建议进游戏确认实际排列。
+- 建议手动抽检模块配方 a/b 的 JEI 展示与 9↔1 粒配方；配方加载与数量已由服务端 RecipeManager 验证。

@@ -110,7 +110,7 @@ public final class GrindingRecipeCategory implements IRecipeCategory<GrindingRec
                 .addItemStacks(recipe.mainInput().getRepresentations());
         builder.addSlot(RecipeIngredientRole.INPUT, EXTRA_X + 1, EXTRA_Y + 1)
                 .addItemStacks(recipe.extraInput().getRepresentations());
-        long multiplier = Math.max(1L, MPPLConfig.grindingMultiplier());
+        long multiplier = Math.max(1L, MPPLConfig.grindingRatio());
         ItemStack output = recipe.baseOutput().copy();
         if (!output.isEmpty()) {
             output.setCount((int) Math.min(Integer.MAX_VALUE, output.getCount() * multiplier));

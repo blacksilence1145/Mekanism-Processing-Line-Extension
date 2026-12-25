@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "tag": "c:ingots/osmium"
+    },
+    "F": {
+      "item": "mekanism:purification_chamber"
+    },
+    "G": {
+      "tag": "c:glass_blocks"
+    }
+  },
+  "pattern": [
+    " G ",
+    "AFA",
+    " G "
+  ],
+  "result": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:purification_chamber_module"
+  }
+}

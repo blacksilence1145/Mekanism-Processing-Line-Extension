@@ -1,0 +1,37 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "c:nuggets/tungstensteel"
+    },
+    {
+      "tag": "c:nuggets/tungstensteel"
+    },
+    {
+      "tag": "c:nuggets/tungstensteel"
+    },
+    {
+      "tag": "c:nuggets/tungstensteel"
+    },
+    {
+      "tag": "c:nuggets/tungstensteel"
+    },
+    {
+      "tag": "c:nuggets/tungstensteel"
+    },
+    {
+      "tag": "c:nuggets/tungstensteel"
+    },
+    {
+      "tag": "c:nuggets/tungstensteel"
+    },
+    {
+      "tag": "c:nuggets/tungstensteel"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:tungstensteel_ingot"
+  }
+}

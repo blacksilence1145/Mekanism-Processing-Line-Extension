@@ -3,6 +3,10 @@
     {
       "type": "mekanism_processing_line_extension:ore_enabled",
       "ore": "uranium"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "grinding"
     }
   ],
   "type": "mekanism_processing_line_extension:tag_enriching",

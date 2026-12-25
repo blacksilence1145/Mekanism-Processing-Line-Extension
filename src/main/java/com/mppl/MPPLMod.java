@@ -29,6 +29,10 @@ public class MPPLMod {
             com.mppl.compat.mekenergistics.MeCompatHooks.registerPatternAutomationBlocks(
                     MPPLRegistration.mePatternAutomationBlockIds());
         }
+        // Normalize and write back the interlocked ore multipliers whenever the common config
+        // loads or reloads. The raw legacy-key migration runs earlier in loadOreDictionaryEarly().
+        modBus.addListener(MPPLConfig::onConfigLoading);
+        modBus.addListener(MPPLConfig::onConfigReloading);
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, MPPLConfig.SPEC);
         // 游戏内「模组配置」界面（NeoForge ConfigurationScreen）：只在客户端注册
         if (net.neoforged.fml.loading.FMLEnvironment.dist == net.neoforged.api.distmarker.Dist.CLIENT) {

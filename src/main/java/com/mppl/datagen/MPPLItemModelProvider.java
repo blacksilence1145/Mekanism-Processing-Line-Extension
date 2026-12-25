@@ -3,6 +3,8 @@ package com.mppl.datagen;
 import com.mppl.content.ExtractingTier;
 import com.mppl.content.OreKind;
 import com.mppl.content.FactorySeries;
+import com.mppl.content.module.IntegratedModuleSpec;
+import com.mppl.content.module.IntegratedModules;
 import com.mppl.registration.MPPLRegistration;
 import net.minecraft.data.PackOutput;
 import net.minecraft.resources.ResourceLocation;
@@ -19,6 +21,9 @@ public class MPPLItemModelProvider extends ItemModelProvider {
 
     @Override
     protected void registerModels() {
+        for (IntegratedModuleSpec spec : IntegratedModules.all()) {
+            generated(spec.id(), "item/module/" + spec.id());
+        }
         for (ExtractingTier tier : ExtractingTier.values()) {
             if (!MPPLRegistration.MACHINE_ITEMS.containsKey(tier)) {
                 continue;
@@ -86,13 +91,16 @@ public class MPPLItemModelProvider extends ItemModelProvider {
         // 1.2.0：钨/富集钨/钨钢/砂叶物品模型
         generated("raw_tungsten", "item/raw_tungsten");
         generated("tungsten_ingot", "item/tungsten_ingot");
+        generated("tungsten_nugget", "item/tungsten_nugget");
         generated("enriched_tungsten", "item/enriched_tungsten");
         // 钴系列基础物品；原生中间产物在下方 OreKind 循环中生成。
         generated("raw_cobalt", "item/raw_cobalt");
         generated("cobalt_ingot", "item/cobalt_ingot");
+        generated("cobalt_nugget", "item/cobalt_nugget");
         generated("enriched_cobalt", "item/enriched_cobalt");
         generated("tungstensteel_dust", "item/tungstensteel_dust");
         generated("tungstensteel_ingot", "item/tungstensteel_ingot");
+        generated("tungstensteel_nugget", "item/tungstensteel_nugget");
         generated("sandleaf", "item/sandleaf");
         generated("sandleaf_dust", "item/sandleaf_dust");
 

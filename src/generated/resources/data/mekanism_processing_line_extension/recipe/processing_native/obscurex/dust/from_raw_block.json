@@ -10,7 +10,7 @@
     },
     {
       "type": "mekanism_processing_line_extension:scale_enabled",
-      "scale": "enrichment"
+      "scale": "enriching"
     }
   ],
   "type": "mekanism_processing_line_extension:tag_enriching",
@@ -22,5 +22,5 @@
     "count": 6,
     "tag": "c:dusts/obscurex"
   },
-  "scale": "enrichment"
+  "scale": "enriching"
 }

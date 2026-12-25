@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "mekanism_processing_line_extension:item/module/cosmic_dense_purifying_module"
+  }
+}

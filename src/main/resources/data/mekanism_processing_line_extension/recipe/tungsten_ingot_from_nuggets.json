@@ -1,0 +1,43 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "c:nuggets/tungsten"
+    },
+    {
+      "tag": "c:nuggets/tungsten"
+    },
+    {
+      "tag": "c:nuggets/tungsten"
+    },
+    {
+      "tag": "c:nuggets/tungsten"
+    },
+    {
+      "tag": "c:nuggets/tungsten"
+    },
+    {
+      "tag": "c:nuggets/tungsten"
+    },
+    {
+      "tag": "c:nuggets/tungsten"
+    },
+    {
+      "tag": "c:nuggets/tungsten"
+    },
+    {
+      "tag": "c:nuggets/tungsten"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:tungsten_ingot"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "tungsten"
+    }
+  ]
+}

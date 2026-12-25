@@ -10,7 +10,7 @@
     },
     {
       "type": "mekanism_processing_line_extension:scale_enabled",
-      "scale": "injection"
+      "scale": "injecting"
     }
   ],
   "type": "mekanism_processing_line_extension:tag_injecting",
@@ -27,5 +27,5 @@
     "tag": "c:shards/deepsilver"
   },
   "per_tick_usage": true,
-  "scale": "injection"
+  "scale": "injecting"
 }

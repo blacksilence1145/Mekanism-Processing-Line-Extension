@@ -10,7 +10,7 @@
     },
     {
       "type": "mekanism_processing_line_extension:scale_enabled",
-      "scale": "purification"
+      "scale": "purifying"
     }
   ],
   "type": "mekanism_processing_line_extension:tag_purifying",
@@ -27,5 +27,5 @@
     "tag": "c:clumps/ferrolith"
   },
   "per_tick_usage": true,
-  "scale": "purification"
+  "scale": "purifying"
 }

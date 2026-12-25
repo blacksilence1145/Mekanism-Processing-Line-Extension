@@ -1,0 +1,41 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "emextras"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mekanism_extras"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "evolvedmekanism"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "F": {
+      "item": "mekanism_processing_line_extension:infinite_multiversal_plasma_ionizing_factory"
+    },
+    "G": {
+      "tag": "c:glass_blocks"
+    },
+    "L": {
+      "tag": "mekanism_extras:alloys/spectrum"
+    },
+    "R": {
+      "tag": "evolvedmekanism:alloys/exoversal"
+    }
+  },
+  "pattern": [
+    " G ",
+    "LFR",
+    " G "
+  ],
+  "result": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:infinite_multiversal_plasma_ionizing_module"
+  }
+}

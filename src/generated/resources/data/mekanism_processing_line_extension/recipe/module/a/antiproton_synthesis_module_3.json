@@ -1,0 +1,42 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "mekanism:hdpe_sheet"
+    },
+    "B": {
+      "tag": "c:glass_blocks"
+    },
+    "C": {
+      "item": "mekanism:hdpe_sheet"
+    },
+    "D": {
+      "item": "mekanism:pellet_plutonium"
+    },
+    "E": {
+      "item": "mekanism_processing_line_extension:antiproton_synthesis_module_2"
+    },
+    "F": {
+      "item": "mekanism:pellet_polonium"
+    },
+    "G": {
+      "item": "mekanism:hdpe_sheet"
+    },
+    "H": {
+      "tag": "c:glass_blocks"
+    },
+    "I": {
+      "item": "mekanism:hdpe_sheet"
+    }
+  },
+  "pattern": [
+    "ABC",
+    "DEF",
+    "GHI"
+  ],
+  "result": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:antiproton_synthesis_module_3"
+  }
+}

@@ -63,10 +63,10 @@ public final class MekRecipeOverrides {
                 continue;
             }
             long rawMultiplier = switch (kind) {
-                case "dust" -> MPPLConfig.enrichmentMultiplier();
-                case "clump" -> MPPLConfig.purificationMultiplier();
-                case "shard" -> MPPLConfig.injectionMultiplier();
-                case "slurry/dirty" -> MPPLConfig.dissolutionMultiplier();
+                case "dust" -> MPPLConfig.enrichingMultiplier();
+                case "clump" -> MPPLConfig.purifyingMultiplier();
+                case "shard" -> MPPLConfig.injectingMultiplier();
+                case "slurry/dirty" -> MPPLConfig.dissolvingMultiplier();
                 default -> 1L;
             };
             JsonElement element = entry.getValue();
@@ -124,8 +124,8 @@ public final class MekRecipeOverrides {
         if (changed > 0) {
             lastSummary = summary.toString().trim();
             MPPLMod.LOGGER.info("[mppl] 已覆写 {} 条 Mekanism 倍矿配方并移除 {} 条重复配方（来源改为 {}；enrich={} purify={} inject={} dissolve={}）",
-                    changed, removedDuplicates, OUR_NAMESPACE, MPPLConfig.enrichmentMultiplier(),
-                    MPPLConfig.purificationMultiplier(), MPPLConfig.injectionMultiplier(), MPPLConfig.dissolutionMultiplier());
+                    changed, removedDuplicates, OUR_NAMESPACE, MPPLConfig.enrichingMultiplier(),
+                    MPPLConfig.purifyingMultiplier(), MPPLConfig.injectingMultiplier(), MPPLConfig.dissolvingMultiplier());
         }
         return result;
     }
@@ -199,7 +199,7 @@ public final class MekRecipeOverrides {
      */
     /** 当前环境下预期会加载的再处理配方数（基础 7 条 + 条件满足的额外矿）。用于 selftest。 */
     public static int expectedReprocessingRecipeCount() {
-        if (MPPLConfig.reprocessingMultiplier() <= 0L) {
+        if (MPPLConfig.reprocessingRatio() <= 0L) {
             return 0;
         }
         int count = 7;
@@ -228,7 +228,7 @@ public final class MekRecipeOverrides {
 
     private static int overrideReprocessing(Map<ResourceLocation, JsonElement> result) {
         int count = 0;
-        long multiplier = com.mppl.MPPLConfig.REPROCESSING_MULTIPLIER.get();
+        long multiplier = com.mppl.MPPLConfig.reprocessingRatio();
         String summary = "";
         java.util.Set<String> handled = new java.util.HashSet<>();
         for (Map.Entry<ResourceLocation, JsonElement> entry : new ArrayList<>(result.entrySet())) {
@@ -423,10 +423,10 @@ public final class MekRecipeOverrides {
             return false;
         }
         long multiplier = switch (kind) {
-            case "dust" -> MPPLConfig.enrichmentMultiplier();
-            case "clump" -> MPPLConfig.purificationMultiplier();
-            case "shard" -> MPPLConfig.injectionMultiplier();
-            case "slurry/dirty" -> MPPLConfig.dissolutionMultiplier();
+            case "dust" -> MPPLConfig.enrichingMultiplier();
+            case "clump" -> MPPLConfig.purifyingMultiplier();
+            case "shard" -> MPPLConfig.injectingMultiplier();
+            case "slurry/dirty" -> MPPLConfig.dissolvingMultiplier();
             default -> 1L;
         };
         long factor = switch (variant) {

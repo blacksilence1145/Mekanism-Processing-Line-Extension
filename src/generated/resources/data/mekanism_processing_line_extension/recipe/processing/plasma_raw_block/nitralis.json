@@ -10,7 +10,7 @@
     },
     {
       "type": "mekanism_processing_line_extension:scale_enabled",
-      "scale": "tokamak"
+      "scale": "plasma_ionizing"
     }
   ],
   "type": "mekanism_processing_line_extension:plasma_ionizing",
@@ -26,5 +26,5 @@
     "count": 1,
     "tag": "c:storage_blocks/raw_nitralis"
   },
-  "scale": "tokamak"
+  "scale": "plasma_ionizing"
 }

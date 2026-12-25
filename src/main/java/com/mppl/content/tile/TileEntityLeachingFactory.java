@@ -1040,7 +1040,7 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
                 || i >= itemOutputs.length) {
             return false;
         }
-        double multiplier = com.mppl.MPPLConfig.grindingMultiplier();
+        double multiplier = com.mppl.MPPLConfig.grindingRatio();
         if (multiplier <= 0.0) {
             progresses[i] = 0;
             return false;

@@ -3,13 +3,12 @@ package com.mppl.content.tile;
 import com.mppl.MPPLConfig;
 import com.mppl.MPPLCommonEvents;
 import com.mppl.MPPLMod;
-import com.mppl.content.ExtractingTier;
-import com.mppl.content.FactorySeries;
 import com.mppl.content.OreKind;
 import com.mppl.content.MekTierCompat;
+import com.mppl.content.item.IntegratedModuleItem;
+import com.mppl.content.module.IntegratedSpeedProfile;
 import com.mppl.inventory.slot.IntegratedSlot;
 import com.mppl.recipe.integrated.IntegratedOrePlan;
-import com.mppl.registration.MPPLRegistration;
 import com.mppl.util.MPPLUpgradeHelper;
 import mekanism.api.Action;
 import mekanism.api.AutomationType;
@@ -35,7 +34,6 @@ import mekanism.common.capabilities.holder.fluid.FluidTankHelper;
 import mekanism.common.capabilities.holder.fluid.IFluidTankHolder;
 import mekanism.common.capabilities.holder.slot.IInventorySlotHolder;
 import mekanism.common.capabilities.holder.slot.InventorySlotHelper;
-import mekanism.common.content.blocktype.BlockType;
 import mekanism.common.integration.energy.EnergyCompatUtils;
 import mekanism.common.inventory.container.MekanismContainer;
 import mekanism.common.inventory.container.slot.ContainerSlotType;
@@ -46,7 +44,6 @@ import mekanism.common.inventory.container.sync.SyncableLong;
 import mekanism.common.inventory.container.sync.chemical.SyncableChemicalStack;
 import mekanism.common.inventory.slot.EnergyInventorySlot;
 import mekanism.common.lib.transmitter.TransmissionType;
-import mekanism.common.registries.MekanismBlocks;
 import mekanism.common.registries.MekanismItems;
 import mekanism.common.tile.component.TileComponentConfig;
 import mekanism.common.tile.component.TileComponentEjector;
@@ -64,7 +61,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeManager;
@@ -73,7 +69,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.capabilities.BlockCapability;
-import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -87,9 +82,10 @@ import java.util.List;
 /**
  * 集成矿物处理系统：把从托卡马克/浸出/溶解/压射/提纯入口到粉碎机的线性倍矿链装进一台 5×2×3 机器。
  *
- * <p>模块槽只读机型与工厂等级提供基础并行数；模块自身的升级不读取。所有阶段共享一体机的速度、
- * 并行、创造和能量升级。机器本身不向控制器暴露对外资源能力，物品/化学品/流体/能量全部走
- * 背面与正面的固定端口。</p>
+ * <p>模块槽只接受独立的处理模块物品，由模块规格提供基础并行数与速度档案；模块自身的升级、
+ * 能量或存储不存在也不读取。所有阶段共享一体机的速度、并行、创造和能量升级，阶段 6 洗涤
+ * 使用原生 {@code 2^速度升级} 批处理模型。机器本身不向控制器暴露对外资源能力，物品/化学品/
+ * 流体/能量全部走背面与正面的固定端口。</p>
  */
 public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMachine implements IBoundingBlock {
 
@@ -166,16 +162,14 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
     private static final int[] ITEM_OUTPUT_STAGES = {2, 3, 4, 7, 8, 9};
 
     private static final String NBT_TARGET = "TargetEntry";
-    private static final ResourceLocation LARGE_NUCLEOSYNTHESIZER = ResourceLocation.fromNamespaceAndPath(
-            "mekmm", "large_antiprotonic_nucleosynthesizer");
-
     private static final long EXTERNAL_CHEMICAL_CAPACITY = 3_240_000L;
     private static final long INTERNAL_CHEMICAL_CAPACITY = 3_240_000L;
     private static final int EXTERNAL_FLUID_CAPACITY = 3_240_000;
     private static final int ORE_LIMIT = 32768;
     private static final int FLUORITE_LIMIT = 32768;
     private static final int INTERMEDIATE_LIMIT = 32768;
-    private static final int MODULE_LIMIT = 1;
+    /** 每阶段一个模块槽，首版固定 64 容量，不做配置项。 */
+    private static final int MODULE_LIMIT = 64;
 
     private static final ResourceLocation[] EXTERNAL_CHEMICAL_IDS = {
             ResourceLocation.fromNamespaceAndPath("mekanism", "antimatter"),
@@ -214,6 +208,8 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
     private int[] stageBatch = new int[STAGE_COUNT + 1];
     private int[] stageProgressPercent = new int[STAGE_COUNT + 1];
     private long lastSeenReloadGeneration = -1;
+    /** 模块物品/数量与本机速度、堆叠、化学品、创造升级的组合签名；变化时丢弃缓存的阶段批次。 */
+    private String lastModuleSignature;
 
     private IItemHandler orePortHandler;
     private IItemHandler fluoritePortHandler;
@@ -512,11 +508,11 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
     /** GUI 的“当前倍矿系数”：按当前入口显示对应配置倍率；无有效入口时为 0。 */
     public long getCurrentOreMultiplier() {
         return switch (routeStart) {
-            case 1 -> MPPLConfig.effectiveTokamakMultiplier();
+            case 1 -> MPPLConfig.plasmaIonizingMultiplier();
             case 4 -> MPPLConfig.leachingMultiplier();
-            case 5 -> MPPLConfig.dissolutionMultiplier();
-            case 8 -> MPPLConfig.injectionMultiplier();
-            case 9 -> MPPLConfig.purificationMultiplier();
+            case 5 -> MPPLConfig.dissolvingMultiplier();
+            case 8 -> MPPLConfig.injectingMultiplier();
+            case 9 -> MPPLConfig.purifyingMultiplier();
             default -> 0L;
         };
     }
@@ -663,6 +659,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         Arrays.fill(stageProgress, 0);
         Arrays.fill(stageBatch, 0);
         Arrays.fill(stageProgressPercent, 0);
+        lastModuleSignature = null;
     }
 
     // ---------------------------------------------------------------------
@@ -726,118 +723,45 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
     }
 
     private boolean validModule(int stage, ItemStack stack) {
-        if (stack == null || stack.isEmpty() || !(stack.getItem() instanceof BlockItem blockItem)) {
+        if (stack == null || stack.isEmpty()
+                || !(stack.getItem() instanceof IntegratedModuleItem module)) {
             return false;
         }
-        Block block = blockItem.getBlock();
-        return switch (stage) {
-            case 1 -> block == MPPLRegistration.PLASMA_IONIZER.get()
-                    || MPPLRegistration.BLOCK_TO_SERIES.get(block) == FactorySeries.TOKAMAK;
-            case 2 -> block == MekanismBlocks.ANTIPROTONIC_NUCLEOSYNTHESIZER.get()
-                    || block == BuiltInRegistries.BLOCK.get(LARGE_NUCLEOSYNTHESIZER);
-            case 3 -> block == MPPLRegistration.STELLARATOR.get()
-                    || MPPLRegistration.BLOCK_TO_SERIES.get(block) == FactorySeries.STELLARATOR;
-            case 4 -> isLeachingMachine(block);
-            case 5 -> block == MekanismBlocks.CHEMICAL_DISSOLUTION_CHAMBER.get()
-                    || isExternalFactory(block, "dissolving");
-            case 6 -> block == MekanismBlocks.CHEMICAL_WASHER.get()
-                    || isExternalFactory(block, "washing");
-            case 7 -> block == MekanismBlocks.CHEMICAL_CRYSTALLIZER.get()
-                    || isExternalFactory(block, "crystallizing");
-            case 8 -> block == MekanismBlocks.CHEMICAL_INJECTION_CHAMBER.get()
-                    || isExternalFactory(block, "injecting");
-            case 9 -> block == MekanismBlocks.PURIFICATION_CHAMBER.get()
-                    || isExternalFactory(block, "purifying");
-            case 10 -> block == MekanismBlocks.CRUSHER.get()
-                    || isExternalFactory(block, "crushing");
-            default -> false;
-        };
-    }
-
-    /**
-     * 5-10 号机器槽还需要接受 Mek/MekMM/EM/MEKE/EME 各等级线的同配方工厂。
-     * 这些工厂的注册 id 统一为 {@code <tier>_<family>_factory}（例如 MekMM 的
-     * {@code basic_washing_factory}、EME 的 {@code infinite_multiversal_crushing_factory}），
-     * 因此按 id 识别比硬编码几十个 Block 更不容易漏等级。
-     */
-    private static boolean isExternalFactory(Block block, String family) {
-        return externalFactoryTier(block, family) != null;
-    }
-
-    private static @Nullable ExtractingTier externalFactoryTier(Block block, String family) {
-        if (block == null) {
-            return null;
-        }
-        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
-        if (id == null || !isKnownFactoryNamespace(id.getNamespace())) {
-            return null;
-        }
-        String ending = "_" + family + "_factory";
-        String path = id.getPath();
-        if (!path.endsWith(ending)) {
-            return null;
-        }
-        String tierId = path.substring(0, path.length() - ending.length());
-        for (ExtractingTier tier : ExtractingTier.values()) {
-            if (tier.isFactory() && tier.id().equals(tierId)) {
-                return tier;
-            }
-        }
-        return null;
-    }
-
-    private static boolean isKnownFactoryNamespace(String namespace) {
-        return switch (namespace) {
-            case "mekanism", "mekmm", "evolvedmekanism", "mekanism_extras", "emextras" -> true;
-            default -> false;
-        };
-    }
-
-    private static boolean isLeachingMachine(Block block) {
-        for (var entry : MPPLRegistration.MACHINES.values()) {
-            if (entry.get() == block) {
-                return true;
-            }
-        }
-        return false;
+        return module.spec().appliesTo(stage);
     }
 
     private int baseParallel(int stage) {
-        if (moduleSlots == null) {
+        if (moduleSlots == null || stage < 1 || stage > STAGE_COUNT) {
             return 1;
         }
         return baseParallelForModule(stage, moduleSlots[stage - 1].getStack());
     }
 
     /**
-     * 某个模块物品能给某阶段贡献多少基础并行。
-     * 1/3/4 取我方工厂等级、2 取大型反质子核合成器的 64，5-10 取对应外部工厂等级的
-     * {@code processes}；单机和非工厂物品一律为 1。模块自身的升级不会被读取。
+     * 某个处理模块能给某阶段贡献多少基础并行：模块规格的 processes × 槽内数量。
+     * 非本阶段模块或非模块物品返回 1。模块没有自己的升级、能量或存储，也不读取任何工厂等级。
      */
     public static int baseParallelForModule(int stage, ItemStack stack) {
         if (stage < 1 || stage > STAGE_COUNT || stack == null || stack.isEmpty()
-                || !(stack.getItem() instanceof BlockItem blockItem)) {
+                || !(stack.getItem() instanceof IntegratedModuleItem module)
+                || !module.spec().appliesTo(stage)) {
             return 1;
         }
-        Block block = blockItem.getBlock();
-        if (stage == 2) {
-            return block == BuiltInRegistries.BLOCK.get(LARGE_NUCLEOSYNTHESIZER) ? 64 : 1;
+        long parallel = (long) module.spec().processes() * Math.max(1, stack.getCount());
+        return (int) Math.min(Integer.MAX_VALUE, parallel);
+    }
+
+    /** 当前模块槽决定该阶段使用哪种速度档案；没有有效模块时退回通用模型。 */
+    private IntegratedSpeedProfile speedProfileForStage(int stage) {
+        if (moduleSlots == null || stage < 1 || stage > STAGE_COUNT) {
+            return IntegratedSpeedProfile.GENERIC;
         }
-        if (stage == 1 || stage == 3 || stage == 4) {
-            var tier = MPPLRegistration.BLOCK_TO_TIER.get(block);
-            return tier == null ? 1 : Math.max(1, tier.processes());
+        ItemStack stack = moduleSlots[stage - 1].getStack();
+        if (stack.getItem() instanceof IntegratedModuleItem module
+                && module.spec().appliesTo(stage)) {
+            return module.spec().speedProfile().resolveForStage(stage);
         }
-        String family = switch (stage) {
-            case 5 -> "dissolving";
-            case 6 -> "washing";
-            case 7 -> "crystallizing";
-            case 8 -> "injecting";
-            case 9 -> "purifying";
-            case 10 -> "crushing";
-            default -> "";
-        };
-        var external = externalFactoryTier(block, family);
-        return external == null ? 1 : Math.max(1, external.processes());
+        return IntegratedSpeedProfile.GENERIC;
     }
 
     private long stackParallelFactor() {
@@ -855,6 +779,71 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
     private boolean creativeMode() {
         Upgrade creative = MekTierCompat.creativeUpgrade();
         return creative != null && upgradeComponent != null && upgradeComponent.isUpgradeInstalled(creative);
+    }
+
+    /**
+     * WASHING_2N 的每 tick 操作数倍率。速度升级为 n 时等价于 2^n；
+     * n ≥ 31 时已经超过整数并行上限，直接饱和到 Integer.MAX_VALUE。
+     */
+    private long speedParallelFactor() {
+        if (upgradeComponent == null) {
+            return 1L;
+        }
+        int level = Math.max(0, upgradeComponent.getUpgrades(Upgrade.SPEED));
+        if (level >= 31) {
+            return Integer.MAX_VALUE;
+        }
+        return 1L << level;
+    }
+
+    private static long saturatingMultiply(long a, long b) {
+        if (a <= 0L || b <= 0L) {
+            return 0L;
+        }
+        if (a > Long.MAX_VALUE / b) {
+            return Long.MAX_VALUE;
+        }
+        return a * b;
+    }
+
+    /** 模块槽/升级组件变化时丢弃阶段批次缓存，下一次 tick 按新配置重新计算。 */
+    private void invalidateStageBatchesIfConfigurationChanged() {
+        String signature = moduleStateSignature();
+        if (signature.equals(lastModuleSignature)) {
+            return;
+        }
+        lastModuleSignature = signature;
+        Arrays.fill(stageProgress, 0);
+        Arrays.fill(stageBatch, 0);
+        Arrays.fill(stageProgressPercent, 0);
+    }
+
+    private String moduleStateSignature() {
+        StringBuilder builder = new StringBuilder(128);
+        if (moduleSlots != null) {
+            for (IntegratedSlot slot : moduleSlots) {
+                ItemStack stack = slot == null ? ItemStack.EMPTY : slot.getStack();
+                if (stack.isEmpty()) {
+                    builder.append('-');
+                } else {
+                    builder.append(BuiltInRegistries.ITEM.getKey(stack.getItem()))
+                            .append('*').append(stack.getCount());
+                }
+                builder.append('|');
+            }
+        }
+        builder.append("speed=").append(upgradeLevel(Upgrade.SPEED));
+        builder.append(";stack=").append(upgradeLevel(MekTierCompat.stackUpgrade()));
+        builder.append(";chemical=").append(upgradeLevel(Upgrade.CHEMICAL));
+        builder.append(";creative=").append(creativeMode());
+        return builder.toString();
+    }
+
+    private int upgradeLevel(@Nullable Upgrade upgrade) {
+        if (upgrade == null || upgradeComponent == null) {
+            return 0;
+        }
+        return Math.max(0, upgradeComponent.getUpgrades(upgrade));
     }
 
     private boolean isFluorite(ItemStack stack) {
@@ -900,6 +889,8 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
                 Arrays.fill(stageBatch, 0);
             }
         }
+
+        invalidateStageBatchesIfConfigurationChanged();
 
         int detectedRoute = currentRouteStart();
         this.routeStart = detectedRoute;
@@ -1029,6 +1020,10 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
 
     private int requiredTicks(IntegratedOrePlan.StagePlan stagePlan) {
         if (creativeMode()) {
+            return 1;
+        }
+        if (speedProfileForStage(stagePlan.stage()) == IntegratedSpeedProfile.WASHING_2N) {
+            // Mekanism 化学洗涤机没有配方时长：周期固定 1 tick，速度升级改由每 tick 批量放大。
             return 1;
         }
         return Math.max(1, MekanismUtils.getTicks(this, stagePlan.baseTicks()));
@@ -1176,8 +1171,12 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
     }
 
     private int chooseBatch(int stage, IntegratedOrePlan.StagePlan stagePlan) {
-        long parallel = Math.max(1L, (long) baseParallel(stage) * stackParallelFactor());
-        long ops = Math.min(parallel, Integer.MAX_VALUE);
+        long parallel = saturatingMultiply(baseParallel(stage), stackParallelFactor());
+        if (speedProfileForStage(stage) == IntegratedSpeedProfile.WASHING_2N) {
+            // 第 6 步：模块并行 × 集成机堆叠/STACK 升级 × 2^速度升级；周期仍由 requiredTicks 固定为 1。
+            parallel = saturatingMultiply(parallel, speedParallelFactor());
+        }
+        long ops = Math.min(Math.max(1L, parallel), Integer.MAX_VALUE);
 
         // item input
         if (stagePlan.itemSource() != IntegratedOrePlan.ItemSource.NONE) {

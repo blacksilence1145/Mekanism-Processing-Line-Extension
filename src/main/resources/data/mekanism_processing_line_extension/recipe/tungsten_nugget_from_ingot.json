@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "mekanism_processing_line_extension:tungsten_ingot"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "id": "mekanism_processing_line_extension:tungsten_nugget"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "tungsten"
+    }
+  ]
+}

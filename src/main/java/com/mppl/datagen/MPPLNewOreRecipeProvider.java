@@ -47,26 +47,26 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
             futures.add(write(cache, recipePath, "processing/pellet/" + id, pellet(ore)));
             futures.add(write(cache, recipePath, "processing/fragment/" + id,
                     cracking(ore, "c:pellets/" + id, 1, "mekanismgenerators:fusion_fuel", 300,
-                            ore.fragmentName(), 10, "stellarator")));
+                            ore.fragmentName(), 10, "cracking")));
             futures.add(write(cache, recipePath, "processing/plasma/" + id,
                     plasmaIonizing(ore, ore.sourceTag(), 1, "mekanism:antimatter", 5,
-                            ore.plasmaName(), 325, "tokamak")));
+                            ore.plasmaName(), 325, "plasma_ionizing")));
             futures.add(write(cache, recipePath, "processing/plasma_raw/" + id,
                     plasmaIonizing(ore, "c:raw_materials/" + id, 3, "mekanism:antimatter", 5,
-                            ore.plasmaName(), 650, "tokamak")));
+                            ore.plasmaName(), 650, "plasma_ionizing")));
             futures.add(write(cache, recipePath, "processing/plasma_raw_block/" + id,
                     plasmaIonizing(ore, "c:storage_blocks/raw_" + id, 1, "mekanism:antimatter", 10,
-                            ore.plasmaName(), 1950, "tokamak")));
+                            ore.plasmaName(), 1950, "plasma_ionizing")));
             futures.add(write(cache, recipePath, "processing/slurry/" + id, ourSlurry(ore)));
 
             if (ore.definesNativeIntermediates()) {
                 // ---- Mek 原生管线 ----
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/clump/from_ore",
-                        tagPurifying(ore, "c:ores/" + id, 1, "c:clumps/" + id, 1, "purification", 1)));
+                        tagPurifying(ore, "c:ores/" + id, 1, "c:clumps/" + id, 1, "purifying", 1)));
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/clump/from_raw_ore",
-                        tagPurifying(ore, "c:raw_materials/" + id, 3, "c:clumps/" + id, 2, "purification", 1)));
+                        tagPurifying(ore, "c:raw_materials/" + id, 3, "c:clumps/" + id, 2, "purifying", 1)));
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/clump/from_raw_block",
-                        tagPurifying(ore, "c:storage_blocks/raw_" + id, 1, "c:clumps/" + id, 6, "purification", 2)));
+                        tagPurifying(ore, "c:storage_blocks/raw_" + id, 1, "c:clumps/" + id, 6, "purifying", 2)));
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/clump/from_shard",
                         tagPurifying(ore, "c:shards/" + id, 1, "c:clumps/" + id, 1, "none", 1)));
 
@@ -75,22 +75,22 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/dust/from_dirty_dust",
                         tagEnriching(ore, "c:dirty_dusts/" + id, 1, "c:dusts/" + id, 1, "none")));
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/dust/from_ore",
-                        tagEnriching(ore, "c:ores/" + id, 1, "c:dusts/" + id, 1, "enrichment")));
+                        tagEnriching(ore, "c:ores/" + id, 1, "c:dusts/" + id, 1, "enriching")));
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/dust/from_raw_ore",
-                        tagEnriching(ore, "c:raw_materials/" + id, 3, "c:dusts/" + id, 2, "enrichment")));
+                        tagEnriching(ore, "c:raw_materials/" + id, 3, "c:dusts/" + id, 2, "enriching")));
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/dust/from_raw_block",
-                        tagEnriching(ore, "c:storage_blocks/raw_" + id, 1, "c:dusts/" + id, 6, "enrichment")));
+                        tagEnriching(ore, "c:storage_blocks/raw_" + id, 1, "c:dusts/" + id, 6, "enriching")));
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/dust/from_ingot",
                         tagCrushing(ore, "c:ingots/" + id, "c:dusts/" + id)));
 
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/shard/from_crystal",
                         tagInjecting(ore, "c:crystals/" + id, 1, "c:shards/" + id, 1, "none", 1)));
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/shard/from_ore",
-                        tagInjecting(ore, "c:ores/" + id, 1, "c:shards/" + id, 1, "injection", 1)));
+                        tagInjecting(ore, "c:ores/" + id, 1, "c:shards/" + id, 1, "injecting", 1)));
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/shard/from_raw_ore",
-                        tagInjecting(ore, "c:raw_materials/" + id, 3, "c:shards/" + id, 2, "injection", 1)));
+                        tagInjecting(ore, "c:raw_materials/" + id, 3, "c:shards/" + id, 2, "injecting", 1)));
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/shard/from_raw_block",
-                        tagInjecting(ore, "c:storage_blocks/raw_" + id, 1, "c:shards/" + id, 6, "injection", 2)));
+                        tagInjecting(ore, "c:storage_blocks/raw_" + id, 1, "c:shards/" + id, 6, "injecting", 2)));
 
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/crystal/from_slurry",
                         tagCrystallizing(ore, ore.cleanSlurryName(), 200, "c:crystals/" + id)));
@@ -333,8 +333,8 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
         json.add("chemical_input", chemicalInput("mekanism:sulfuric_acid", acidAmount));
         json.add("output", chemicalOutput(MPPLRegistration.MODID, ore.dirtySlurryName(), baseAmount));
         json.addProperty("per_tick_usage", true);
-        json.addProperty("scale", "dissolution");
-        addScaleCondition(json, "dissolution");
+        json.addProperty("scale", "dissolving");
+        addScaleCondition(json, "dissolving");
         return json;
     }
 

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "mekanism_processing_line_extension:tungstensteel_ingot"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "id": "mekanism_processing_line_extension:tungstensteel_nugget"
+  }
+}
