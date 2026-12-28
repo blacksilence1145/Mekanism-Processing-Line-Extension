@@ -260,7 +260,7 @@ public final class MPPLRegistration {
     public static TileEntityTypeRegistryObject<com.mppl.content.tile.TileEntityLargeChemicalAsyncProcessor> LARGE_CHEMICAL_ASYNC_TILE;
     private static Machine<com.mppl.content.tile.TileEntityLargeChemicalAsyncProcessor> largeChemicalAsyncType;
 
-    // ---- 大型化学洗涤机（3×3×3，5M 水 + 5M 污浊浆液 → 10M 纯净浆液，带容器物品槽） ----
+    // ---- 大型化学清洗机（3×3×3，5M 水 + 5M 污浊浆液 → 10M 纯净浆液，带容器物品槽） ----
     public static DeferredBlock<Block> LARGE_CHEMICAL_WASHER;
     public static ItemRegistryObject<BlockItem> LARGE_CHEMICAL_WASHER_ITEM;
     public static TileEntityTypeRegistryObject<TileEntityLargeChemicalWasher> LARGE_CHEMICAL_WASHER_TILE;
@@ -688,7 +688,7 @@ public final class MPPLRegistration {
                 .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
                 .build();
 
-        // 大型化学洗涤机：3×3×3，带液体/化学品容器与能量物品槽，固定输入/输出/能量端口。
+        // 大型化学清洗机：3×3×3，带液体/化学品容器与能量物品槽，固定输入/输出/能量端口。
         LARGE_CHEMICAL_WASHER = BLOCKS.register("large_chemical_washer",
                 () -> new BlockTile.BlockTileModel<>(largeChemicalWasherBlockType(), PROPS));
         LARGE_CHEMICAL_WASHER_ITEM = addMachineContainers(
@@ -1207,7 +1207,7 @@ public final class MPPLRegistration {
     };
     private static final net.minecraft.world.phys.shapes.VoxelShape[] LARGE_ASYNC_SHAPES = machineShapes(LARGE_ASYNC_BOXES);
 
-    /** 大型化学洗涤机：3×3×3，控制器位于底面中心。 */
+    /** 大型化学清洗机：3×3×3，控制器位于底面中心。 */
     private static final double[][] LARGE_CHEMICAL_WASHER_BOXES = {
             {-16, 0, -16, 32, 48, 32},
     };
@@ -1458,7 +1458,7 @@ public final class MPPLRegistration {
         return largeChemicalAsyncType;
     }
 
-    /** 大型化学洗涤机：3×3×3，四固定端口，带液体/化学品容器与能量物品槽。 */
+    /** 大型化学清洗机：3×3×3，四固定端口，带液体/化学品容器与能量物品槽。 */
     private static Machine<TileEntityLargeChemicalWasher> largeChemicalWasherBlockType() {
         if (largeChemicalWasherType == null) {
             ILangEntry description = () -> "description." + MODID + ".large_chemical_washer";

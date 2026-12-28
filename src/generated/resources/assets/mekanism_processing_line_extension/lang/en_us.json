@@ -373,7 +373,7 @@
   "description.mekanism_processing_line_extension.infinite_reprocessing_factory": "An industrially upgraded machine capable of processing multiple inputs at once.",
   "description.mekanism_processing_line_extension.integrated_ore_processing_system": "A machine that handles almost the entire ore multiplication line; install the matching processing module in each stage's module slot.",
   "description.mekanism_processing_line_extension.large_chemical_asynchronous_processing_factory": "A machine that processes mixed recipes of multiple chemicals at once, directly producing complex chemical products.",
-  "description.mekanism_processing_line_extension.large_chemical_washer": "A 3×3×3 large chemical washer that turns water and dirty slurry into clean slurry; it has no item slots.",
+  "description.mekanism_processing_line_extension.large_chemical_washer": "A 3×3×3 large chemical washer that turns water and dirty slurry into clean slurry; it has fluid and chemical container slots and an energy item slot.",
   "description.mekanism_processing_line_extension.miniature_stellarator": "A machine capable of carrying out small-scale fusion reactions.",
   "description.mekanism_processing_line_extension.miniature_tokamak": "A machine that uses the immense energy contained in antimatter to ionize minerals into plasma.",
   "description.mekanism_processing_line_extension.multiversal_cracking_factory": "An industrially upgraded machine capable of processing multiple inputs at once.",

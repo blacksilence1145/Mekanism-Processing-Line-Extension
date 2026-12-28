@@ -8,7 +8,7 @@ import com.mppl.registration.MPPLRegistration;
  * <ul>
  *   <li>{@link #GENERIC}：沿用 {@code MekanismUtils.getTicks} 通用 tick 模型，
  *       速度升级缩短周期，不改变每个批次的并行数；</li>
- *   <li>{@link #WASHING_2N}：洗涤阶段使用 Mekanism 化学洗涤机的原生模型，
+ *   <li>{@link #WASHING_2N}：洗涤阶段使用 Mekanism 化学清洗机的原生模型，
  *       周期固定 1 tick，每 tick 操作数乘 {@code 2^速度升级数}；</li>
  *   <li>{@link #ADAPTIVE}：跨阶段通用模块按实际阶段解析为第 6 步
  *       {@link #WASHING_2N}，其余阶段 {@link #GENERIC}（供后续通用模块使用）。</li>

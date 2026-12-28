@@ -7,7 +7,7 @@ import mekanism.common.inventory.container.slot.MainInventorySlot;
 import mekanism.common.inventory.container.tile.MekanismTileContainer;
 import net.minecraft.world.entity.player.Inventory;
 
-/** 大型化学洗涤机容器：机器本身没有物品槽，只放玩家物品栏。 */
+/** 大型化学清洗机容器：机器物品槽由 tile 提供，这里只处理玩家物品栏。 */
 public class LargeChemicalWasherContainer extends MekanismTileContainer<TileEntityLargeChemicalWasher> {
 
     public LargeChemicalWasherContainer(int id, Inventory inv, TileEntityLargeChemicalWasher tile) {

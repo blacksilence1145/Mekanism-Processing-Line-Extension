@@ -194,7 +194,7 @@ public class CEJeiPlugin implements IModPlugin {
         addFactoryCatalysts(registration, PLASMA_TYPE, FactorySeries.TOKAMAK);
         addFactoryCatalysts(registration, REPROCESSING_TYPE, FactorySeries.REPROCESSING);
         // 大型清洗机使用 Mekanism 原生 WASHING 配方；原版催化剂列表不会包含本模组方块，需显式注册。
-        registration.addRecipeCatalysts(MekanismJEI.recipeType(RecipeViewerRecipeType.WASHING),
+        registration.addRecipeCatalysts(MekanismJEI.genericRecipeType(RecipeViewerRecipeType.WASHING),
                 MPPLRegistration.LARGE_CHEMICAL_WASHER.get());
     }
 

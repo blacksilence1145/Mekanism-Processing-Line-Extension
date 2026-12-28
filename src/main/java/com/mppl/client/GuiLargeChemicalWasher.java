@@ -27,7 +27,7 @@ import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 
 import java.util.List;
 
-/** 大型化学洗涤机界面：水输入、污浊浆液输入、纯净浆液输出和能量条。 */
+/** 大型化学清洗机界面：水输入、污浊浆液输入、纯净浆液输出和能量条。 */
 public class GuiLargeChemicalWasher extends GuiConfigurableTile<TileEntityLargeChemicalWasher,
         MekanismTileContainer<TileEntityLargeChemicalWasher>> {
 

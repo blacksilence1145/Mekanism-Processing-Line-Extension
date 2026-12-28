@@ -82,7 +82,7 @@ public final class IntegratedOrePlan {
     private static final int SEARCH_ITEM_COUNT = 64;
     private static final int NATIVE_BASE_TICKS = 200;
     /**
-     * Mekanism 化学品洗涤机的 1 mB 洗涤 recipe 没有配方时长，CachedRecipe 默认 requiredTicks=1；
+     * Mekanism 化学品清洗机的 1 mB 洗涤 recipe 没有配方时长，CachedRecipe 默认 requiredTicks=1；
      * 工厂的并行只提高每 tick 可执行的 recipe 次数。这里若沿用 200 tick，会把每个矿物的 200 mB
      * 洗涤放大成 200×200 tick，看起来像并行升级完全失效。
      */

@@ -65,13 +65,13 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import java.util.List;
 
 /**
- * 3×3×3 大型化学洗涤机。
+ * 3×3×3 大型化学清洗机。
  *
  * <p>控制器位于结构底面中心，结构与端口布局复用 {@link LargeAsyncGeometry}：
  * 左面正中为水输入、右面正中为污浊浆液输入、背面底部中心为能量输入、
  * 正面底部中心为纯净浆液输出；其余面不暴露接口。</p>
  *
- * <p>配方、缓存和能量语义复制 Mekanism 化学洗涤机，升级倍率按 MekMM 大型化学灌注器：
+ * <p>配方、缓存和能量语义复制 Mekanism 化学清洗机，升级倍率按 MekMM 大型化学灌注器：
  * {@code baseOperations = 4 × max(1, speed)}，{@code baselineMaxOperations = 2^speed}，
  * 两者乘积作为配方缓存的基线最大操作数。</p>
  */

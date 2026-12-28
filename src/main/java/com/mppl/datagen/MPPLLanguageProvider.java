@@ -131,10 +131,10 @@ public class MPPLLanguageProvider extends LanguageProvider {
                 ? "一台同时处理多种化学品混合配方，直接产出复杂化工产物的机器"
                 : "A machine that processes mixed recipes of multiple chemicals at once, directly producing complex chemical products.");
         add("block." + MPPLRegistration.MODID + ".large_chemical_washer",
-                chinese ? "大型化学洗涤机" : "Large Chemical Washer");
+                chinese ? "大型化学清洗机" : "Large Chemical Washer");
         add("description." + MPPLRegistration.MODID + ".large_chemical_washer", chinese
-                ? "3×3×3 大型化学洗涤机，用 5M 水与 5M 污浊浆液产出 10M 纯净浆液，不设物品槽"
-                : "A 3×3×3 large chemical washer that turns water and dirty slurry into clean slurry; it has no item slots.");
+                ? "3×3×3 大型化学清洗机，用 5M 水与 5M 污浊浆液产出 10M 纯净浆液，带液体/化学品容器与能量物品槽"
+                : "A 3×3×3 large chemical washer that turns water and dirty slurry into clean slurry; it has fluid and chemical container slots and an energy item slot.");
         add("block." + MPPLRegistration.MODID + ".integrated_ore_processing_system",
                 chinese ? "集成矿物处理系统" : "Integrated Ore Processing System");
         add("description." + MPPLRegistration.MODID + ".integrated_ore_processing_system", chinese

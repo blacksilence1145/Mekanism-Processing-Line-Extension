@@ -263,6 +263,8 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
                 for (RelativeSide side : RelativeSide.values()) {
                     itemConfig.setDataType(DataType.INPUT_OUTPUT, side);
                 }
+                // 正面中心是控制器外壳，不是物品接口；物品只从前/后固定端口进出。
+                itemConfig.setDataType(DataType.NONE, RelativeSide.FRONT);
             }
         }
         if (externalChemicalTanks != null && externalChemicalTanks.length > 0) {
@@ -291,6 +293,8 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         for (RelativeSide side : RelativeSide.values()) {
             info.setDataType(DataType.INPUT, side);
         }
+        // 控制器正面中心不暴露化学品/流体/能量，避免被当作额外接口；端口能力不受影响。
+        info.setDataType(DataType.NONE, RelativeSide.FRONT);
         info.addSlotInfo(DataType.INPUT, TileComponentConfig.createInfo(type, true, false, holders));
     }
 
@@ -1627,7 +1631,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
             return 1;
         }
         if (speedProfileForStage(stagePlan.stage()) == IntegratedSpeedProfile.WASHING_2N) {
-            // Mekanism 化学洗涤机没有配方时长：周期固定 1 tick，速度升级改由每 tick 批量放大。
+            // Mekanism 化学清洗机没有配方时长：周期固定 1 tick，速度升级改由每 tick 批量放大。
             return 1;
         }
         return Math.max(1, MekanismUtils.getTicks(this, stagePlan.baseTicks()));

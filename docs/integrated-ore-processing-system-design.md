@@ -603,3 +603,11 @@ GUI 建议采用与异步处理工厂类似的“主界面 + 流程页”结构�
 
 - 自动 probe 仍未直接打开“处理模块”创造栏；管理员协议在创造栏首位由目录顺序与 selftest 的 `adminFirst` 验证，建议进游戏确认实际排列。
 - 建议手动抽检模块配方 a/b 的 JEI 展示与 9↔1 粒配方；配方加载与数量已由服务端 RecipeManager 验证。
+
+
+## 26. 2026-12-28 1.1.0-fix 端口与显示名修正
+
+- 大型化学清洗机的中文显示名改为“大型化学清洗机”（对应 Mekanism 的化学清洗机命名）；注册 ID、配方 ID、配置键均不变。
+- JEI 的 WASHING 催化剂注册改用 `MekanismJEI.genericRecipeType(RecipeViewerRecipeType.WASHING)`；与 Mekanism 自身 `CatalystRegistryHelper` 以及进度箭头的 `recipeViewerCategory` 使用同一 RecipeType，机器现在会出现在 WASHING 催化剂列表。
+- 一体机正面恢复设计中的两物品口布局：正面底层为“外壳、矿石输入、控制器、污浊粉输出、外壳”。原先位于正面最右外壳的订单输入口迁到背面中间层居中（local x=0, y=1, z=1），保留独立订单自动化入口。
+- 控制器正面中心的 ITEM/CHEMICAL/FLUID/ENERGY 直接能力设为 NONE，避免中间无 LED 的控制器面被外部管线当作额外接口；固定端口能力及控制器其它面的能力不变。

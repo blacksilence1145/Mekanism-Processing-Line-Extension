@@ -25,7 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 大型化学洗涤机的正文方块渲染：控制器自身画一格，其余 26 个 bounding 格复用同一个占位方块模型，
+ * 大型化学清洗机的正文方块渲染：控制器自身画一格，其余 26 个 bounding 格复用同一个占位方块模型，
  * 凑出 3×3×3 外观；端口用自发光 LED 面片标出。
  */
 public final class LargeWasherRenderer implements BlockEntityRenderer<TileEntityLargeChemicalWasher> {
