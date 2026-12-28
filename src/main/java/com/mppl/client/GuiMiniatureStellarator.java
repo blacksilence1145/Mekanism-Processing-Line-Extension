@@ -4,6 +4,7 @@ import com.mppl.content.tile.TileEntityMiniatureStellarator;
 import com.mppl.registration.MPPLRegistration;
 import mekanism.client.gui.GuiConfigurableTile;
 import mekanism.client.gui.element.bar.GuiVerticalPowerBar;
+import mekanism.client.gui.element.tab.GuiEnergyTab;
 import mekanism.client.gui.element.gauge.GaugeInfo;
 import mekanism.client.gui.element.gauge.GaugeOverlay;
 import mekanism.client.gui.element.gauge.GaugeType;
@@ -58,6 +59,7 @@ public class GuiMiniatureStellarator extends GuiConfigurableTile<TileEntityMinia
                 ProgressType.RIGHT, 77, 39));
 
         addRenderableWidget(new GuiVerticalPowerBar(this, tile.getEnergyContainer(), 160, 18, 50));
+        addRenderableWidget(new GuiEnergyTab(this, tile.getEnergyContainer(), tile::getEnergyUsed));
 
         addSlots();
     }

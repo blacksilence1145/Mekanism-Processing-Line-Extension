@@ -1,0 +1,37 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "mekanism_processing_line_extension:miniature_tokamak_module"
+    },
+    {
+      "item": "mekanism_processing_line_extension:miniature_stellarator_module"
+    },
+    {
+      "item": "mekanism_processing_line_extension:chemical_leaching_chamber_module"
+    },
+    {
+      "item": "mekanism_processing_line_extension:chemical_dissolution_chamber_module"
+    },
+    {
+      "item": "mekanism_processing_line_extension:chemical_washer_module"
+    },
+    {
+      "item": "mekanism_processing_line_extension:chemical_crystallizer_module"
+    },
+    {
+      "item": "mekanism_processing_line_extension:chemical_injection_chamber_module"
+    },
+    {
+      "item": "mekanism_processing_line_extension:purification_chamber_module"
+    },
+    {
+      "item": "mekanism_processing_line_extension:crusher_module"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "id": "mekanism_processing_line_extension:universal_single_module"
+  }
+}

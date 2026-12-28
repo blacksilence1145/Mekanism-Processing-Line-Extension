@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "mekanism_processing_line_extension:elite_universal_module"
+    },
+    {
+      "item": "mekanism:ultimate_tier_installer"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:ultimate_universal_module"
+  }
+}

@@ -24,6 +24,8 @@ public class MPPLItemModelProvider extends ItemModelProvider {
         for (IntegratedModuleSpec spec : IntegratedModules.all()) {
             generated(spec.id(), "item/module/" + spec.id());
         }
+        generated("void_gauge_dropper", "item/void_gauge_dropper");
+        generated("guide", "item/guide");
         for (ExtractingTier tier : ExtractingTier.values()) {
             if (!MPPLRegistration.MACHINE_ITEMS.containsKey(tier)) {
                 continue;
@@ -81,6 +83,9 @@ public class MPPLItemModelProvider extends ItemModelProvider {
         largeAsyncTransforms.transform(ItemDisplayContext.FIXED)
                 .scale(0.25F).end();
         largeAsyncTransforms.end();
+        getBuilder("large_chemical_washer").parent(
+                new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile(
+                        ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID, "block/large_washer")));
         getBuilder("grinder").parent(
                 new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile(
                         ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID, "block/grinder")));

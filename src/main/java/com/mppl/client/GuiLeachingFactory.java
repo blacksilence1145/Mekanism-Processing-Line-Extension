@@ -6,12 +6,14 @@ import com.mppl.inventory.LeachingFactoryContainer;
 import com.mppl.registration.MPPLRegistration;
 import mekanism.api.chemical.ChemicalStack;
 import mekanism.client.gui.GuiConfigurableTile;
+import mekanism.client.gui.element.GuiDownArrow;
 import mekanism.client.gui.element.GuiDumpButton;
 import mekanism.client.gui.element.GuiUpArrow;
 import mekanism.client.gui.element.bar.GuiChemicalBar;
 import mekanism.client.gui.element.bar.GuiFluidBar;
 import mekanism.client.gui.element.bar.GuiTankBar;
 import mekanism.client.gui.element.bar.GuiVerticalPowerBar;
+import mekanism.client.gui.element.tab.GuiEnergyTab;
 import mekanism.client.gui.element.gauge.GaugeInfo;
 import mekanism.client.gui.element.gauge.GaugeOverlay;
 import mekanism.client.gui.element.gauge.GaugeType;
@@ -78,6 +80,7 @@ public class GuiLeachingFactory extends GuiConfigurableTile<TileEntityLeachingFa
     @Override
     protected void addGuiElements() {
         super.addGuiElements();
+        addRenderableWidget(new GuiEnergyTab(this, tile.getEnergyContainer(), tile::getEnergyUsed));
 
         if (factory) {
             int lastSlotX = TileEntityLeachingFactory.factoryLastSlotX(columns);
@@ -97,6 +100,7 @@ public class GuiLeachingFactory extends GuiConfigurableTile<TileEntityLeachingFa
                 case LEACHING -> {
                     addRenderableWidget(fluidBar(barWidth));
                     addRenderableWidget(chemicalBar(tile.inputTank, 6, 90, barWidth));
+                    addRenderableWidget(new GuiDownArrow(this, imageWidth + 8, tile.playerInventoryTop() + 7));
                 }
                 case STELLARATOR -> addRenderableWidget(chemicalBar(tile.inputTank, 6, 85, barWidth));
                 case REPROCESSING -> addRenderableWidget(chemicalBar(tile.inputTank, 6, 85, barWidth));
@@ -147,6 +151,9 @@ public class GuiLeachingFactory extends GuiConfigurableTile<TileEntityLeachingFa
                         MPPLGuiHelper.progressHandler(() -> tile.getProgress(0), tile::getTicksRequired),
                         ProgressType.RIGHT, 99, 39));
                 addRenderableWidget(new GuiVerticalPowerBar(this, tile.getEnergyContainer(), 160, 18, 50));
+                if (tile.factorySeries() == FactorySeries.LEACHING) {
+                    addRenderableWidget(new GuiDownArrow(this, imageWidth + 8, tile.playerInventoryTop() + 7));
+                }
             }
         }
 

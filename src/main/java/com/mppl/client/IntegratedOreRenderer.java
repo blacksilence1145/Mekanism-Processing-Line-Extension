@@ -57,7 +57,7 @@ public final class IntegratedOreRenderer implements BlockEntityRenderer<TileEnti
 
         for (IntegratedOrePorts.Port port : IntegratedOrePorts.PORTS) {
             ResourceLocation texture = switch (port.kind()) {
-                case ORE_INPUT, FLUORITE_INPUT, ITEM_OUTPUT -> ITEM_LED;
+                case ORE_INPUT, ORDER_INPUT, FLUORITE_INPUT, ITEM_OUTPUT -> ITEM_LED;
                 case CHEMICAL_INPUT -> CHEMICAL_LED;
                 case FLUID_INPUT -> FLUID_LED;
                 case ENERGY_INPUT -> ENERGY_LED;

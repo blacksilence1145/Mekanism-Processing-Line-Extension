@@ -1,10 +1,12 @@
 # 1.1.0 更新任务交接（规划与实现规格）
 
 > 输入：`C:\Users\a\Desktop\1.1.0更新计划.md`（用户取舍后的 1.1.0 范围）+ `docs/future-update-plan.md`（技术补充）+ `C:\Users\a\Desktop\一体机方案改进.md`（§2-1 权威口径）。
-> 基线：`1.0.0-fix1`，commit `6c8980b`；当前版本 **`1.0.2`**。
-> 状态：**§2-1 已按《一体机方案改进.md》实现并完成用户人工验收**；验收后补充外部试剂储罐再加 `N_min`。已通过 compileJava/build，jar 为 `build/libs/mekanism_processing_line_extension-1.0.2.jar`（3,074,470 B，SHA-256 `53A69ACFF08B9D8CDF1E2CCCB4ECA62FE9A41049DA997F6ED834A6778FF3E137`），已部署到 WSQbeta 与 `1.21.1-NeoForge_21.1.268` 两个实例。版本号已 bump 到 `1.0.2`；按用户要求暂不 push，后续与 1.1.0 一起推送。§1、§2-2、§2-3 与 §3 仍按后续实施。
+> 基线：`1.0.0-fix1` → `1.0.2`（HEAD `f5b7688`，未 push）；当前版本 **`1.1.0`**（本轮按用户指令 bump/commit/push）。
+> 状态：**§2-1、§2-2/§2-3、§3-1/§3-2/§3-3/§3-4/§3-5 已实现；用户已完成机器功能验收并确认全部正常。**2026-12-28 优化轮已完成：一体机动态罐容量缩减后自动裁剪化学品/流体溢出、所有机器补能量页签（GuiEnergyTab）及实际能耗 supplier、大型清洗机补四个容器/能量物品槽与能量页签/进度箭头/JEI 催化剂、18 台浸出系列补液体储罐输入输出槽（不拓宽 GUI）、虚空滴管改用 Mekanism `gauge_dropper` 黑白反色贴图、大型清洗机六面占位贴图改 `machine_top_simple` 并缩为四固定端口、一体机订单/诊断视图隐藏能量物品槽。按用户要求移除大型清洗机/大型异步阵列的侧面配置与传输配置页签（一体机本就没有这两类页签），并移除本模组全部机器界面（含玩家物品栏）的 Invtweaks 整理/堆叠按钮。`compileJava`、`runData`、`build` 均通过；最终 jar `build/libs/mekanism_processing_line_extension-1.1.0.jar`（2,839,853 B，SHA-256 `8F7D14E39590A530AA1EE669E30872F3F39D143320E9F3EA7639394DFEDAD09B`），已部署 WSQbeta 与 `1.21.1-NeoForge_21.1.268`（旧 1.0.2 活动 jar 改名 `.1.0.2.jar.disabled`，保留 `.bak`/`.bak.old`）。**本轮未启动游戏/未跑 selftest，1.1.0 优化轮等待人工验收。**
 > 协作约定：用户人工验收优先，非必要不扩写 selftest；用户明确版本号和 push 指令后再执行发布动作。
 > 范围外：用户本次未选择的“通用压缩物品/压缩缓存”仍留在 `docs/future-update-plan.md` §5 作为后续提案，**1.1.0 不做**；不要在本轮重新引入。
+
+> 2026-12-28 最新拍板：兼容性后移并保持当前基线；模块体系改为 31 个（4 反质子 + 9 原型 + 1 通用单机 + 17 通用升级版），删除 153 个阶段工厂模块；通用升级同时保留“一般升级线”和“安装器升级线”（各 17 条）；大型化学清洗机照抄 MekMM 大型化学灌注器；虚空滴管点击销毁整罐。详见 §5。
 
 本文中【决定】表示已经就取舍作出结论；【待确认】表示写代码前必须先让用户拍板，不能默默假设。
 
@@ -51,7 +53,7 @@
 
 ### 0-4 依赖与测试基线（本交接补充）
 
-【待确认】1.1.0 的兼容性窗口必须单独拍板，不能顺手把全部依赖一起升级。
+【决定】兼容性窗口后移。1.1.0 保持当前基线：Mekanism 10.7.19.85、MekanismGenerators 10.7.19.85、MEKE 1.4.1、EMExtras 1.2.2、EvolvedMekanism 1.3.0-fix3。本轮不升级 Mekanism/Generators，也不处理 MEKE 1.4.2 + EMExtras 1.2.2 的上游冲突，不对外声称支持该组合；下面的测试矩阵保留为后续兼容性工作的参考。
 
 - 当前已知可用全环境（WSQbeta）：Mekanism 10.7.19.85、MekanismGenerators 10.7.19.85、MEKE 1.4.1、EMExtras 1.2.2、EvolvedMekanism 1.3.0-fix3。
 - 已知问题：MEKE 1.4.2 把方法名改成了 `mekextras$...`，EMExtras 1.2.2 仍引用旧的 `mekanism_Extras$...`，组合会出严重兼容问题；该冲突在当前模组源码中不直接引用，属于上游组合阻断。当前全环境仍停留在 MEKE 1.4.1 + EMExtras 1.2.2。
@@ -62,7 +64,7 @@
   3. 全环境：MEKE 1.4.1 + EMExtras 1.2.2（当前已知可用）；
   4. 若上游仍无修复，1.1.0 对外只声明已知可用组合，不声称支持 MEKE 1.4.2 + EMExtras 1.2.2。
 - 1.1.0 的新功能依赖 STACK 升级、Tier Installer 和 GuideME 可选联动；新增依赖要有可选/缺失保护，缺模组时不能崩。
-- GuideME 当前不在项目 `libs`/构建依赖中；实例已有 `guideme-21.1.22.jar`。若要接入，需明确是 optional dependency 还是 compile-time 硬依赖（建议 optional）。
+- 【决定】GuideME 采用 optional 依赖（compileOnly + 可选运行期联动）；缺少 GuideME 时不能影响模组加载；测试实例已有 `guideme-21.1.22.jar`。
 
 ### 0-5 现有代码入口（开工定位）
 
@@ -89,6 +91,8 @@
 - 改 `MPPLLanguageProvider` 中两项 block 名称/描述、物品/GUI/创造栏条目、README/模组描述；如有 JEI 名称也同步。
 - **保留 registries / NBT / recipe ID**（`*_chemical_asynchronous_processing_factory` 等 ID 不动），避免存档、配方和外部兼容断掉。
 - 类名如需清理可在后续破坏性版本再改；本轮只改用户可见文案。
+
+状态（2026-12-28）：已实现显示名更名。修改 `MPPLLanguageProvider`、`README.md`、`neoforge.mods.toml`；registry/NBT/recipe ID/config key 均未变；JEI 分类仍用“化学品异步处理”。
 
 ### 1-2 已确认的性能问题
 
@@ -122,6 +126,13 @@
    - 检查 `MAX_OPERATIONS_PER_WORKER_TICK`、`MAX_BATCH_COPIES`、`MAX_SPEED_FACTOR` 与大型倍率公式的组合；将硬编码改为配置/统一上限，避免高速度直接放大循环。
    - 不改变已知正确的化学品配比/输出；不触碰 0-3 的化学品升级规则。
    - 更名（1-1）与性能改造同轮进行。
+
+**实现状态（2026-12-28）**
+
+- 已实现 P0/P1：配置 `chemicalAsyncMaxOperationsPerTick`（默认 1024，范围 1..1,048,576）是每台阵列每 tick 共享给全部 worker 的操作预算；`chemicalAsyncServerMaxOperationsPerTick`（默认 4096，范围 1..16,777,216）是所有阵列共享的服务器预算，按上一 tick 活跃阵列数计算公平份额并设硬上限，未用份额退回。
+- 预算在本 tick 开始时活跃的 worker 间切分；预算不足时轮转起点，避免固定 worker 拿不到操作。预算耗尽时把已有速度进度钳制到 <1，防止之后一次性释放；能量扣费仍按“本 tick 开始时活跃的 worker”计算。
+- 机器/服务器限流状态已记录并同步到容器；GUI 进程页在限流时显示“限流/Throttled”。
+- 已做 P2 保守热路径收口：`tickWorkers`/`advanceWorker`/`completeOperation` 在单 tick 内复用传入的变体与预算盒，`rebuildReservations`/`intermediateIndexOf` 也改为接受传入变体，减少每操作/每 worker 的变体查询和 `int[1]` 分配；未做同节点批量合并，因为会改变下游优先调度顺序和中间体 reservation 时机。`MAX_BATCH_COPIES` 仍为 4,194,304，单 tick 实际完成数由预算约束。既有大型满速 selftest 探针的灌入份数已缩小到默认预算约 150 tick 可完成的规模（未新增自检框架/断言）。
 
 ### 1-4 验收
 
@@ -222,129 +233,137 @@
 
 ### 2-3 矿物订单队列
 
-【推荐 MVP，部分待确认】本题范围较大且用户原计划未指定提交方式，先给一套可落地的最小方案：
+【已拍板 MVP】
 
-- **订单存储**：在一体机内增加小型 FIFO 订单区（建议 9 个订单槽；是否额外增加/可配置由用户确认）。每个订单槽存**真实物品栈**（原矿/粗矿/粗矿块，沿用现有目标识别与配方缩放规则）；一个槽的一叠就是一张订单，数量取槽内数量。
+- **订单存储**：一体机内增加 **9 个订单槽**（FIFO）。每槽存真实物品栈（原矿/粗矿/粗矿块，沿用现有目标识别与配方缩放规则）；一槽的一叠就是一张订单，数量取槽内数量。订单槽容量按 2-1 入口矿槽同口径：**P_min 分档 × N_min**。
 - **执行**：第一张非空订单作为当前目标；当前订单的 item 消耗完、无 plan/stageBatch、所有内部缓冲清空后，才按 FIFO 推进到下一张。切换目标期间绝不混矿/混中间体；当前订单未清空时不得启动不同目标。
-- **模块**：沿用现有“模块放一次、对所有非阶段 2 矿石通用”的模型。目标切换不改变模块/等级/L；因此不需要为订单做模块重装。阶段 2 不在本轮改动。
-- **锁定/防丢**：订单槽内容进入 `hasBuffers`/模块锁策略（至少禁止在队列非空且会改变缓存/线程时拆装模块），但“目标完成判定”要区分“订单队列”与“流水线内部缓冲”，否则永远切换不了。机器被拆除时订单物品按现有掉落逻辑保留，不得吞物品。
-- **自动化**：现有矿物输入端口只接当前输入槽；订单槽需要明确暴露方式。推荐新增独立的订单输入 IItemHandler/端口，或让现有输入端口按明确规则填订单区；不能靠“玩家手动把不同矿石塞进当前输入槽”来伪装队列。具体端口/能力暴露方式需确认。
-- **容量**：新增订单槽是机器物品槽，需明确是否沿用 2-1 的 P_min 档位容量/是否受 N_min 加成；它是共享订单区还是机器额外缓存，需用户确认后实现，不能默默给天文数字容量。
-- **UI**：在现有 GUI 增加“订单”页/按钮显示队列、顺序和当前订单；主视图仍只有一个线程视图。至少支持查看/取出未开始订单；是否支持拖拽重排、批量设定数量、跳过当前订单需要用户确认（跳过当前订单必须先把内部残留处理完/安全排空，不能直接换目标）。
-- **替代实现**：另一种是“只存目标类型+数量（ghost order），实际矿石仍由外部输入”，好处是订单可设大数量、无新物品槽容量；坏处是自动化物流复杂、玩家需要持续匹配供料。若用户选择此方案，需补订单添加/数量编辑/供料匹配的 UI 与 API。
-- **实现前待确认**：订单槽数量/容量、自动化入口、是否实物品 vs ghost、是否需要优先级/重排、订单能否取消。
+- **模块**：沿用现有“模块放一次、对所有非阶段 2 矿石通用”的模型。目标切换不改变模块/等级/L；不需要为订单重装模块。阶段 2 不在本轮改动。
+- **锁定/防丢**：订单槽内容进入 `hasBuffers`/模块锁策略（队列非空且会改变缓存/线程时禁止拆装模块），但“目标完成判定”区分订单队列与流水线内部缓冲。机器被拆除时订单物品按现有掉落逻辑保留，不得吞物品。
+- **自动化**：已决定新增**独立的订单输入 IItemHandler/端口**（不是只靠玩家手动填当前矿物输入槽，也不复用现有矿石输入口）；具体端口位置随多块结构落地，现有矿物输入语义不变。
+- **UI**：现有 GUI 增加“订单”页/按钮显示队列、顺序和当前订单；支持查看/取出尚未开始的订单；首版**不做**拖拽重排、跳过当前订单、取消/批量设定数量。主视图仍只有一个线程视图。
+- **替代实现**：ghost 目标+数量方案不采用。
+- 实现细节（订单槽到现有矿物处理输入的内部转移/当前订单消费路径、订单页按钮布局）在实现时按现有多块结构落地，不再作为用户开放项。
 
 ## 3. QoL
 
 ### 3-1 Void Gauge Dropper（虚空滴管）
 
-- 物品行为：与 Mekanism Gauge Dropper 类似的交互，但吸入的化学品/流体直接销毁，不长期保存。必须让 Mekanism 的 `GuiTankGauge`/`GuiTankBar` 识别为 `ItemGaugeDropper`（现有 GUI 通过 `instanceof ItemGaugeDropper` 分派 FILL/DRAIN/DUMP 动作），因此**必须继承/继承等效的 ItemGaugeDropper 类型**，不建议另起普通 Item。
-- 技术实现建议：
-  1. 新建 `VoidGaugeDropperItem extends ItemGaugeDropper`；
-  2. 先查清 10.7.19.85 中 ItemGaugeDropper 的化学品/流体 capability 附件注册方式；最优是提供一个**接收即丢弃的 sink chemical/fluid capability**，这样普通点击（FILL_DROPPER）直接销毁，且不会真正存储。
-  3. 若替换/覆盖继承来的 capability 风险过大，可退而求其次：继承后保留原能力，并在服务端每 tick/transfer 后清空该类物品的化学/流体内容。该方案必须保证填装→清空不跨 tick 留下可见内容、物品被丢在地上/放在别的容器里也不会长期保住内容。
-  4. Shift+点击罐子原本就会走 DUMP_TANK（排空整个罐）；new item 不应破坏这个语义。普通点击/右键的交互结果按用户最终期望确认：是“只把所吸的一份销毁”还是“一次点击排空整罐”。
-- 贴图/模型/语言、创造栏位置：位于 **tungstensteel casing（钨钢机壳）之后**；需要改创造栏物品注册顺序与 item model/lang。
-- 配方：`mekanism:gauge_dropper` + `minecraft:cactus`，`crafting_shapeless`。确认是否支持流体；用户写“化学品”，建议同时支持化学品/流体并在 tooltip 说明，若只销毁化学品则只提供 chemicals sink。
-- 验收：在 Mekanism 化学槽/流体槽上普通点击、Shift 点击、右键点击；化学品/流体被销毁且不复制；物品无残留/无辐射异常；创造栏位置；与普通 Gauge Dropper 同时存在时 GUI 点击行为不串。
+- 【已拍板】点击（普通点击/右键）罐体即销毁该罐当前全部内容，语义等同 dump/排空整罐，不是只销毁一份；Shift+点击同样保持排空整罐语义，不复制、不残留。
+- 【已拍板】同时支持化学品和流体；物品自身不长期保存内容；与普通 Gauge Dropper 同时存在时点击分派不串。
+- 【已拍板】配方 `crafting_shapeless`：`mekanism:gauge_dropper` + `minecraft:cactus`；创造栏位置在 **tungstensteel casing（钨钢机壳）之后**。
+- 实现：新建 `VoidGaugeDropperItem extends ItemGaugeDropper`，保证 Mekanism 的 `GuiTankGauge`/`GuiTankBar` 识别为 `ItemGaugeDropper`。优先提供接收即丢弃的 sink chemical/fluid capability；若替换继承能力风险过大，再退回保留原能力并在服务端清空内容。实现前用 10.7.19.85 字节码确认 capability/附件的实际注册点。
+- 验收：化学槽/流体槽普通点击、Shift 点击、右键点击均销毁整罐；无复制、无残留、无辐射异常；创造栏位置正确；与普通 Gauge Dropper 同时存在时不串行为。
 
 ### 3-2 大型化学清洗机
 
-- 新机器，用户明确要求 **3×3×3 结构/包围盒**；用于下游解决 MekMM 化学清洗工厂“每线程输入输出缓存过低”的问题；创造栏位置在大型化学品异步处理阵列之后。
-- 处理对象：Mekanism `washing` 配方类型（`FluidChemicalToChemicalRecipe`，`MekanismRecipeType.WASHING`），即液体+化学品→化学品的清洗配方；不引入自定配方类型。当前本模组生成的 `processing_native/<ore>/slurry/clean.json` 示例是 1 mB dirty + 5 mB water → 1 mB clean，没有物品输入/输出。
-- 结构/能力建议：
-  - 3×3×3 外壳，控制器 + 包围块沿用项目大型异步阵列的 bounding 机制/几何方式；控制器位置和端口按现有大型机器规范，不要另造一套。
-  - 控制器的 capability：至少水/液体输入罐、化学品输入罐、化学品输出罐、能量；无需物品输入/输出槽（配方为 fluid+chemical→chemical）。
-  - 端口：明确至少一个 fluid input、一个 chemical input、一个 chemical output 和能量入口；具体朝向在实现前按模型和现有端口体系确认。
-  - GUI：可复用/仿照化学清洗机/大型机器的输入罐、输出罐、进度、能量和升级槽；支持 dump。
-  - 配方合成表用户写“待定”，未给出前/后不要凭空定；机器注册、创造栏、掉落/模型/语言可先做，配方等确认。
-- 速度/线程数值【待确认】：
-  - 用户指出洗涤已有 `2^n` 特殊速度公式；若再套“小机器→大机器”的基础吞吐倍数，数值可能过高/带来性能问题，所以具体线程数和基础吞吐待定。
-  - 建议实现为配置/常量占位：固定线程数 `L`，每线程速度按 `2^speedUpgrades`，**初版不要再额外叠加**通用“大型倍率”（例如大型异步阵列的 `4 × speed` 基础操作数），除非数据审计证明需要。
-  - `L`、每 tick 实际工作预算、合成配方/造价、能量消耗都必须在 MR/化学计量不变量下实测后定；防止 2^n 直接让单机循环冻结。
-  - 洗涤机的输入化学品（污浊浆液）属于中间产物时，化学品升级不得减少其消耗（见 0-3）；建议该机器不启用会缩放中间浆液消耗的化学品升级，或用与 0-3 相同的“external only”逻辑（机器需能区分来源，最简单的选择是不接受化学品升级对配方输入的缩放）。此点需用户确认。
-- 验收：3×3×3 外观/碰撞/相邻方块；输入 dirty slurry+水输出 clean slurry 的物料守恒；不同速度升级下吞吐与 2^n 公式一致且不触发 TPS 崩溃；多台机器/管道/能量交互；与 MekMM 化学清洗工厂对比每线程缓存与持续吞吐；创造栏/配方/掉落/模型无缺失。
+- 【已拍板】新机器，**3×3×3** 结构/包围盒，控制器 + bounding 沿用现有大型异步阵列机制/几何；控制器的 capability 至少包含流体输入罐、化学品输入罐、化学品输出罐、能量。**2026-12-28 优化轮改为带容器物品槽**：液体容器输入/输出（参考原版化学清洗机 180,71/180,102）、化学品输出容器（152,56）、能量物品槽（152,14）；GUI 含能量页签、进度箭头（JEI 可点击）、WASHING 催化剂；端口固定为四口：左面正中液体输入、右面正中化学品输入、背面底部中心能量输入、正面底部中心化学品输出，其余面不暴露接口；六面占位贴图统一为 `machine_top_simple`。创造栏位于大型化学品异步处理阵列之后。
+- 处理对象：Mekanism `washing`（`FluidChemicalToChemicalRecipe`，`MekanismRecipeType.WASHING`），即液体+化学品→化学品；不引入自定配方类型。当前本模组生成的 `processing_native/<ore>/slurry/clean.json` 示例是 1 mB dirty + 5 mB water → 1 mB clean。
+- 【已拍板】数值照抄 MekMM 大型化学灌注器（`com.jerry.meklm.common.tile.machine.TileEntityLargeChemicalInfuser`）：能量 usage=100 J/t、storage=4,096,000 J；效率 `baseOperations = 4 × max(1, speed)`、`baselineMaxOperations = 2^speed`，上限取两者乘积（speed 16 时 4,194,304），由 Mekanism `CachedRecipe` 批量结算；**不使用 L/线程方案**；**不支持 STACK/堆叠升级**。
+- 储罐：流体输入 5,000,000 mB、化学品输入 5,000,000 mB、化学品输出 10,000,000 mB；不新增容器物品槽。
+- 【已拍板】配方：沿用 [large_chemical_asynchronous_processing_factory.json](../src/main/resources/data/mekanism_processing_line_extension/recipe/large_chemical_asynchronous_processing_factory.json) 的形状，仅把右侧 F 位的 `mekmm:ultimate_max_chemical_tank` 换成 `mekanism:ultimate_fluid_tank`，输出本机器。
+- 【已拍板】不启用会缩放中间浆液消耗的化学品升级；按 0-3，中间体按配方原量（初版可不接受 CHEMICAL 升级）。
+- 验收：3×3×3 外观/碰撞/相邻方块；dirty slurry+水→clean slurry 物料守恒；不同速度升级吞吐与 `4×max(1,speed)×2^speed` 公式一致且无 TPS 冻结；多台/管道/能量交互；与 MekMM 化学清洗工厂对比每线程缓存与持续吞吐；创造栏/配方/掉落/模型无缺失。
 
 ### 3-3 一体机通用模块（阶段 2 除外）
 
-- 【决定/待确认】建议先注册 **每个现有工厂等级 1 个通用工厂模块**（17 个等级：BASE 3/5/7/9 + EM + MEKE + EME 各线）；每个通用模块：
-  - 可通过 `IntegratedModuleSpec` 新 kind（例如 `UNIVERSAL`）加专用“全阶段（除阶段 2）”表示；`appliesTo(stage)` 排除阶段 2。管理员协议已被删除，不再作为全阶段模块保留。
-  - 在任意非阶段 2 模块槽可放；阶段 2 仍只接受反质子合成模块。
-  - 速度档案需按实际槽位自适应：第 6 步 `WASHING_2N`，其余 `GENERIC`（复用 `IntegratedSpeedProfile.ADAPTIVE`/解析函数）。
-  - 线程/并行、等级名称颜色、可注册时机门控与对应工厂等级一致；不绑定 `ExtractingTier` 方块体系。
-  - 工具提示阶段显示“全部阶段（第二阶段除外）”，基础线程显示每模块线程数，速度显示“自适应”；需新增各 tier 名称、模型、贴图、创造栏条目。
-  - 注册时机：EM/MEKE/EME 等级沿用现有的模组可用性门控；源模组不在时不注册对应等级物品/模型/配方。
-- 等级范围：建议只做**工厂等级线**的 17 个通用模块；单机模块（9 个）没有等级概念，是否也要对应“通用单机模块”【待确认】。用户原话“一一映射目前的模块等级体系”暂按等级线理解。
-- 转化配方：对每个等级，输入该等级的九个阶段专用模块各 1（阶段 1、3、4、5、6、7、8、9、10），`crafting_shapeless` 输出 **9 个同等级通用模块**（原始 1:1 总量保持）；仍需按等级添加源模组条件。阶段 2 反质子模块不参与。
-- 创造栏：所有通用模块放在最前方（管理员协议已删除）；按等级顺序排列。通用模块不能替代阶段 2 的反质子合成模块。
-- 资产：需要为 17 个等级生成通用模块图标/模型/语言（可复用现有模块贴图生成脚本的等级 LED/颜色机制，但要有可区分的通用标识）；检查物品注册数/模型/创造栏顺序。
-- 与原模块/配方的关系：现有 9×17 阶段专用工厂模块及 319 条模块配方保留不变；本轮是新增，不是替换；`MPPLModuleRecipeProvider` 的计数断言要随新增通用/升级配方更新。
+【已拍板，2026-12-28】模块数量与结构最终改为 **31 个**，删除全部 153 个阶段专用工厂模块：
 
-### 3-4 通用模块与 Tier Installer 的无序升级配方
+| 类别 | 数量 | 说明 |
+|---|---|---|
+| 阶段 2 反质子 | 4 | `antiproton_synthesis_module_1..4`，保持不变 |
+| 原型模块 | 9 | 现有 9 个单机/阶段模块，物品 ID 与配方不变；显示名改为「原型<type>模块」（如「化学溶解室模块」→「原型溶解模块」） |
+| 通用单机模块 | 1 | 无等级，基础线程 1，覆盖除阶段 2 外全部阶段 |
+| 通用升级版 | 17 | 映射工厂等级：基础 3/5/7/9、EM 11/13/15/17/19、MEKE 11/13/15/17、EME 12/14/16/18；覆盖除阶段 2 外全部阶段 |
 
-- 安装器 ID 现有：
-  - EM（EvolvedMekanism）：`overclocked_tier_installer`、`quantum_tier_installer`、`dense_tier_installer`、`multiversal_tier_installer`、`creative_tier_installer`；
-  - MEKE：`absolute_tier_installer`、`supreme_tier_installer`、`cosmic_tier_installer`、`infinite_tier_installer`；
-  - EMExtras：`absolute_overclocked_tier_installer`、`supreme_quantum_tier_installer`、`cosmic_dense_tier_installer`、`infinite_multiversal_tier_installer`。
-- 【建议范围，待确认】先为**通用模块**增加“低一级通用模块 + 目标等级安装器 → 高一级通用模块”的 shapeless 配方；阶段专用模块继续使用现有 shaped 升级配方。原因：通用模块必须有自身等级升级回路；为九个阶段专用模块再重复上百条安装器配方收益有限。如果用户原意是**所有一体机模块（阶段专用+通用）**都能用安装器升级，则可按同一生成器扩展（配方数会增加：目标等级 13 × 各模块种类；阶段 2 全排除），需用户确认后再纳入。
-- 等级链（前驱 → 目标，使用目标和前驱模块的级别；具体安装器 source 映射需在实现时以安装器类/配方/上游 `getFromTier/getToTier` 核对）：
-  - EM：ULTIMATE → OVERCLOCKED → QUANTUM → DENSE → MULTIVERSAL → CREATIVE；
-  - MEKE：ULTIMATE → ABSOLUTE → SUPREME → COSMIC → INFINITE；
-  - EMExtras：ABSOLUTE_OVERCLOCKED → SUPREME_QUANTUM → COSMIC_DENSE → INFINITE_MULTIVERSAL；第一条 EME 链的前驱要按安装器/上游语义核对（当前模块 shaped 配方同时依赖 MEKE/EM 两侧前驱，不能直接假设）。
-  - 对 `fromTier == null` 的安装器（MEKE ABSOLUTE、EMExtras ABSOLUTE_OVERCLOCKED 等）按上游实际行为确定前驱；不要硬编码一个凭猜测的等级。
-- 配方形式：`minecraft:crafting_shapeless`，输入 = 上一级通用模块 + 目标等级对应安装器，输出 = 目标等级通用模块（数量 1）；附加源模组 loaded 条件。基础等级没有安装器，保持转化/原有升级方式。
-- 阶段 2 不参与；管理员协议已删除。安装器是否消耗、是否支持从多个低等级升级由配方语义（1 个前驱）决定；若需要“任意低等级 + 安装器”，需另行明确规定/多条配方。
-- 验收：每条升级链可合成、输出正确等级/颜色/线程；安装器 ID 不存在时不生成对应配方；阶段 2 不可放通用模块；安装器升级不改变 STACK/线程/缓存规则；与现有 shaped 升级配方同时存在时不冲突。
+- 删除 153 个 `<tier>_<stage>_module` 物品及其模型/贴图/语言/注册项，以及原有 153 条 A + 153 条 B 模块配方。旧存档中这 153 种物品及其模块槽内容失效，不做迁移。
+- 9 个原型模块保留原单机机器配方（9 条 A 配方）和物品 ID；仅显示名按「原型<type>模块」修改。
+- 【决定】**9 个原型模块无序合成 9 个通用单机模块**；无逆向配方。这是通用模块树的根，不提供旧的“9 个阶段模块 → 9 个同等级通用模块”转化（153 个阶段模块已删除）。
+- 【决定】18 个通用模块 = 1 个通用单机模块 + 17 个等级升级版；通用单机模块是基础等级（基础线程 1）的根，17 个升级版通过 §3-4 的两条升级线获得。
+- `IntegratedModuleSpec`：删除 `FACTORY` kind，保留 `SINGLE`、`ANTIPROTON`，新增 `UNIVERSAL`；UNIVERSAL 的 `stage` 不绑定单一阶段，`appliesTo(stage)` 仅排除阶段 2；UNIVERSAL 可带 tier（17 个）或不带 tier（通用单机 1 个）；`nameColor` 对带 tier 的通用模块沿用等级颜色，通用单机默认白色。
+- 注册门控：基础等级通用模块始终注册；EM/MEKE/EME 通用模块沿用 `IntegratedModuleTier.isAvailable()` 来源模组门控。
+- `IntegratedModules.ICON_ID` 不能再指向被删除的 `basic_leaching_module`，改指向保留的通用模块（实现时选择通用单机模块或基础通用模块）；“处理模块”创造栏保留，顺序默认为：通用单机 → 17 个等级通用（按等级顺序）→ 9 个原型（按阶段 1、3–10）→ 4 个反质子。
+- 资源：9 个原型仅改语言名称；18 个通用模块新增模型/贴图/语言（复用模块等级 LED/颜色机制，但要有可区分的通用标识）；删除 153 个阶段工厂模块的生成资源。
+- 配方计数验收：模块物品 **31**；模块配方 **48** = 9 原型 + 4 反质子 + 1 通用单机转化 + 17 一般升级线 + 17 安装器升级线（§3-4）。旧的 A/B 配方计数 166/153、319 总配方断言全部替换。§2-1 的 L/P_min/N_min 与阶段 2 口径不变。
+
+### 3-4 通用模块的两条升级线
+
+【已拍板，2026-12-28】17 个等级升级版同时有**一般升级线**和**安装器升级线**两条获取路径，产物相同、配料不同。
+
+**安装器升级线（17 条，全部 shapeless）**
+
+- 基础四级安装器确实存在（Mekanism 10.7.19.85 实测）：`mekanism:basic_tier_installer`（fromTier null）、`advanced_tier_installer`（BASIC→ADVANCED）、`elite_tier_installer`（ADVANCED→ELITE）、`ultimate_tier_installer`（ELITE→ULTIMATE）。
+- 链路：
+  - 通用单机 + `basic_tier_installer` → 基础通用
+  - 基础 + `advanced_tier_installer` → 高级；高级 + `elite_tier_installer` → 精英；精英 + `ultimate_tier_installer` → 终极
+  - 终极 + `evolvedmekanism:overclocked_tier_installer` → 超频 → 量子 → 致密 → 超阈限 → 创造（依次用 quantum/dense/multiversal/creative 安装器；EM 安装器 fromTier 已核对：ULTIMATE→OVERCLOCKED 起）
+  - 终极 + `mekanism_extras:absolute_tier_installer` → 绝对 → 至尊 → 寰宇支配 → 悖论无限（依次用 supreme/cosmic/infinite 安装器）
+  - 终极 + `emextras:absolute_overclocked_tier_installer` → **绝对超频** → 至尊量子 → 宇宙致密 → 无限多元（依次用 supreme_quantum/cosmic_dense/infinite_multiversal 安装器）。**EME 安装器线的起点按用户指定为 ULTIMATE → ABSOLUTE_OVERCLOCKED**。
+- 每条都是“上一级通用 + 目标等级安装器”1:1 产出；安装器按合成材料消耗；附加源模组 loaded 条件；阶段 2 不参与。
+- 说明：MEKE `absolute_tier_installer`、EMExtras `absolute_overclocked_tier_installer` 的 fromTier 为 null（游戏内右键机器升级不可用），但作为我们的合成材料不受影响；EME 一般线使用双前驱（见下）。
+
+**一般升级线（17 条，shaped，照抄旧工厂升级配方）**
+
+- 把旧模块配方 B 中的上一级阶段模块替换为通用模块，材料表、图案和源模组条件照抄：
+  - 通用单机 → 基础 → 高级 → 精英 → 终极（basic/infused/reinforced/atomic 合金 + 电路 + 铁/锇/金/钻石）。
+  - 终极 → 超频 → 量子 → 致密 → 超阈限 → 创造（EM 各级材料表；创造使用 creative 合金/电路 + 下界之星）。
+  - 终极 → 绝对 → 至尊 → 寰宇支配 → 悖论无限（MEKE 各级材料表）；悖论无限沿用旧的 `IPJ` 特殊图案（钚/钋颗粒）。
+  - EME 四条为双前驱配对（**不是** EME 内部逐级）：绝对+超频→绝对超频、至尊+量子→至尊量子、寰宇支配+致密→宇宙致密、悖论无限+超阈限→无限多元；材料表照抄旧 EME 模块 B（radiance/thermonuclear/shining/spectrum 合金 + 对应电路 + EM 侧合金 + 钢机壳）。
+- 基础四级同时有 shaped 一般线和基础安装器线；EM/MEKE/EME 的 13 个等级同时有材料线和安装器线。
+- 两条线合计 34 条升级配方（17 + 17）；通用模块配方总数 35 = 1 转化 + 17 一般 + 17 安装器（加上原型 9、反质子 4，共 48 条模块配方）。
 
 ### 3-5 GuideME 游戏内引导
 
-- 用户自己写内容；我们只提供接入、入口和文件位置。GuideME 21.1.22 已在测试实例中，但项目当前没有该依赖。
-- 接入建议：
-  - 在构建中加入 GuideME 的 compileOnly 版本（并确认测试实例 runtime）；`neoforge.mods.toml` 对 `guideme` 做 optional 依赖/软联动，缺 GuideME 时不能影响模组加载。
-  - 客户端 setup 中按 GuideME API 构建 Guide，例如 `Guide.builder(<modid>:guide).folder("guide").startPage(...).build()`；GuideME 的 `folder()` 约定对应 `assets/<modid>/<folder>/`（参照 AE2 的 `ae2guide` 用法），内容目录建议 `src/main/resources/assets/mekanism_processing_line_extension/guide/`，用户放 `index.md` 和后续页面。
-  - 需要一个打开入口：建议新增一个 guide 物品（可注册在创造栏），其 `use`/右键由 GuideME 客户端 API 打开对应 Guide；缺 GuideME 时该物品不注册或被隐藏。也可在机器 GUI 加帮助按钮。具体是物品还是 GUI 按钮/快捷键【待确认】；用户只写了内容自写，未给入口。
-  - 集成代码与 GuideME 类引用要隔离（客户端/软依赖类），避免无 GuideME 时 common 类加载失败。
-  - 物品模型/语言/创造栏位置/配方（若需要获取方式）待用户指定；内容文件不含在本次代码规划内。
-  - 不因引导内容未完成而阻塞其它功能合并；可先提供目录占位和空 guide 连接。
+- 【已拍板】独立 Guide 物品作为打开入口；GuideME 采用 **optional** 依赖（compileOnly / 软联动），缺少 GuideME 时物品不注册或隐藏，不阻塞模组加载/其它功能。
+- 内容目录 `src/main/resources/assets/mekanism_processing_line_extension/guide/`；用户自己写 `index.md` 等页面。Guide ID 建议 `mekanism_processing_line_extension:guide`，folder `"guide"`；实现时按 GuideME 21.1.22 API 核对。
+- 【已拍板】Guide 物品放主创造栏末尾，仅创造获取，不做合成配方（若后续需要配方由用户另行指定）。
+- 接入代码与 GuideME 类引用隔离在客户端/软依赖类；不因内容未完成阻塞其它功能。
 
 ## 4. 实施顺序、验证与发布
 
-建议依赖顺序：
+建议依赖顺序（2026-12-28 更新）：
 
-1. 先处理 0-4 依赖窗口与 2-1.2/2-1.5 的待确认口径；
-2. 异步阵列更名 + 性能预算（§1，可独立验收）；
-3. 一体机线程/缓存改造及数据迁移（§2-1，后续面板/队列的基础）；
-4. 吞吐面板、订单队列（§2-2/2-3，依赖 2-1）；
-5. QoL：虚空滴管、通用模块/安装器、大型清洗机、GuideME（彼此可并行，但注意共享注册表/创造栏/语言/数据生成冲突）；
-6. 完整构建、人工验收、版本发布。
+1. 依赖窗口已拍板后移并保持基线（不再等待）；§1-1 更名、§1 P0/P1 已实现，P2 热路径合并待做；
+2. §2-2/§2-3（依赖 §2-1）；
+3. §3 QoL：模块重构（§3-3/§3-4，31 模块 / 48 配方）、大型清洗机、虚空滴管、GuideME（彼此可并行，注意共享注册表/创造栏/语言/数据生成冲突）；
+4. 完整构建、人工验收、版本发布。
 
 验收/发布规则：
 
 - 构建与资源：改完 Java 后先编译；改注册/物品/语言/配方后按项目流程运行 datagen，检查 `src/generated/resources`、模型、语言、配方数和条件；不能只改语言 key 不改生成资源。
-- 测试环境至少覆盖：Mekanism-only、已知全环境、以及可选的 MEKE 1.4.2 单独环境；大型性能测试用 `useless_mod`。
 - 用户人工验收优先，不扩大 selftest 自动化范围；只保留必要的最小诊断/日志。
 - 只有用户确认功能后才把版本改为 `1.1.0`（`build.gradle.kts` 与 `neoforge.mods.toml` 同步）；版本变化后部署前把旧活动 jar 改名 `.disabled`，保留 `.bak`；不擅自打 tag、不 force push。
-- commit/push 由用户指定，规则沿用现有安全推送脚本；不把 `build/`、`run/`、`logs/`、临时脚本/世界带进提交。
+- 当前版本已按用户指令提升为 `1.1.0`；本轮已按用户指令 commit/push（未打 tag）。提交规则沿用现有安全推送脚本；不把 `build/`、`run/`、`logs/`、临时脚本/世界带进提交。
 - README 保持极简，只在已有功能列表时短句补充；不要因本轮版本号或内部设计批量改写历史文档。
+- 构建后默认部署到两个测试实例（WSQbeta、`1.21.1-NeoForge_21.1.268`）；部署前确认游戏未占用 jar，旧活动 jar 改名 `.disabled` 并保留 `.bak`，核对实例内大小/SHA。
 
-## 5. 已确认决定与剩余开放项
+## 5. 已确认决定与剩余实施项
 
 已确认（2026-12-28，用户答复）：
 
-- `P_a` 就是 `P_min`；内部中间储罐使用 `10000 × P_min²`，外部试剂储罐再乘 `N_min`（用户验收后补充，匹配外部试剂 L 消耗）。
-- 外部试剂（含氟石粉等物品形式试剂）消耗乘 L；内部中间产物不乘 L。
-- 阶段 2 不参与 P_min/N_min，基础并行 N_min 只作用于其余阶段；阶段 2 的反质子合成模块逻辑保持原样。
-- 管理员级操作协议彻底删除注册（不再改成普通物品），旧存档内容不做迁移；后续不计划加回。
-- 吞吐可视化面板和矿物订单队列仍保留在范围内（见 2-2/2-3）。
+- 兼容性：后移，保持当前基线（Mekanism 10.7.19.85 / MekanismGenerators 10.7.19.85 / MEKE 1.4.1 / EMExtras 1.2.2 / EM 1.3.0-fix3）；本轮不升级 Mekanism，不处理 MEKE 1.4.2 + EMExtras 1.2.2；1.1.0 不声称支持该冲突组合。
+- §1 顺序：先做 §1；本轮已实现 §1-1 更名、§1 P0/P1（默认每机器 1024、服务器 4096 操作/tick，均可配置）和 P2 保守热路径收口；同节点批量合并未做，需在不改变下游优先调度/reservation 时机的前提下另行设计。
+- 模块：31 个 = 4 反质子 + 9 原型 + 1 通用单机 + 17 通用升级版；删除 153 个阶段工厂模块及其配方/资源；9 原型 → 9 通用单机（无逆向）；没有旧的 9 阶段模块 → 通用转化。
+- 通用升级：一般升级线 17 条（照抄工厂升级；EME 四条双前驱；基础四级 shaped）+ 安装器升级线 17 条（含基础四个 Mekanism 安装器；EME 安装器线根为 ULTIMATE→ABSOLUTE_OVERCLOCKED）；共 48 条模块配方。
+- 订单队列：9 个真实物品 FIFO 槽；独立订单输入 IItemHandler/端口；容量 P_min 分档 × N_min；查看/取出未开始订单；无重排/跳过/取消；切目标前清空当前订单、plan/stageBatch 和全部内部缓冲；不混矿；阶段 2 不变。
+- 虚空滴管：点击销毁该罐全部内容（dump 语义），支持化学品+流体，物品不存内容；配方 `mekanism:gauge_dropper` + `minecraft:cactus` shapeless；创造栏在钨钢机壳后。
+- 大型化学清洗机：3×3×3；照抄 MekMM 大型化学灌注器能量/效率/5M/5M/10M 罐；无 L/线程、无 STACK；配方 = 大型异步阵列配方 F 位改 `mekanism:ultimate_fluid_tank`；创造栏在大型异步阵列后；不启用化学品升级缩放中间浆液。**2026-12-28 优化轮新增**：四个容器/能量物品槽、能量页签、进度/JEI、WASHING 催化剂、四固定端口、六面 `machine_top_simple` 占位贴图；液体容器槽仅加在 18 台浸出系列，其他工厂系列不加；一体机外部罐容量缩减时自动裁剪化学品/流体溢出（不裁剪物品槽）；所有机器界面加能量页签；浸出系列液体槽放在右侧页签区域且不拓宽 GUI；一体机订单/诊断隐藏能量物品槽；大型清洗机与大型异步阵列移除侧面/传输配置页签，本模组机器界面移除 Invtweaks 整理/堆叠按钮。
+- GuideME：独立 Guide 物品、optional 依赖、内容目录 `assets/mekanism_processing_line_extension/guide/`、主创造栏末尾、仅创造获取、无合成配方；缺少 GuideME 时物品不注册或隐藏，不阻塞模组加载/其它功能。本轮实现为始终注册物品、仅在 GuideME 可用时加入主创造栏，点击时提供缺失提示。
+- 实现顺序：§1 → §2-2/§2-3 → §3（模块重构/清洗机/滴管/GuideME 可并行）。
+- 版本/推送：当前为 `1.1.0`；用户已确认完整功能并指示 bump/commit/push，本轮已执行该发布动作（未打 tag）。构建后默认部署两个测试实例。
 
-剩余开放项：
+本轮已完成（2026-12-28）：
 
-1. **订单队列**：实物品订单槽 vs ghost 目标+数量；槽数/容量；自动化入口；是否允许重排/取消/切换目标。（2-3）
-2. **通用模块与安装器范围**：单机模块是否也需要通用版本；Tier Installer 配方只做通用模块，还是阶段专用模块也要扩展；EMExtras 第一条链的前驱映射。（3-3、3-4）
-3. **大型化学清洗机**：线程数/基础吞吐/能量/造价/端口朝向/合成配方；是否允许化学品升级，或完全禁止它对中间浆液的缩放；初版是否完全不叠加“大型机器倍率”。（3-2）
-4. **虚空滴管**：普通点击是“销毁吸入的一份”还是“排空整个罐”；是否同时销毁流体；sink capability 还是自动清空；入口配方是否确认。（3-1）
-5. **GuideME 打开入口**：独立 guide 物品还是机器 GUI 帮助按钮；配方/创造栏位置；依赖是否 optional。（3-5）
-6. **兼容性支持窗口**：1.1.0 是否仍以 MEKE 1.4.1 + EMExtras 1.2.2 为全环境口径；MEKE 1.4.2/EMExtras 冲突是否留到后续版本；是否单独验证新版 Mekanism/MekanismGenerators。（0-4）
+1. §2-2 吞吐可视化面板；§2-3 9 槽 FIFO 订单队列。
+2. §3-3/§3-4 模块重构（31 模块 / 48 条模块配方）。
+3. §3-1 虚空量规滴管、§3-2 3×3×3 大型化学洗涤机、§3-5 GuideME。
+4. 完整 `compileJava` / `runData` / `build`，两个测试实例部署。
+5. 用户验收机器功能后完成 2026-12-28 优化轮（7 项 UI/容量/贴图/端口修复），bump 1.1.0 并部署两个实例。
+
+剩余实施项（非用户开放问题）：
+
+1. §1 P2 的“同节点批量合并”未做（已完成保守热路径收口）；若验收要求继续，需要在不改变下游优先调度与中间体 reservation 时序的前提下单独设计。
+2. 人工验收 1.1.0 优化轮改动；测试实例已部署但本轮未启动游戏/未跑 selftest。
+3. 1.1.0 发布动作已按用户指令执行（版本号、commit、push；未打 tag）。
 
 ---
 

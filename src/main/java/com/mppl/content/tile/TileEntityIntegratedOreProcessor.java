@@ -80,6 +80,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
@@ -112,6 +113,10 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
     public static final int GUI_WIDTH = 300;
     public static final int GUI_HEIGHT = 235;
     public static final int PLAYER_INVENTORY_TOP = 153;
+    /** 矿物订单槽数量与 GUI 坐标（只在订单面板显示）。 */
+    public static final int ORDER_SLOT_COUNT = 9;
+    public static final int ORDER_SLOT_X = (GUI_WIDTH - ORDER_SLOT_COUNT * 18) / 2;
+    public static final int ORDER_SLOT_Y = 62;
 
     public static final int ORE_INPUT_X = 9;
     public static final int ORE_INPUT_Y = 41;
@@ -166,6 +171,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
     private static final int[] ITEM_OUTPUT_STAGES = {2, 3, 4, 7, 8, 9};
 
     private static final String NBT_TARGET = "TargetEntry";
+    private static final String NBT_ACTIVE_ORDER = "ActiveOrderSlot";
     /** 每阶段一个模块槽，容量固定 64，不参与缓存缩放。 */
     private static final int MODULE_LIMIT = 64;
 
@@ -179,6 +185,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
     };
 
     private IntegratedSlot[] moduleSlots;
+    private IntegratedSlot[] orderSlots;
     private IntegratedSlot[] stageItemSlots;
     private IntegratedSlot[] intermediateSlots;
     private IntegratedSlot oreInputSlot;
@@ -210,11 +217,18 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
     private String lastModuleSignature;
 
     private IItemHandler orePortHandler;
+    private IItemHandler orderPortHandler;
     private IItemHandler fluoritePortHandler;
     private IItemHandler outputPortHandler;
     private IChemicalHandler chemicalPortHandler;
     private IFluidHandler fluidPortHandler;
     private IStrictEnergyHandler energyPortHandler;
+    /** 当前正在执行的订单槽下标；-1 表示当前走传统矿物输入槽。 */
+    private int activeOrderSlot = -1;
+    /** 上一 tick 实际抽取的能量，供能量页签显示。 */
+    private long clientEnergyUsed;
+    /** 客户端显示用的当前订单槽下标（容器同步）。 */
+    private int syncedActiveOrderSlot = -1;
 
     public TileEntityIntegratedOreProcessor(BlockPos pos, BlockState state) {
         this(state.getBlock(), pos, state);
@@ -368,6 +382,21 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         }
         for (int i = 1; i < outputSlots.length; i++) {
             builder.addSlot(outputSlots[i]);
+        }
+        this.orderSlots = new IntegratedSlot[ORDER_SLOT_COUNT];
+        for (int i = 0; i < ORDER_SLOT_COUNT; i++) {
+            final int orderIndex = i;
+            IntegratedSlot slot = IntegratedSlot.of(this::oreInputCapacity,
+                    (stack, automation) -> automation == AutomationType.INTERNAL
+                            || (automation == AutomationType.MANUAL
+                            && !isOrderSlotLockedForManualExtraction(orderIndex)),
+                    (stack, automation) -> automation == AutomationType.MANUAL
+                            || automation == AutomationType.INTERNAL,
+                    stack -> isOrderSlotInsertionValid(orderIndex, stack),
+                    listener, ORDER_SLOT_X + i * 18, ORDER_SLOT_Y, ContainerSlotType.INPUT)
+                    .markOrderPanel();
+            orderSlots[i] = slot;
+            builder.addSlot(slot);
         }
         return builder.build();
     }
@@ -528,6 +557,47 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         return (int) Math.min(Integer.MAX_VALUE, Math.max(1L, externalTankCapacityLong()));
     }
 
+    /**
+     * 动态容量缩减时裁剪化学品/流体存量。模块或升级变化后调用，避免存量超过新容量、
+     * 把 gauge 画到 bar 边界外。物品槽容量变化不在这里裁剪（按用户要求）。
+     */
+    private void clampDynamicTankOverflow() {
+        if (externalChemicalTanks != null) {
+            for (IChemicalTank tank : externalChemicalTanks) {
+                clampChemicalTank(tank);
+            }
+        }
+        if (internalChemicalTanks != null) {
+            for (IChemicalTank tank : internalChemicalTanks) {
+                clampChemicalTank(tank);
+            }
+        }
+        if (externalFluidTanks != null) {
+            for (IExtendedFluidTank tank : externalFluidTanks) {
+                if (tank == null) {
+                    continue;
+                }
+                int capacity = Math.max(0, tank.getCapacity());
+                if (tank.getFluidAmount() > capacity) {
+                    tank.setStackSize(capacity, Action.EXECUTE);
+                }
+            }
+        }
+    }
+
+    private static void clampChemicalTank(IChemicalTank tank) {
+        if (tank == null) {
+            return;
+        }
+        long capacity = Math.max(0L, tank.getCapacity());
+        if (tank.getStack().getAmount() <= capacity) {
+            return;
+        }
+        if (tank instanceof BasicChemicalTank basic) {
+            basic.setStackSize(capacity, Action.EXECUTE);
+        }
+    }
+
     /** 动态化学品罐：容量按传入的容量提供器实时计算，避免模块变更时重建/丢失库存。 */
     private final class DynamicChemicalTank extends BasicChemicalTank {
         private final LongSupplier capacity;
@@ -573,6 +643,10 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
 
     public MachineEnergyContainer<TileEntityIntegratedOreProcessor> getEnergyContainer() {
         return energyContainer;
+    }
+
+    public mekanism.common.inventory.slot.EnergyInventorySlot getEnergySlot() {
+        return energySlot;
     }
 
     public IChemicalTank getExternalChemicalTank(int index) {
@@ -682,6 +756,249 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         return intermediateSlots;
     }
 
+    public IntegratedSlot[] getOrderSlots() {
+        return orderSlots;
+    }
+
+    /** 当前订单槽下标（服务端真实值 / 客户端同步值）；-1 表示没有订单。 */
+    public int getActiveOrderSlot() {
+        if (level != null && level.isClientSide) {
+            return syncedActiveOrderSlot;
+        }
+        return activeOrderSlot;
+    }
+
+    private int getActiveOrderSlotForSync() {
+        return level != null && level.isClientSide ? syncedActiveOrderSlot : activeOrderSlot;
+    }
+
+    /** 容器同步：客户端显示当前订单槽。 */
+    public void applySyncedActiveOrderSlot(int slot) {
+        syncedActiveOrderSlot = slot >= 0 && slot < ORDER_SLOT_COUNT ? slot : -1;
+    }
+
+    /** 当前显示/处理的订单槽：有活动订单时取活动槽，否则取队首非空槽。 */
+    public int getCurrentOrderSlotIndex() {
+        int active = getActiveOrderSlot();
+        if (active >= 0 && active < ORDER_SLOT_COUNT) {
+            return active;
+        }
+        return firstNonEmptyOrderSlot();
+    }
+
+    /** 当前订单的显示物品：活动槽剩余那一叠；若已消费完则显示正在清理的目标。 */
+    public ItemStack getCurrentOrderStack() {
+        if (orderSlots == null) {
+            return ItemStack.EMPTY;
+        }
+        int active = getActiveOrderSlot();
+        if (active >= 0 && active < orderSlots.length) {
+            IntegratedSlot slot = orderSlots[active];
+            if (slot != null && !slot.isEmpty()) {
+                return slot.getStack().copy();
+            }
+            if (!targetEntry.isEmpty()) {
+                return targetEntry.copy();
+            }
+        }
+        int first = firstNonEmptyOrderSlot();
+        return first >= 0 && orderSlots[first] != null
+                ? orderSlots[first].getStack().copy() : ItemStack.EMPTY;
+    }
+
+    /** FIFO 中当前订单之后的下一个非空订单。 */
+    public ItemStack getNextOrderStack() {
+        if (orderSlots == null) {
+            return ItemStack.EMPTY;
+        }
+        int current = getCurrentOrderSlotIndex();
+        if (current < 0) {
+            return ItemStack.EMPTY;
+        }
+        for (int i = current + 1; i < orderSlots.length; i++) {
+            IntegratedSlot slot = orderSlots[i];
+            if (slot != null && !slot.isEmpty()) {
+                return slot.getStack().copy();
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    public long getOrderTotalCount() {
+        return orderTotalCount();
+    }
+
+    /** 服务端生成只读吞吐诊断行；客户端按自己的语言解析 Component。 */
+    public List<Component> buildDiagnosticsLines() {
+        List<Component> lines = new ArrayList<>();
+        String modid = MPPLMod.MODID;
+        ItemStack target = targetEntry == null ? ItemStack.EMPTY : targetEntry;
+        Component targetName = target.isEmpty()
+                ? Component.translatable("gui." + modid + ".integrated.none")
+                : target.getHoverName();
+        long multiplier = getCurrentOreMultiplier();
+        Component ratio = routeStart == 1
+                ? Component.literal(Long.toString(MPPLConfig.crackingRatio()))
+                : Component.translatable("gui." + modid + ".integrated.none");
+        lines.add(Component.translatable("gui." + modid + ".integrated.diag.header",
+                routeStart <= 0 ? "?" : Integer.toString(routeStart), targetName,
+                Long.toString(multiplier), ratio, Long.toString(multiplier)));
+        lines.add(Component.translatable("gui." + modid + ".integrated.diag.topology",
+                Long.toString(getStandardProcesses()), Long.toString(getMinimumModuleCount()),
+                Long.toString(getLogicalThreadCount()), Long.toString(baseParallel(2))));
+
+        BatchDecision[] decisions = new BatchDecision[STAGE_COUNT + 1];
+        boolean anyBatch = false;
+        boolean anyReadyOrActive = false;
+        BatchLimit firstBlocked = null;
+        double opsPerTick = 0.0D;
+        for (int stage = 1; stage <= STAGE_COUNT; stage++) {
+            IntegratedOrePlan.StagePlan stagePlan = plan == null ? null : plan.stage(stage);
+            if (stagePlan == null) {
+                continue;
+            }
+            decisions[stage] = evaluateBatch(stage, stagePlan);
+            if (stageBatch[stage] > 0) {
+                anyBatch = true;
+                anyReadyOrActive = true;
+                opsPerTick += stageBatch[stage] / (double) Math.max(1, requiredTicks(stagePlan));
+            } else if (decisions[stage].batch() > 0) {
+                anyReadyOrActive = true;
+            } else if (firstBlocked == null) {
+                firstBlocked = decisions[stage].limit();
+            }
+        }
+
+        long usage = energyContainer == null ? 0L : energyContainer.getEnergyPerTick();
+        long stored = energyContainer == null ? 0L : energyContainer.getEnergy();
+        long maxEnergy = energyContainer == null ? 0L : energyContainer.getMaxEnergy();
+        long currentDraw = creativeMode() ? 0L : anyBatch ? usage : 0L;
+        Component perOperation = opsPerTick > 0.0D && currentDraw > 0
+                ? Component.literal(formatRate(currentDraw / opsPerTick))
+                : Component.translatable("gui." + modid + ".integrated.none");
+        lines.add(Component.translatable("gui." + modid + ".integrated.diag.energy",
+                Long.toString(stored), Long.toString(maxEnergy), Long.toString(currentDraw), perOperation));
+
+        boolean energyShort = !creativeMode() && usage > 0L && stored < usage;
+        Component bottleneck;
+        if (routeStart <= 0) {
+            bottleneck = Component.translatable("gui." + modid + ".integrated.diag.reason.no_route");
+        } else if (status == STATUS_NO_RECIPE) {
+            bottleneck = Component.translatable("gui." + modid + ".integrated.diag.reason.no_recipe");
+        } else if (plan == null) {
+            bottleneck = Component.translatable("gui." + modid + ".integrated.diag.reason.idle");
+        } else if (energyShort && anyReadyOrActive) {
+            bottleneck = Component.translatable("gui." + modid + ".integrated.diag.reason.energy");
+        } else if (firstBlocked != null) {
+            bottleneck = batchLimitComponent(firstBlocked);
+        } else if (anyBatch) {
+            bottleneck = Component.translatable("gui." + modid + ".integrated.diag.reason.running");
+        } else if (anyReadyOrActive) {
+            bottleneck = Component.translatable("gui." + modid + ".integrated.diag.reason.ready");
+        } else {
+            bottleneck = Component.translatable("gui." + modid + ".integrated.diag.reason.idle");
+        }
+        lines.add(Component.translatable("gui." + modid + ".integrated.diag.bottleneck", bottleneck));
+
+        for (int stage = 1; stage <= STAGE_COUNT; stage++) {
+            IntegratedOrePlan.StagePlan stagePlan = plan == null ? null : plan.stage(stage);
+            if (stagePlan == null) {
+                continue;
+            }
+            BatchDecision decision = decisions[stage];
+            long base = baseParallel(stage);
+            long stacked = saturatingMultiply(base, stackParallelFactor());
+            long effective = speedProfileForStage(stage) == IntegratedSpeedProfile.WASHING_2N
+                    ? saturatingMultiply(stacked, speedParallelFactor()) : stacked;
+            int batch = stageBatch[stage] > 0 ? stageBatch[stage] : decision.batch();
+            int ticks = requiredTicks(stagePlan);
+            double rate = (double) effective * 20.0D / Math.max(1, ticks);
+            Component reason = stageBatch[stage] > 0
+                    ? Component.translatable("gui." + modid + ".integrated.diag.reason.running")
+                    : batchLimitComponent(decision.limit());
+            lines.add(Component.translatable("gui." + modid + ".integrated.diag.stage",
+                    Integer.toString(stage), Long.toString(base), Long.toString(stacked),
+                    Integer.toString(batch), Integer.toString(ticks), formatRate(rate), reason));
+        }
+
+        lines.add(Component.translatable("gui." + modid + ".integrated.diag.cache_capacity",
+                Long.toString(itemSlotCapacity()), Long.toString(oreInputCapacity()),
+                Long.toString(outputSlotCapacity()), Long.toString(tankCapacityLong()),
+                Long.toString(externalTankCapacityLong())));
+        long entryAmount = entrySlot() == null ? 0L : entrySlot().getCount();
+        long plasma = plasmaTank == null ? 0L : plasmaTank.getStack().getAmount();
+        long dirty = dirtySlurryTank == null ? 0L : dirtySlurryTank.getStack().getAmount();
+        long clean = cleanSlurryTank == null ? 0L : cleanSlurryTank.getStack().getAmount();
+        lines.add(Component.translatable("gui." + modid + ".integrated.diag.cache_current",
+                Long.toString(entryAmount), Long.toString(orderTotalCount()), Long.toString(plasma),
+                Long.toString(dirty), Long.toString(clean), Long.toString(getOutputCount())));
+        if (externalChemicalTanks != null) {
+            for (IChemicalTank tank : externalChemicalTanks) {
+                if (tank != null && !tank.isEmpty()) {
+                    lines.add(Component.translatable("gui." + modid + ".integrated.diag.tank",
+                            tank.getStack().getTextComponent(), Long.toString(tank.getStack().getAmount()),
+                            Long.toString(tank.getCapacity())));
+                }
+            }
+        }
+        if (externalFluidTanks != null) {
+            for (IExtendedFluidTank tank : externalFluidTanks) {
+                if (tank != null && tank.getFluidAmount() > 0) {
+                    lines.add(Component.translatable("gui." + modid + ".integrated.diag.tank",
+                            tank.getFluid().getHoverName(), Long.toString(tank.getFluidAmount()),
+                            Long.toString(tank.getCapacity())));
+                }
+            }
+        }
+        Component currentOrder = orderLabel(getCurrentOrderStack());
+        int activeSlot = getActiveOrderSlot();
+        if (activeSlot >= 0 && orderSlots != null && activeSlot < orderSlots.length
+                && orderSlots[activeSlot] != null && orderSlots[activeSlot].isEmpty()
+                && !targetEntry.isEmpty()) {
+            currentOrder = Component.translatable(
+                    "gui." + modid + ".integrated.diag.clearing", currentOrder);
+        }
+        lines.add(Component.translatable("gui." + modid + ".integrated.diag.orders",
+                currentOrder, orderLabel(getNextOrderStack())));
+        return lines;
+    }
+
+    private Component batchLimitComponent(BatchLimit limit) {
+        String key = switch (limit) {
+            case PARALLEL_CAP -> ".diag.reason.parallel";
+            case ITEM_INPUT -> ".diag.reason.item_input";
+            case CHEMICAL_INPUT -> ".diag.reason.chemical_input";
+            case FLUID_INPUT -> ".diag.reason.fluid_input";
+            case ITEM_OUTPUT -> ".diag.reason.item_output";
+            case CHEMICAL_OUTPUT -> ".diag.reason.chemical_output";
+        };
+        return Component.translatable("gui." + MPPLMod.MODID + ".integrated" + key);
+    }
+
+    private Component orderLabel(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return Component.translatable("gui." + MPPLMod.MODID + ".integrated.none");
+        }
+        return Component.translatable("gui." + MPPLMod.MODID + ".integrated.order_entry",
+                stack.getHoverName(), Integer.toString(stack.getCount()));
+    }
+
+    private static String formatRate(double value) {
+        if (!Double.isFinite(value)) {
+            return "\u221e";
+        }
+        if (Math.abs(value) >= 1_000_000_000_000.0D) {
+            return String.format(Locale.ROOT, "%.2e", value);
+        }
+        if (Math.abs(value) >= 1_000_000.0D) {
+            return String.format(Locale.ROOT, "%.2fM", value / 1_000_000.0D);
+        }
+        if (Math.abs(value) >= 1_000.0D) {
+            return String.format(Locale.ROOT, "%.2fK", value / 1_000.0D);
+        }
+        return String.format(Locale.ROOT, "%.0f", value);
+    }
+
     /** ME/SPI 用忙碌判定：只要目标计划还在（含等待输入/中间体）就视为忙碌。 */
     public boolean isMachineBusy() {
         return plan != null;
@@ -719,6 +1036,9 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         container.track(SyncableItemStack.create(this::getTargetEntry, this::applySyncedTargetEntry));
         container.track(SyncableInt.create(this::getRouteStart, this::applySyncedRouteStart));
         container.track(SyncableInt.create(this::getStatus, this::applySyncedStatus));
+        container.track(SyncableInt.create(this::getActiveOrderSlotForSync,
+                this::applySyncedActiveOrderSlot));
+        container.track(SyncableLong.create(this::getEnergyUsed, value -> clientEnergyUsed = value));
         for (int stage = 1; stage <= STAGE_COUNT; stage++) {
             final int index = stage;
             container.track(SyncableInt.create(() -> stageProgressPercent[index],
@@ -752,6 +1072,9 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         if (!targetEntry.isEmpty()) {
             tag.put(NBT_TARGET, targetEntry.save(registries));
         }
+        if (activeOrderSlot >= 0) {
+            tag.putInt(NBT_ACTIVE_ORDER, activeOrderSlot);
+        }
     }
 
     @Override
@@ -760,6 +1083,9 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         targetEntry = tag.contains(NBT_TARGET)
                 ? ItemStack.parse(registries, tag.get(NBT_TARGET)).orElse(ItemStack.EMPTY)
                 : ItemStack.EMPTY;
+        int savedOrderSlot = tag.contains(NBT_ACTIVE_ORDER) ? tag.getInt(NBT_ACTIVE_ORDER) : -1;
+        activeOrderSlot = !targetEntry.isEmpty() && savedOrderSlot >= 0 && savedOrderSlot < ORDER_SLOT_COUNT
+                ? savedOrderSlot : -1;
         plan = null;
         Arrays.fill(stageProgress, 0);
         Arrays.fill(stageBatch, 0);
@@ -772,10 +1098,11 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
     // ---------------------------------------------------------------------
 
     private boolean isMachineLocked() {
-        if (plan != null) {
+        if (plan != null || hasBuffers()) {
             return true;
         }
-        return hasBuffers();
+        // 订单队列非空且机器已有可处理路线时锁定模块；无模块/无路线时允许先安装模块，避免死锁。
+        return hasOrders() && currentRouteStart() != 0;
     }
 
     private boolean hasBuffers() {
@@ -1013,8 +1340,104 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         if (stack == null || stack.isEmpty()) {
             return false;
         }
+        // 订单队列存在或当前订单仍在清空流水线时，入口都由订单区接管；旧矿物输入槽
+        // 只处理完当前残留后等待切换。特别地，当前订单槽已空但后续无订单时也不能再接矿石，
+        // 否则旧入口会永久卡住“当前订单清空”这一条件。
+        if (hasOrders() || getActiveOrderSlot() >= 0) {
+            return false;
+        }
         ItemStack target = getTargetEntry();
         return target.isEmpty() || ItemStack.isSameItemSameComponents(target, stack);
+    }
+
+    private int firstNonEmptyOrderSlot() {
+        if (orderSlots == null) {
+            return -1;
+        }
+        for (int i = 0; i < orderSlots.length; i++) {
+            IntegratedSlot slot = orderSlots[i];
+            if (slot != null && !slot.isEmpty()) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private boolean hasOrders() {
+        return firstNonEmptyOrderSlot() >= 0;
+    }
+
+    private long orderTotalCount() {
+        long total = 0L;
+        if (orderSlots != null) {
+            for (IntegratedSlot slot : orderSlots) {
+                if (slot != null) {
+                    total += slot.getCount();
+                }
+            }
+        }
+        return total;
+    }
+
+    private boolean isOrderSlotLockedForManualExtraction(int index) {
+        int active = getActiveOrderSlot();
+        if (active >= 0) {
+            return index == active;
+        }
+        return index == firstNonEmptyOrderSlot();
+    }
+
+    private boolean isOrderSlotInsertionValid(int index, ItemStack stack) {
+        if (index < 0 || index >= ORDER_SLOT_COUNT || stack == null || stack.isEmpty()) {
+            return false;
+        }
+        int active = getActiveOrderSlot();
+        if (index == active && targetEntry != null && !targetEntry.isEmpty()) {
+            // 正在消费的订单槽只允许补同一种矿物，防止把在途流水线混成另一种矿。
+            return ItemStack.isSameItemSameComponents(targetEntry, stack);
+        }
+        return isOrderEntryItem(stack);
+    }
+
+    private boolean isOrderEntryItem(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || !IntegratedOrePlan.isEntryItem(stack)) {
+            return false;
+        }
+        if (level != null && !level.isClientSide) {
+            int route = currentRouteStart();
+            if (route != 0) {
+                return IntegratedOrePlan.build(level.getRecipeManager(), route, stack) != null;
+            }
+        }
+        return true;
+    }
+
+    /** 当前阶段 1 的实际入口槽：订单模式从当前订单槽消费，否则走旧矿物输入槽。 */
+    private IntegratedSlot entrySlot() {
+        if (activeOrderSlot >= 0 && orderSlots != null && activeOrderSlot < orderSlots.length) {
+            return orderSlots[activeOrderSlot];
+        }
+        return oreInputSlot;
+    }
+
+    private boolean hasPendingStageBatches() {
+        for (int stage = 1; stage <= STAGE_COUNT; stage++) {
+            if (stageBatch[stage] > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasEntryInput() {
+        if (oreInputSlot != null && !oreInputSlot.isEmpty()) {
+            return true;
+        }
+        if (activeOrderSlot >= 0 && orderSlots != null && activeOrderSlot < orderSlots.length) {
+            IntegratedSlot slot = orderSlots[activeOrderSlot];
+            return slot != null && !slot.isEmpty();
+        }
+        return false;
     }
 
     // ---------------------------------------------------------------------
@@ -1045,6 +1468,9 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         }
 
         invalidateStageBatchesIfConfigurationChanged();
+        // 模块/升级变化会让动态罐容量缩水；只保留新容量以内的存量，清掉溢出部分。
+        clampDynamicTankOverflow();
+        clientEnergyUsed = 0L;
 
         int detectedRoute = currentRouteStart();
         this.routeStart = detectedRoute;
@@ -1066,6 +1492,22 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
                 setChanged();
                 MPPLMod.LOGGER.info("[mppl] integrated machine at {} recovered missing target {} from cached buffers",
                         worldPosition, BuiltInRegistries.ITEM.getKey(inferred.getItem()));
+            }
+        }
+        // 订单队列：只有整条流水线清空、旧输入端为空时才激活队首订单，之后绝不混矿。
+        if (activeOrderSlot < 0 && plan == null && targetEntry.isEmpty()
+                && !hasBuffers() && !hasPendingStageBatches()
+                && (oreInputSlot == null || oreInputSlot.isEmpty())) {
+            int nextOrder = firstNonEmptyOrderSlot();
+            if (nextOrder >= 0 && orderSlots != null && nextOrder < orderSlots.length) {
+                ItemStack orderStack = orderSlots[nextOrder].getStack();
+                if (!orderStack.isEmpty()) {
+                    activeOrderSlot = nextOrder;
+                    targetEntry = orderStack.copyWithCount(1);
+                    Arrays.fill(stageProgress, 0);
+                    Arrays.fill(stageBatch, 0);
+                    setChanged();
+                }
             }
         }
         if (plan == null) {
@@ -1169,7 +1611,15 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         if (energyContainer.getEnergy() < usage) {
             return false;
         }
-        return energyContainer.extract(usage, Action.EXECUTE, AutomationType.INTERNAL) >= usage;
+        if (energyContainer.extract(usage, Action.EXECUTE, AutomationType.INTERNAL) >= usage) {
+            clientEnergyUsed = usage;
+            return true;
+        }
+        return false;
+    }
+
+    public long getEnergyUsed() {
+        return clientEnergyUsed;
     }
 
     private int requiredTicks(IntegratedOrePlan.StagePlan stagePlan) {
@@ -1210,7 +1660,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         if (plan == null) {
             return;
         }
-        if (hasBuffers() || !targetEntry.isEmpty() && oreInputSlot != null && !oreInputSlot.isEmpty()) {
+        if (hasBuffers() || hasEntryInput()) {
             return;
         }
         for (int stage = 1; stage <= STAGE_COUNT; stage++) {
@@ -1220,6 +1670,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         }
         plan = null;
         targetEntry = ItemStack.EMPTY;
+        activeOrderSlot = -1;
         Arrays.fill(stageProgress, 0);
         Arrays.fill(stageBatch, 0);
         resetProgressDisplay();
@@ -1377,94 +1828,123 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         return saturatingMultiply(upgraded, getLogicalThreadCount());
     }
 
-    private int chooseBatch(int stage, IntegratedOrePlan.StagePlan stagePlan) {
+    private enum BatchLimit {
+        PARALLEL_CAP,
+        ITEM_INPUT,
+        CHEMICAL_INPUT,
+        FLUID_INPUT,
+        ITEM_OUTPUT,
+        CHEMICAL_OUTPUT
+    }
+
+    private record BatchDecision(int batch, BatchLimit limit) {
+    }
+
+    /**
+     * 计算当前资源条件下能一次启动的基础批次份数，并记录限制因素。
+     * {@link #chooseBatch} 只是取 batch，执行语义与旧版完全一致。
+     */
+    private BatchDecision evaluateBatch(int stage, IntegratedOrePlan.StagePlan stagePlan) {
         long parallel = saturatingMultiply(baseParallel(stage), stackParallelFactor());
         if (speedProfileForStage(stage) == IntegratedSpeedProfile.WASHING_2N) {
             // 第 6 步：模块并行 × 集成机堆叠/STACK 升级 × 2^速度升级；周期仍由 requiredTicks 固定为 1。
             parallel = saturatingMultiply(parallel, speedParallelFactor());
         }
         long ops = Math.min(Math.max(1L, parallel), Integer.MAX_VALUE);
-
-        // item input
+        BatchLimit limit = BatchLimit.PARALLEL_CAP;
         if (stagePlan.itemSource() != IntegratedOrePlan.ItemSource.NONE) {
             Item input = stagePlan.itemInput().getItem();
             long need = itemInputNeed(stagePlan);
             if (need <= 0) {
-                return 0;
+                return new BatchDecision(0, BatchLimit.ITEM_INPUT);
             }
-            long available;
-            switch (stagePlan.itemSource()) {
-                case ENTRY -> available = itemCount(oreInputSlot, input);
+            long available = switch (stagePlan.itemSource()) {
+                case ENTRY -> itemCount(entrySlot(), input);
                 // 配方允许 #c:dusts/fluorite 里的任意氟石粉，但计划里的代表物品是
                 // Mekanism 氟石粉。整合包常用 AllTheOres 等同标签物品，不能按 item id 精确匹配。
-                case FLUORITE -> available = fluoriteCount();
-                case PREVIOUS_ITEM -> available = itemCount(previousItemSlot(stage, stagePlan), input);
-                default -> available = 0;
+                case FLUORITE -> fluoriteCount();
+                case PREVIOUS_ITEM -> itemCount(previousItemSlot(stage, stagePlan), input);
+                default -> 0L;
+            };
+            long cap = available / need;
+            if (cap < ops) {
+                ops = cap;
+                limit = BatchLimit.ITEM_INPUT;
             }
-            ops = Math.min(ops, available / need);
         }
-
-        // chemical input
         if (stagePlan.chemicalSource() != IntegratedOrePlan.ChemicalSource.NONE) {
             IChemicalTank tank = chemicalInputTank(stage, stagePlan);
             if (tank == null || tank.getStack().getChemical() != stagePlan.chemicalInput().getChemical()) {
-                return 0;
+                return new BatchDecision(0, BatchLimit.CHEMICAL_INPUT);
             }
             long need = chemicalInputNeed(stagePlan);
             if (need <= 0) {
-                return 0;
+                return new BatchDecision(0, BatchLimit.CHEMICAL_INPUT);
             }
-            ops = Math.min(ops, tank.getStack().getAmount() / need);
+            long cap = tank.getStack().getAmount() / need;
+            if (cap < ops) {
+                ops = cap;
+                limit = BatchLimit.CHEMICAL_INPUT;
+            }
         }
-
-        // fluid input (always external in this chain)
         if (!stagePlan.fluidInput().isEmpty()) {
             IExtendedFluidTank tank = fluidInputTank(stagePlan);
             if (tank == null || tank.getFluid().getFluid() != stagePlan.fluidInput().getFluid()) {
-                return 0;
+                return new BatchDecision(0, BatchLimit.FLUID_INPUT);
             }
             long need = fluidInputNeed(stagePlan);
             if (need <= 0) {
-                return 0;
+                return new BatchDecision(0, BatchLimit.FLUID_INPUT);
             }
-            ops = Math.min(ops, tank.getFluidAmount() / need);
+            long cap = tank.getFluidAmount() / need;
+            if (cap < ops) {
+                ops = cap;
+                limit = BatchLimit.FLUID_INPUT;
+            }
         }
-
-        // item output capacity（最终产物按 L 放大，中间产物不放大）
         if (!stagePlan.itemOutput().isEmpty()) {
             long perOp = itemOutputPerOperation(stagePlan);
             if (perOp <= 0) {
-                return 0;
+                return new BatchDecision(0, BatchLimit.ITEM_OUTPUT);
             }
             long remaining = itemOutputCapacity(stage, stagePlan.itemOutput());
             if (remaining <= 0) {
-                return 0;
+                return new BatchDecision(0, BatchLimit.ITEM_OUTPUT);
             }
-            ops = Math.min(ops, remaining / perOp);
+            long cap = remaining / perOp;
+            if (cap < ops) {
+                ops = cap;
+                limit = BatchLimit.ITEM_OUTPUT;
+            }
         }
-
-        // chemical output capacity
         if (!stagePlan.chemicalOutput().isEmpty()) {
             IChemicalTank tank = chemicalOutputTank(stage);
             if (tank == null) {
-                return 0;
+                return new BatchDecision(0, BatchLimit.CHEMICAL_OUTPUT);
             }
             ChemicalStack existing = tank.getStack();
             if (!existing.isEmpty() && existing.getChemical() != stagePlan.chemicalOutput().getChemical()) {
-                return 0;
+                return new BatchDecision(0, BatchLimit.CHEMICAL_OUTPUT);
             }
             long perOp = stagePlan.chemicalOutput().getAmount();
             if (perOp <= 0) {
-                return 0;
+                return new BatchDecision(0, BatchLimit.CHEMICAL_OUTPUT);
             }
             long remaining = tank.getCapacity() - tank.getStack().getAmount();
             if (remaining <= 0) {
-                return 0;
+                return new BatchDecision(0, BatchLimit.CHEMICAL_OUTPUT);
             }
-            ops = Math.min(ops, remaining / perOp);
+            long cap = remaining / perOp;
+            if (cap < ops) {
+                ops = cap;
+                limit = BatchLimit.CHEMICAL_OUTPUT;
+            }
         }
+        return new BatchDecision(ops <= 0 ? 0 : (int) Math.min(ops, Integer.MAX_VALUE), limit);
+    }
 
-        return ops <= 0 ? 0 : (int) Math.min(ops, Integer.MAX_VALUE);
+    private int chooseBatch(int stage, IntegratedOrePlan.StagePlan stagePlan) {
+        return evaluateBatch(stage, stagePlan).batch();
     }
 
     /** 单个中间产品槽或整组最终输出槽还能容纳多少份该物品；已有异种物品时返回 0。 */
@@ -1599,7 +2079,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
             return;
         }
         IntegratedSlot slot = switch (stagePlan.itemSource()) {
-            case ENTRY -> oreInputSlot;
+            case ENTRY -> entrySlot();
             case FLUORITE -> fluoriteSlot;
             case PREVIOUS_ITEM -> stageItemSlots[stagePlan.stage() - 1];
             default -> null;
@@ -1695,6 +2175,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         if (capability == net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK) {
             IItemHandler handler = switch (kind) {
                 case ORE_INPUT -> orePortHandler();
+                case ORDER_INPUT -> orderPortHandler();
                 case FLUORITE_INPUT -> fluoritePortHandler();
                 case ITEM_OUTPUT -> outputPortHandler();
                 default -> null;
@@ -1723,6 +2204,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         }
         if (capability == net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK) {
             return kind != IntegratedOrePorts.Kind.ORE_INPUT
+                    && kind != IntegratedOrePorts.Kind.ORDER_INPUT
                     && kind != IntegratedOrePorts.Kind.FLUORITE_INPUT
                     && kind != IntegratedOrePorts.Kind.ITEM_OUTPUT;
         }
@@ -1752,6 +2234,13 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
             orePortHandler = new InputItemPortHandler(oreInputSlot);
         }
         return orePortHandler;
+    }
+
+    private IItemHandler orderPortHandler() {
+        if (orderPortHandler == null) {
+            orderPortHandler = new OrderItemPortHandler();
+        }
+        return orderPortHandler;
     }
 
     private IItemHandler fluoritePortHandler() {
@@ -1827,6 +2316,57 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         @Override
         public boolean isItemValid(int slotIndex, ItemStack stack) {
             return slotIndex == 0 && slot.isItemValidForInsertion(stack, AutomationType.MANUAL);
+        }
+    }
+
+    /** 独立订单输入口：只允许把矿物/粗矿/粗矿块插入 9 个订单槽，不允许外部抽取。 */
+    private final class OrderItemPortHandler implements IItemHandler {
+
+        @Override
+        public int getSlots() {
+            return orderSlots == null ? 0 : orderSlots.length;
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slotIndex) {
+            if (orderSlots == null || slotIndex < 0 || slotIndex >= orderSlots.length
+                    || orderSlots[slotIndex] == null) {
+                return ItemStack.EMPTY;
+            }
+            return orderSlots[slotIndex].getStack().copy();
+        }
+
+        @Override
+        public ItemStack insertItem(int slotIndex, ItemStack stack, boolean simulate) {
+            if (orderSlots == null || slotIndex < 0 || slotIndex >= orderSlots.length
+                    || orderSlots[slotIndex] == null || stack.isEmpty()) {
+                return stack;
+            }
+            return orderSlots[slotIndex].insertItem(stack,
+                    simulate ? Action.SIMULATE : Action.EXECUTE, AutomationType.INTERNAL);
+        }
+
+        @Override
+        public ItemStack extractItem(int slotIndex, int amount, boolean simulate) {
+            return ItemStack.EMPTY;
+        }
+
+        @Override
+        public int getSlotLimit(int slotIndex) {
+            if (orderSlots == null || slotIndex < 0 || slotIndex >= orderSlots.length
+                    || orderSlots[slotIndex] == null) {
+                return 0;
+            }
+            return orderSlots[slotIndex].getLimit(orderSlots[slotIndex].getStack());
+        }
+
+        @Override
+        public boolean isItemValid(int slotIndex, ItemStack stack) {
+            if (orderSlots == null || slotIndex < 0 || slotIndex >= orderSlots.length
+                    || orderSlots[slotIndex] == null) {
+                return false;
+            }
+            return orderSlots[slotIndex].isItemValidForInsertion(stack, AutomationType.INTERNAL);
         }
     }
 

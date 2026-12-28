@@ -5,6 +5,7 @@ import com.mppl.inventory.IntegratedOreProcessorContainer;
 import com.mppl.inventory.slot.IntegratedSlot;
 import com.mppl.inventory.slot.PanelContainerSlot;
 import com.mppl.inventory.slot.ScrollableOutputContainerSlot;
+import com.mppl.network.IntegratedDiagnosticsRequestPayload;
 import com.mppl.registration.MPPLRegistration;
 import com.mppl.util.MPPLText;
 import mekanism.api.chemical.ChemicalStack;
@@ -16,6 +17,7 @@ import mekanism.client.gui.element.bar.GuiChemicalBar;
 import mekanism.client.gui.element.bar.GuiFluidBar;
 import mekanism.client.gui.element.bar.GuiTankBar;
 import mekanism.client.gui.element.bar.GuiVerticalPowerBar;
+import mekanism.client.gui.element.tab.GuiEnergyTab;
 import mekanism.client.gui.element.button.MekanismButton;
 import mekanism.client.gui.element.gauge.GaugeInfo;
 import mekanism.client.gui.element.gauge.GaugeOverlay;
@@ -29,10 +31,12 @@ import mekanism.common.inventory.container.slot.InventoryContainerSlot;
 import mekanism.common.inventory.container.slot.SlotOverlay;
 import mekanism.common.tile.component.config.DataType;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
@@ -40,6 +44,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -119,12 +124,23 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
                     TileEntityIntegratedOreProcessor.BOTTOM_CATALYST_Y, false)
     };
 
+    private enum View { PRODUCTS, MACHINES, ORDERS, DIAGNOSTICS }
+
+    private static final int DIAGNOSTICS_VISIBLE_LINES = 14;
+
+    /** 产物/机器/订单视图共用的主链 GUI 元素（只在产物与机器视图显示）。 */
+    private final List<GuiElement> chainElements = new ArrayList<>();
     /** 产物视图：化学产物 gauge 和产物物品槽的 GUI 元素（机器视图隐藏）。 */
     private final List<GuiElement> productElements = new ArrayList<>();
     /** 机器视图：十个阶段机器槽的 GUI 槽框。 */
     private final List<GuiElement> machineElements = new ArrayList<>();
+    /** 订单视图：九个订单槽的 GUI 槽框。 */
+    private final List<GuiElement> orderElements = new ArrayList<>();
     private MekanismButton machineButton;
-    private boolean machineView;
+    private View view = View.PRODUCTS;
+    private int diagnosticsTick;
+    private int diagnosticsScroll;
+    private List<Component> diagnosticsLines = List.of();
     private int outputScrollRow;
     private boolean outputScrollbarDragging;
     private boolean outputViewportBound;
@@ -144,7 +160,7 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
         bindOutputViewport();
         super.init();
         bindPanelSlots();
-        setMachineView(machineView);
+        applyView();
     }
 
     /** 把阶段产物槽/机器槽的客户端活动状态绑定到当前视图；服务端不绑定，保持默认活动。 */
@@ -152,9 +168,11 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
         for (Slot slot : menu.slots) {
             if (slot instanceof PanelContainerSlot panelSlot) {
                 switch (panelSlot.getPanel()) {
-                    case ALWAYS -> panelSlot.bindActiveSupplier(() -> true);
-                    case PRODUCT -> panelSlot.bindActiveSupplier(() -> !machineView);
-                    case MACHINES -> panelSlot.bindActiveSupplier(() -> machineView);
+                    case ALWAYS -> panelSlot.bindActiveSupplier(
+                            () -> view == View.PRODUCTS || view == View.MACHINES);
+                    case PRODUCT -> panelSlot.bindActiveSupplier(() -> view == View.PRODUCTS);
+                    case MACHINES -> panelSlot.bindActiveSupplier(() -> view == View.MACHINES);
+                    case ORDER -> panelSlot.bindActiveSupplier(() -> view == View.ORDERS);
                 }
             }
         }
@@ -190,14 +208,17 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
 
     @Override
     protected void addGuiElements() {
+        chainElements.clear();
         productElements.clear();
         machineElements.clear();
+        orderElements.clear();
         super.addGuiElements();
 
-        addRenderableWidget(new GuiVerticalPowerBar(this, tile.getEnergyContainer(),
+        chainElements.add(addRenderableWidget(new GuiVerticalPowerBar(this, tile.getEnergyContainer(),
                 TileEntityIntegratedOreProcessor.ENERGY_BAR_X,
                 TileEntityIntegratedOreProcessor.ENERGY_BAR_Y,
-                TileEntityIntegratedOreProcessor.ENERGY_BAR_HEIGHT));
+                TileEntityIntegratedOreProcessor.ENERGY_BAR_HEIGHT)));
+        addRenderableWidget(new GuiEnergyTab(this, tile.getEnergyContainer(), tile::getEnergyUsed));
 
         // 三个内部化学品中间产物仍留在 U 形链中。
         addInternalChemicalCache(0, 0); // plasma（上排，第 1 步）
@@ -214,14 +235,32 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
                         ? fluidBar(catalyst.tankIndex(), catalyst.x(), catalyst.y())
                         : chemicalBar(catalyst.tankIndex(), catalyst.x(), catalyst.y());
             }
-            addRenderableWidget(bar);
+            chainElements.add(addRenderableWidget(bar));
         }
         addProgressArrows();
         machineButton = addRenderableWidget(new MekanismButton(this,
                 MACHINE_BUTTON_X, MACHINE_BUTTON_Y, MACHINE_BUTTON_WIDTH, MACHINE_BUTTON_HEIGHT,
                 Component.translatable("gui." + MPPLRegistration.MODID + ".integrated.machines"),
                 (element, mouseX, mouseY) -> {
-                    setMachineView(!machineView);
+                    setMachineView(!isMachineView());
+                    return true;
+                }));
+        addRenderableWidget(new MekanismButton(this, 8, 153, 56, 16,
+                Component.translatable("gui." + MPPLRegistration.MODID + ".integrated.products"),
+                (element, mouseX, mouseY) -> {
+                    setView(View.PRODUCTS);
+                    return true;
+                }));
+        addRenderableWidget(new MekanismButton(this, 8, 171, 56, 16,
+                Component.translatable("gui." + MPPLRegistration.MODID + ".integrated.orders"),
+                (element, mouseX, mouseY) -> {
+                    setView(View.ORDERS);
+                    return true;
+                }));
+        addRenderableWidget(new MekanismButton(this, 8, 189, 56, 16,
+                Component.translatable("gui." + MPPLRegistration.MODID + ".integrated.stats"),
+                (element, mouseX, mouseY) -> {
+                    setView(View.DIAGNOSTICS);
                     return true;
                 }));
         addSlots();
@@ -236,7 +275,7 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
                     ? MPPLGuiHelper.installingProgress(this, handler, ARROW_X[stage - 1], ARROW_Y[stage - 1])
                     : MPPLGuiHelper.progress(this, handler, ARROW_TYPES[stage - 1],
                     ARROW_X[stage - 1], ARROW_Y[stage - 1]);
-            addRenderableWidget(progress);
+            chainElements.add(addRenderableWidget(progress));
         }
     }
 
@@ -404,31 +443,97 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
             switch (panelSlot.getPanel()) {
                 case PRODUCT -> productElements.add(guiSlot);
                 case MACHINES -> machineElements.add(guiSlot);
-                case ALWAYS -> {
-                    // 矿石/氟石粉/输出缓存/玩家物品栏槽框两个视图都显示。
-                }
+                case ORDER -> orderElements.add(guiSlot);
+                case ALWAYS -> chainElements.add(guiSlot);
             }
+        } else if (isEnergySlot(slot)) {
+            // 原版能量槽是普通 InventoryContainerSlot，不是 PanelContainerSlot；
+            // 仍绑定到链视图，订单/诊断视图会隐藏其槽框。
+            chainElements.add(guiSlot);
         }
     }
 
-    /** 切换产物视图与机器视图；只替换阶段 1-10 的产物槽，其他 GUI 元素保持显示。 */
-    public void setMachineView(boolean showMachines) {
-        this.machineView = showMachines;
+    private boolean isEnergySlot(Slot slot) {
+        return slot instanceof InventoryContainerSlot inventorySlot
+                && inventorySlot.getInventorySlot() == tile.getEnergySlot();
+    }
+
+    /** 供渲染 mixin 判断是否应跳过能量槽物品绘制。 */
+    public boolean shouldHideSlot(Slot slot) {
+        return (view == View.ORDERS || view == View.DIAGNOSTICS) && isEnergySlot(slot);
+    }
+
+    @Override
+    protected void slotClicked(Slot slot, int slotId, int mouseButton, ClickType type) {
+        if (shouldHideSlot(slot)) {
+            return;
+        }
+        super.slotClicked(slot, slotId, mouseButton, type);
+    }
+
+    @Override
+    protected void renderSlotHighlight(GuiGraphics graphics, Slot slot, int mouseX, int mouseY, float partialTick) {
+        if (shouldHideSlot(slot)) {
+            return;
+        }
+        super.renderSlotHighlight(graphics, slot, mouseX, mouseY, partialTick);
+    }
+
+    private void setView(View newView) {
+        if (newView == null) {
+            newView = View.PRODUCTS;
+        }
+        if (this.view != newView) {
+            this.hoveredSlot = null;
+            if (newView == View.DIAGNOSTICS) {
+                diagnosticsScroll = 0;
+                diagnosticsTick = 0;
+            }
+        }
+        this.view = newView;
+        applyView();
+    }
+
+    private void applyView() {
+        boolean chainVisible = view == View.PRODUCTS || view == View.MACHINES;
+        for (GuiElement element : chainElements) {
+            element.visible = chainVisible;
+        }
         for (GuiElement element : productElements) {
-            element.visible = !showMachines;
+            element.visible = view == View.PRODUCTS;
         }
         for (GuiElement element : machineElements) {
-            element.visible = showMachines;
+            element.visible = view == View.MACHINES;
+        }
+        for (GuiElement element : orderElements) {
+            element.visible = view == View.ORDERS;
         }
         if (machineButton != null) {
             machineButton.setMessage(Component.translatable("gui." + MPPLRegistration.MODID
-                    + ".integrated." + (showMachines ? "back" : "machines")));
+                    + ".integrated." + (view == View.MACHINES ? "back" : "machines")));
         }
         this.hoveredSlot = null;
     }
 
+    /** 兼容既有自检/外部调用：产物视图 ↔ 机器视图。 */
+    public void setMachineView(boolean showMachines) {
+        setView(showMachines ? View.MACHINES : View.PRODUCTS);
+    }
+
     public boolean isMachineView() {
-        return machineView;
+        return view == View.MACHINES;
+    }
+
+    public void setOrderView(boolean showOrders) {
+        setView(showOrders ? View.ORDERS : View.PRODUCTS);
+    }
+
+    public void setDiagnosticsView(boolean showDiagnostics) {
+        setView(showDiagnostics ? View.DIAGNOSTICS : View.PRODUCTS);
+    }
+
+    public boolean isDiagnosticsView() {
+        return view == View.DIAGNOSTICS;
     }
 
     /** 当前 9×n 输出缓存视口的第一行（供客户端自检核对滚轮/滑块状态）。 */
@@ -440,14 +545,22 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
     protected void drawForegroundText(GuiGraphics graphics, int mouseX, int mouseY) {
         renderTitleText(graphics);
         super.drawForegroundText(graphics, mouseX, mouseY);
+        if (view == View.ORDERS) {
+            drawOrderPanel(graphics);
+            return;
+        }
+        if (view == View.DIAGNOSTICS) {
+            drawDiagnosticsPanel(graphics);
+            return;
+        }
 
         int start = tile.getRouteStart();
-        if (machineView) {
+        if (view == View.MACHINES) {
             drawEmptyModulePlus(graphics);
         }
         // 箭头、催化剂 bar 和氟石粉槽两个视图都显示，未启用阶段都要变暗。
         drawInactiveArrowsAndCatalystBars(graphics, start);
-        if (machineView) {
+        if (view == View.MACHINES) {
             drawInactiveMachineSlots(graphics, start);
         } else {
             drawInactiveProductCaches(graphics, start);
@@ -464,6 +577,105 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
         graphics.drawString(font, Component.translatable("gui." + MPPLRegistration.MODID
                 + ".integrated.threads"), x, y, 0x404040, false);
         graphics.drawString(font, tile.getLogicalThreadCount() + "x", x, y + 11, 0x404040, false);
+    }
+
+    public void applyDiagnostics(BlockPos pos, List<Component> lines) {
+        if (pos == null || !tile.getBlockPos().equals(pos)) {
+            return;
+        }
+        diagnosticsLines = lines == null ? List.of() : List.copyOf(lines);
+        diagnosticsScroll = Mth.clamp(diagnosticsScroll, 0,
+                Math.max(0, diagnosticsLines.size() - DIAGNOSTICS_VISIBLE_LINES));
+    }
+
+    @Override
+    public void containerTick() {
+        super.containerTick();
+        if (view == View.DIAGNOSTICS) {
+            if ((diagnosticsTick++ % 20) == 0) {
+                PacketDistributor.sendToServer(
+                        new IntegratedDiagnosticsRequestPayload(tile.getBlockPos()));
+            }
+        } else {
+            diagnosticsTick = 0;
+        }
+    }
+
+    private void drawDiagnosticsPanel(GuiGraphics graphics) {
+        int x = 8;
+        int y = 24;
+        if (diagnosticsLines.isEmpty()) {
+            String loading = Component.translatable("gui." + MPPLRegistration.MODID
+                    + ".integrated.diag.loading").getString();
+            graphics.drawString(font, loading, x, y, 0x404040, false);
+            return;
+        }
+        int maxScroll = Math.max(0, diagnosticsLines.size() - DIAGNOSTICS_VISIBLE_LINES);
+        diagnosticsScroll = Mth.clamp(diagnosticsScroll, 0, maxScroll);
+        for (int i = 0; i < DIAGNOSTICS_VISIBLE_LINES; i++) {
+            int index = diagnosticsScroll + i;
+            if (index >= diagnosticsLines.size()) {
+                break;
+            }
+            String text = diagnosticsLines.get(index).getString();
+            graphics.drawString(font, font.plainSubstrByWidth(text, 282),
+                    x, y + i * 9, 0x404040, false);
+        }
+        if (maxScroll > 0) {
+            int barX = 296;
+            int barY = 24;
+            int barH = DIAGNOSTICS_VISIBLE_LINES * 9;
+            graphics.fill(barX, barY, barX + 2, barY + barH, 0xFF808080);
+            int thumbH = Math.max(8, barH * DIAGNOSTICS_VISIBLE_LINES / diagnosticsLines.size());
+            int thumbY = barY + (barH - thumbH) * diagnosticsScroll / maxScroll;
+            graphics.fill(barX, thumbY, barX + 2, thumbY + thumbH, 0xFFD0D0D0);
+        }
+    }
+
+    private void drawOrderPanel(GuiGraphics graphics) {
+        int x = 8;
+        graphics.drawString(font, Component.translatable("gui." + MPPLRegistration.MODID
+                + ".integrated.order.title").getString(), x, 22, 0x404040, false);
+        Component current = orderLabel(tile.getCurrentOrderStack());
+        int active = tile.getActiveOrderSlot();
+        var orders = tile.getOrderSlots();
+        if (active >= 0 && orders != null && active < orders.length && orders[active] != null
+                && orders[active].isEmpty() && !tile.getTargetEntry().isEmpty()) {
+            current = Component.translatable("gui." + MPPLRegistration.MODID
+                    + ".integrated.diag.clearing", current);
+        }
+        String currentText = Component.translatable("gui." + MPPLRegistration.MODID
+                + ".integrated.order.current", current).getString();
+        graphics.drawString(font, font.plainSubstrByWidth(currentText, 282), x, 32, 0x404040, false);
+        String nextText = Component.translatable("gui." + MPPLRegistration.MODID
+                + ".integrated.order.next", orderLabel(tile.getNextOrderStack())).getString();
+        graphics.drawString(font, font.plainSubstrByWidth(nextText, 282), x, 42, 0x404040, false);
+        int currentSlot = tile.getCurrentOrderSlotIndex();
+        for (int i = 0; i < TileEntityIntegratedOreProcessor.ORDER_SLOT_COUNT; i++) {
+            int slotX = TileEntityIntegratedOreProcessor.ORDER_SLOT_X + i * 18;
+            graphics.drawString(font, Integer.toString(i + 1), slotX + 6, 52, 0x404040, false);
+            if (i == currentSlot) {
+                int slotY = TileEntityIntegratedOreProcessor.ORDER_SLOT_Y;
+                graphics.fill(slotX - 2, slotY - 2, slotX + 18, slotY - 1, 0xFFFFD700);
+                graphics.fill(slotX - 2, slotY + 18, slotX + 18, slotY + 19, 0xFFFFD700);
+                graphics.fill(slotX - 2, slotY - 2, slotX - 1, slotY + 19, 0xFFFFD700);
+                graphics.fill(slotX + 18, slotY - 2, slotX + 19, slotY + 19, 0xFFFFD700);
+            }
+        }
+        String hint1 = Component.translatable("gui." + MPPLRegistration.MODID
+                + ".integrated.order.hint_slot").getString();
+        graphics.drawString(font, font.plainSubstrByWidth(hint1, 282), x, 86, 0x404040, false);
+        String hint2 = Component.translatable("gui." + MPPLRegistration.MODID
+                + ".integrated.order.hint").getString();
+        graphics.drawString(font, font.plainSubstrByWidth(hint2, 282), x, 96, 0x404040, false);
+    }
+
+    private Component orderLabel(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return Component.translatable("gui." + MPPLRegistration.MODID + ".integrated.none");
+        }
+        return Component.translatable("gui." + MPPLRegistration.MODID + ".integrated.order_entry",
+                stack.getHoverName(), Integer.toString(stack.getCount()));
     }
 
     private void drawEmptyModulePlus(GuiGraphics graphics) {
@@ -678,6 +890,12 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (view == View.DIAGNOSTICS && scrollY != 0
+                && mouseY < topPos + TileEntityIntegratedOreProcessor.PLAYER_INVENTORY_TOP) {
+            int maxScroll = Math.max(0, diagnosticsLines.size() - DIAGNOSTICS_VISIBLE_LINES);
+            diagnosticsScroll = Mth.clamp(diagnosticsScroll + (scrollY < 0 ? 1 : -1), 0, maxScroll);
+            return true;
+        }
         if (scrollY != 0 && (isMouseOverOutputBuffer(mouseX, mouseY)
                 || isMouseOverOutputScrollbar(mouseX, mouseY))) {
             scrollOutputBuffer(scrollY < 0 ? 1 : -1);
@@ -711,7 +929,8 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
 
     @Override
     public boolean isOutputBufferRowVisible(int row) {
-        return row >= outputScrollRow
+        return (view == View.PRODUCTS || view == View.MACHINES)
+                && row >= outputScrollRow
                 && row < outputScrollRow + TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_VISIBLE_ROWS;
     }
 

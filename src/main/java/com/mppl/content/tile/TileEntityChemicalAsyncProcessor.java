@@ -8,6 +8,7 @@ import com.mppl.recipe.async.AsyncPlanCache;
 import com.mppl.recipe.async.AsyncProcessingConstants;
 import com.mppl.recipe.async.AsyncStep;
 import com.mppl.recipe.async.AsyncVariant;
+import com.mppl.recipe.async.ChemicalAsyncTickBudget;
 import com.mppl.recipe.async.ChemicalLeafGroup;
 import mekanism.api.Action;
 import mekanism.api.AutomationType;
@@ -88,10 +89,11 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
     private static final String NBT_BATCH_COPIES = "AsyncBatchCopies";
     /**
      * 与 MekMM 大型化学灌注器在 useless_mod 环境中 16 次速度升级的倍率一致：
-     * 4 × 16 × 2^16 = 4194304。它同时作为操作速度、单 tick 操作数与批量份数上限。
+     * 4 × 16 × 2^16 = 4194304。它仍作为单个 worker 的操作速度上限与批量份数上限；
+     * 单 tick 实际完成的操作数改由配置预算控制（chemicalAsyncMaxOperationsPerTick /
+     * chemicalAsyncServerMaxOperationsPerTick）。
      */
     protected static final int MAX_SPEED_FACTOR = 4_194_304;
-    private static final int MAX_OPERATIONS_PER_WORKER_TICK = MAX_SPEED_FACTOR;
     private static final int MAX_BATCH_COPIES = MAX_SPEED_FACTOR;
 
     private IChemicalTank[] inputTanks;
@@ -116,6 +118,8 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
     private long targetReserved;
     /** 当前作业合并的基准批次数；客户端通过容器同步用于进程面板显示。 */
     private long batchCopies = 1L;
+    /** 上一 tick 实际抽取的能量，供能量页签显示。 */
+    private long clientEnergyUsed;
     /** 最近一次启动的作业实际批数；用于自检记录（作业结束后仍保留）。 */
     private long lastBatchCopies = 1L;
 
@@ -127,6 +131,16 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
     private int[] syncedWorkerState;
     private int[] syncedWorkerProgress;
     private Chemical[] syncedWorkerOutput;
+    /** 本 tick 是否因单机预算被限流（仅服务端计算）。 */
+    private boolean throttledByMachineBudget;
+    /** 本 tick 是否因服务器总预算被限流（仅服务端计算）。 */
+    private boolean throttledByServerBudget;
+    /** 客户端同步的限流标志：bit0 单机预算，bit1 服务器预算。 */
+    private int syncedThrottleFlags;
+    /** 预算不足以让每个活跃 worker 都完成至少一次时，轮转领取预算的起点。 */
+    private int workerRotation;
+    /** 热路径复用的单 worker 预算盒，避免每个 tick 为每个 worker 分配 int[1]。 */
+    private final int[] workerBudgetScratch = new int[1];
 
     public TileEntityChemicalAsyncProcessor(BlockPos pos, BlockState state) {
         this(state.getBlock(), pos, state);
@@ -378,6 +392,7 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         Arrays.fill(workerProgress, 0.0);
         Arrays.fill(intermediateReserved, 0L);
         targetReserved = 0L;
+        clearThrottleFlags();
     }
 
     private boolean pruneMismatchedTanks(AsyncVariant variant) {
@@ -535,7 +550,10 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
             resetActiveJob();
             return false;
         }
-        rebuildReservations(plan);
+        throttledByMachineBudget = false;
+        throttledByServerBudget = false;
+        clientEnergyUsed = 0L;
+        rebuildReservations(plan, variant);
 
         int activeAtStart = 0;
         for (int worker = 0; worker < WORKER_COUNT; worker++) {
@@ -557,32 +575,66 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         }
         if (need > 0) {
             energyContainer.extract(need, Action.EXECUTE, AutomationType.INTERNAL);
+            clientEnergyUsed = need;
         }
 
         boolean changed = false;
         double speed = operationSpeed();
+        int requestedBudget = MPPLConfig.chemicalAsyncMaxOperationsPerTick();
+        int grantedBudget = ChemicalAsyncTickBudget.grant(level.getServer(), requestedBudget);
+        int usedBudget = 0;
+        // 预算按“本 tick 开始活跃的 worker”公平切分；轮转起点保证预算很小时也不会让固定
+        // worker 永远拿不到操作，从而避免在途操作一直无法完成。
+        int baseShare = activeAtStart > 0 ? grantedBudget / activeAtStart : 0;
+        int remainder = activeAtStart > 0 ? grantedBudget % activeAtStart : 0;
+        int extraLeft = remainder;
         // 已经在运行的进程在本 tick 内推进；刚在本 tick 结束空闲的进程可以在同一 tick 再领取一次
-        // （利用剩余进度），但不额外收取本 tick 的能量。
-        for (int worker = 0; worker < WORKER_COUNT; worker++) {
+        // （利用剩余进度），但不额外收取本 tick 的能量。所有 worker 共享本 tick 的预算。
+        for (int i = 0; i < WORKER_COUNT; i++) {
+            int worker = (workerRotation + i) % WORKER_COUNT;
             if (workerNodes[worker] >= 0) {
-                if (advanceWorker(worker, plan, speed)) {
+                int cap = baseShare + (extraLeft > 0 ? 1 : 0);
+                if (extraLeft > 0) {
+                    extraLeft--;
+                }
+                workerBudgetScratch[0] = cap;
+                int nodeBefore = workerNodes[worker];
+                double progressBefore = workerProgress[worker];
+                int operations = advanceWorker(worker, plan, speed, workerBudgetScratch, variant);
+                usedBudget += cap - workerBudgetScratch[0];
+                if (operations > 0 || nodeBefore != workerNodes[worker]
+                        || Double.compare(progressBefore, workerProgress[worker]) != 0) {
                     changed = true;
                 }
             }
         }
+        workerRotation = (workerRotation + 1) % WORKER_COUNT;
         // 本 tick 开始时或推进后空闲的进程领取操作；它们在下一个 tick 才收费/推进，避免给
         // 尚未真正运行的进程收费，同时保持“每个活跃进程每 tick 一份能量”的语义。
-        for (int worker = 0; worker < WORKER_COUNT; worker++) {
-            if (workerNodes[worker] < 0) {
-                workerProgress[worker] = 0.0;
-                if (tryStartOperation(worker, variant, plan)) {
-                    changed = true;
+        // 服务器/单机预算为 0 时不再预先开新操作，避免只扣输入却没有预算推进。
+        if (grantedBudget > 0) {
+            for (int worker = 0; worker < WORKER_COUNT; worker++) {
+                if (workerNodes[worker] < 0) {
+                    workerProgress[worker] = 0.0;
+                    if (tryStartOperation(worker, variant, plan)) {
+                        changed = true;
+                    }
                 }
             }
         }
+        boolean jobCompleted = false;
         if (isJobComplete(plan)) {
             completeJob(plan);
             changed = true;
+            jobCompleted = true;
+        }
+        int unusedBudget = Math.max(0, grantedBudget - usedBudget);
+        if (unusedBudget > 0) {
+            ChemicalAsyncTickBudget.refund(level.getServer(), unusedBudget);
+        }
+        if (!jobCompleted) {
+            throttledByMachineBudget = grantedBudget == requestedBudget && usedBudget >= grantedBudget;
+            throttledByServerBudget = grantedBudget < requestedBudget;
         }
         if (changed) {
             setChanged();
@@ -590,7 +642,7 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         return changed;
     }
 
-    private void rebuildReservations(AsyncPlan plan) {
+    private void rebuildReservations(AsyncPlan plan, AsyncVariant variant) {
         Arrays.fill(intermediateReserved, 0L);
         targetReserved = 0L;
         for (int worker = 0; worker < WORKER_COUNT; worker++) {
@@ -602,7 +654,7 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
             if (step.output() == plan.target()) {
                 targetReserved += step.outputAmount();
             } else {
-                int index = intermediateIndexOf(step.output());
+                int index = intermediateIndexOf(variant, step.output());
                 if (index >= 0 && index < intermediateReserved.length) {
                     intermediateReserved[index] += step.outputAmount();
                 }
@@ -633,25 +685,40 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         return Math.min(MAX_SPEED_FACTOR, speed) / baseTicks;
     }
 
-    private boolean advanceWorker(int worker, AsyncPlan plan, double speed) {
+    /**
+     * P2 热路径收口（保守版）：本方法在同一次 tick 内复用传入的 variant 和预算盒，
+     * 避免每个操作/每个 worker 重新查询选中变体和分配临时数组；批次合并会改变
+     * 下游优先调度顺序与中间体 reservation 时机，因此未在这一轮做不安全的批量合并。
+     */
+    private int advanceWorker(int worker, AsyncPlan plan, double speed, int[] budget,
+                             AsyncVariant variant) {
         double progress = workerProgress[worker] + speed;
-        int guard = 0;
-        while (workerNodes[worker] >= 0 && guard++ < MAX_OPERATIONS_PER_WORKER_TICK) {
+        int completed = 0;
+        while (workerNodes[worker] >= 0) {
             if (progress < 1.0) {
                 workerProgress[worker] = progress;
-                return guard > 0;
+                return completed;
             }
-            completeOperation(worker, plan);
+            if (budget[0] <= 0) {
+                // 预算耗尽时丢弃超出的速度进度，避免之后提高预算/恢复令牌时一次性释放海量操作。
+                workerProgress[worker] = Math.min(progress, 0.999999);
+                return completed;
+            }
+            completeOperation(worker, plan, variant);
+            budget[0]--;
+            completed++;
             progress -= 1.0;
             if (workerNodes[worker] < 0) {
-                if (!tryStartOperation(worker, getSelectedVariant(), plan)) {
+                if (!tryStartOperation(worker, variant, plan)) {
                     workerProgress[worker] = 0.0;
-                    return true;
+                    return completed;
                 }
             }
         }
-        workerProgress[worker] = Math.min(guard >= MAX_OPERATIONS_PER_WORKER_TICK ? 0.999999 : progress, 0.999999);
-        return true;
+        if (workerNodes[worker] >= 0) {
+            workerProgress[worker] = Math.min(progress, 0.999999);
+        }
+        return completed;
     }
 
     private boolean tryStartOperation(int worker, AsyncVariant variant, AsyncPlan plan) {
@@ -745,7 +812,7 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         return true;
     }
 
-    private void completeOperation(int worker, AsyncPlan plan) {
+    private void completeOperation(int worker, AsyncPlan plan, AsyncVariant variant) {
         int nodeIndex = workerNodes[worker];
         if (nodeIndex < 0 || nodeIndex >= plan.steps().size()) {
             workerNodes[worker] = -1;
@@ -762,7 +829,7 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
                 MPPLMod.LOGGER.warn("[mppl] async target output insertion failed: remainder={}", remainder);
             }
         } else {
-            int index = intermediateIndexOf(step.output());
+            int index = intermediateIndexOf(variant, step.output());
             if (index >= 0) {
                 ChemicalStack remainder = intermediateTanks[index].insert(
                         new ChemicalStack(step.output(), step.outputAmount()),
@@ -806,7 +873,13 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         Arrays.fill(workerProgress, 0.0);
         Arrays.fill(intermediateReserved, 0L);
         targetReserved = 0L;
+        clearThrottleFlags();
         setChanged();
+    }
+
+    private void clearThrottleFlags() {
+        throttledByMachineBudget = false;
+        throttledByServerBudget = false;
     }
 
     private IChemicalTank inputTankFor(AsyncVariant variant, Chemical chemical) {
@@ -834,12 +907,11 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
     }
 
     private int intermediateIndexOf(Chemical chemical) {
-        AsyncVariant variant = getSelectedVariant();
-        if (variant == null) {
-            int index = -1;
-            return index;
-        }
-        return variant.intermediateChemicals().indexOf(chemical);
+        return intermediateIndexOf(getSelectedVariant(), chemical);
+    }
+
+    private int intermediateIndexOf(AsyncVariant variant, Chemical chemical) {
+        return variant == null ? -1 : variant.intermediateChemicals().indexOf(chemical);
     }
 
     /**
@@ -943,6 +1015,10 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
     }
 
     /** 当前作业合并的基准批次数（无作业时为 1）。 */
+    public long getEnergyUsed() {
+        return clientEnergyUsed;
+    }
+
     public long getBatchCopies() {
         return batchCopies;
     }
@@ -954,6 +1030,39 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
 
     public void applySyncedBatchCopies(long copies) {
         this.batchCopies = Math.max(1L, copies);
+    }
+
+    /** 本 tick 是否被单机操作预算限流。 */
+    public boolean isThrottledByMachineBudget() {
+        if (level != null && level.isClientSide) {
+            return (syncedThrottleFlags & 1) != 0;
+        }
+        return throttledByMachineBudget;
+    }
+
+    /** 本 tick 是否被服务器总预算限流。 */
+    public boolean isThrottledByServerBudget() {
+        if (level != null && level.isClientSide) {
+            return (syncedThrottleFlags & 2) != 0;
+        }
+        return throttledByServerBudget;
+    }
+
+    /** 是否处于任一限流状态。 */
+    public boolean isThrottled() {
+        return isThrottledByMachineBudget() || isThrottledByServerBudget();
+    }
+
+    private int getThrottleFlagsForSync() {
+        if (level != null && level.isClientSide) {
+            return syncedThrottleFlags;
+        }
+        return (throttledByMachineBudget ? 1 : 0) | (throttledByServerBudget ? 2 : 0);
+    }
+
+    /** 由容器同步调用。 */
+    public void applySyncedThrottleFlags(int flags) {
+        syncedThrottleFlags = flags & 3;
     }
 
     public Chemical getTargetChemical() {
@@ -1100,6 +1209,8 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         container.track(SyncableChemicalStack.create(this::getTargetStack, this::applySyncedTarget));
         container.track(SyncableInt.create(this::getSelectedVariantIndexForSync, this::applySyncedVariantIndex));
         container.track(SyncableLong.create(this::getBatchCopies, this::applySyncedBatchCopies));
+        container.track(SyncableLong.create(this::getEnergyUsed, value -> clientEnergyUsed = value));
+        container.track(SyncableInt.create(this::getThrottleFlagsForSync, this::applySyncedThrottleFlags));
         for (int i = 0; i < intermediateTanks.length; i++) {
             final int index = i;
             container.track(SyncableChemicalStack.create(() -> getIntermediateStack(index),

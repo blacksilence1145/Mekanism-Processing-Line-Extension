@@ -5,6 +5,9 @@
   "mixins": [
     "RecipeManagerMixin"
   ],
+  "client": [
+    "VirtualSlotContainerScreenMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

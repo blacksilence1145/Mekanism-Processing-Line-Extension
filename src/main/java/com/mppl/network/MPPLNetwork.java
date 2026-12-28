@@ -1,13 +1,16 @@
 package com.mppl.network;
 
 import com.mppl.MPPLMod;
+import com.mppl.content.tile.TileEntityIntegratedOreProcessor;
 import com.mppl.content.tile.TileEntityLeachingFactory;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -34,6 +37,10 @@ public final class MPPLNetwork {
                 MPPLNetwork::handleToggleSorting);
         registrar.playToServer(SetAsyncTargetPayload.TYPE, SetAsyncTargetPayload.STREAM_CODEC,
                 MPPLNetwork::handleSetAsyncTarget);
+        registrar.playToServer(IntegratedDiagnosticsRequestPayload.TYPE,
+                IntegratedDiagnosticsRequestPayload.STREAM_CODEC, MPPLNetwork::handleDiagnosticsRequest);
+        registrar.playToClient(IntegratedDiagnosticsPayload.TYPE,
+                IntegratedDiagnosticsPayload.STREAM_CODEC, MPPLNetwork::handleDiagnosticsResponse);
     }
 
     private static void handleToggleSorting(ToggleSortingPayload payload, IPayloadContext context) {
@@ -76,6 +83,39 @@ public final class MPPLNetwork {
             machine.setVariant(variantId);
             // 目标选择界面关闭后重新打开机器界面；即使目标未改变（例如运行中锁定）也回到机器。
             machine.openGui(player);
+        });
+    }
+
+    private static void handleDiagnosticsRequest(IntegratedDiagnosticsRequestPayload payload,
+                                                  IPayloadContext context) {
+        context.enqueueWork(() -> {
+            Player player = context.player();
+            if (!(player instanceof ServerPlayer serverPlayer)
+                    || !(player.level() instanceof ServerLevel level)) {
+                return;
+            }
+            if (player.distanceToSqr(Vec3.atCenterOf(payload.pos())) > MAX_DISTANCE_SQR) {
+                return;
+            }
+            BlockEntity tile = level.getBlockEntity(payload.pos());
+            if (tile instanceof TileEntityIntegratedOreProcessor machine) {
+                PacketDistributor.sendToPlayer(serverPlayer,
+                        new IntegratedDiagnosticsPayload(payload.pos(), machine.buildDiagnosticsLines()));
+            }
+        });
+    }
+
+    private static void handleDiagnosticsResponse(IntegratedDiagnosticsPayload payload,
+                                                   IPayloadContext context) {
+        context.enqueueWork(() -> {
+            try {
+                Class.forName("com.mppl.client.IntegratedDiagnosticsClient")
+                        .getMethod("apply", IntegratedDiagnosticsPayload.class)
+                        .invoke(null, payload);
+            } catch (ReflectiveOperationException | LinkageError ignored) {
+                // Dedicated server never receives this clientbound payload; keep the common class free
+                // of a hard client-class reference.
+            }
         });
     }
 }

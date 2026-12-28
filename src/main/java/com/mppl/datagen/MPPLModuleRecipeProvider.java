@@ -22,13 +22,16 @@ import java.util.concurrent.CompletableFuture;
 /**
  * 处理模块配方数据生成。
  *
- * <p>模块配方 a：对应工厂/单机置于中心，上下 {@code #c:glass_blocks}，左右为当前等级合金
- * （单机用 {@code #c:ingots/osmium}）。反质子 4 条按单独给定的链式配方生成。
- * 模块配方 b：沿用本模组工厂升级配方的等级材料表与图案，只把机器输入替换为模块；
- * EME 四条使用 {@code ACT/PXQ/TCA} 的两台模块二合一链路。</p>
- *
- * <p>所有配方都是 {@code minecraft:crafting_shaped}，不参与 NBT 合成；外部来源的配方按
- * 引用到的模组自动加 {@code neoforge:mod_loaded} 条件。</p>
+ * <p>2026-12-28 起只有 31 个模块、48 条模块配方：</p>
+ * <ul>
+ *   <li>9 个原型模块：沿用原单机模块 A 配方（中心为对应单机）；</li>
+ *   <li>4 个反质子合成模块：沿用原链式配方；</li>
+ *   <li>1 条转化：9 个原型模块无序合成 9 个通用单机模块；</li>
+ *   <li>17 条一般升级线：照抄旧工厂升级配方 B，将上一级阶段模块换成通用模块；EME 四条保持
+ *       MEKE/EM 双前驱；</li>
+ *   <li>17 条安装器升级线：上一级通用模块 + 目标等级安装器，全部 shapeless；EME 安装器线
+ *       起点为 ULTIMATE → ABSOLUTE_OVERCLOCKED。</li>
+ * </ul>
  */
 public final class MPPLModuleRecipeProvider implements DataProvider {
 
@@ -45,44 +48,50 @@ public final class MPPLModuleRecipeProvider implements DataProvider {
         PackOutput.PathProvider recipePath = output.createPathProvider(
                 PackOutput.Target.DATA_PACK, "recipe");
         List<CompletableFuture<?>> futures = new ArrayList<>();
-        int recipesA = 0;
-        int recipesB = 0;
+        int prototypes = 0;
+        int antiprotons = 0;
+        int conversions = 0;
+        int general = 0;
+        int installer = 0;
 
         for (IntegratedModuleStage stage : IntegratedModuleStage.values()) {
             if (stage == IntegratedModuleStage.ANTIPROTON_SYNTHESIS) {
                 continue;
             }
-            IntegratedModuleSpec single = IntegratedModules.forStage(stage.number()).stream()
+            IntegratedModuleSpec prototype = IntegratedModules.forStage(stage.number()).stream()
                     .filter(spec -> spec.kind() == IntegratedModuleKind.SINGLE)
                     .findFirst()
-                    .orElseThrow(() -> new IllegalStateException("Missing single module for " + stage));
-            futures.add(write(cache, recipePath, "module/a/" + single.id(),
-                    moduleASingle(stage)));
-            recipesA++;
-
-            for (IntegratedModuleTier tier : IntegratedModuleTier.values()) {
-                IntegratedModuleSpec module = IntegratedModules.byId(moduleId(stage, tier));
-                if (module == null) {
-                    throw new IllegalStateException("Missing factory module " + stage + "/" + tier);
-                }
-                futures.add(write(cache, recipePath, "module/a/" + module.id(),
-                        moduleAFactory(stage, tier)));
-                futures.add(write(cache, recipePath, "module/b/" + module.id(),
-                        moduleB(stage, tier)));
-                recipesA++;
-                recipesB++;
-            }
+                    .orElseThrow(() -> new IllegalStateException("Missing prototype module for " + stage));
+            futures.add(write(cache, recipePath, "module/a/" + prototype.id(),
+                    moduleAPrototype(stage, prototype)));
+            prototypes++;
         }
-
         for (int level = 1; level <= 4; level++) {
             futures.add(write(cache, recipePath, "module/a/antiproton_synthesis_module_" + level,
                     moduleAAntiproton(level)));
-            recipesA++;
+            antiprotons++;
         }
 
-        if (recipesA != 166 || recipesB != 153) {
-            throw new IllegalStateException("Unexpected module recipe counts: a=" + recipesA
-                    + " b=" + recipesB);
+        futures.add(write(cache, recipePath, "module/universal/convert", universalConversionRecipe()));
+        conversions++;
+
+        for (IntegratedModuleTier tier : IntegratedModuleTier.values()) {
+            String targetId = IntegratedModules.universalModuleId(tier);
+            if (IntegratedModules.byId(targetId) == null) {
+                throw new IllegalStateException("Missing universal module spec " + targetId);
+            }
+            futures.add(write(cache, recipePath, "module/universal/general/" + targetId,
+                    generalUpgradeRecipe(tier, targetId)));
+            general++;
+            futures.add(write(cache, recipePath, "module/universal/installer/" + targetId,
+                    installerUpgradeRecipe(tier, targetId)));
+            installer++;
+        }
+
+        if (prototypes != 9 || antiprotons != 4 || conversions != 1 || general != 17 || installer != 17) {
+            throw new IllegalStateException("Unexpected module recipe counts: prototypes=" + prototypes
+                    + " antiprotons=" + antiprotons + " conversions=" + conversions
+                    + " general=" + general + " installer=" + installer);
         }
         return CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new));
     }
@@ -93,111 +102,165 @@ public final class MPPLModuleRecipeProvider implements DataProvider {
                 path.json(ResourceLocation.fromNamespaceAndPath(MODID, id)));
     }
 
-    private static String moduleId(IntegratedModuleStage stage, IntegratedModuleTier tier) {
-        return tier.id() + "_" + stage.id() + "_module";
-    }
-
-    private static String singleModuleId(IntegratedModuleStage stage) {
-        return IntegratedModules.forStage(stage.number()).stream()
-                .filter(spec -> spec.kind() == IntegratedModuleKind.SINGLE)
-                .map(IntegratedModuleSpec::id)
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("Missing single module for " + stage));
-    }
-
-    private static JsonObject moduleASingle(IntegratedModuleStage stage) {
-        String module = singleModuleId(stage);
+    private static JsonObject moduleAPrototype(IntegratedModuleStage stage, IntegratedModuleSpec prototype) {
         Map<String, JsonObject> key = new LinkedHashMap<>();
         key.put("G", tag("c:glass_blocks"));
         key.put("A", tag("c:ingots/osmium"));
         key.put("F", item(singleMachine(stage)));
-        return shaped(List.of(" G ", "AFA", " G "), key, module);
+        return shaped(List.of(" G ", "AFA", " G "), key, prototype.id());
     }
 
-    private static JsonObject moduleAFactory(IntegratedModuleStage stage, IntegratedModuleTier tier) {
-        TierData data = tierData(tier);
-        Map<String, JsonObject> key = new LinkedHashMap<>();
-        key.put("G", tag("c:glass_blocks"));
-        String pattern;
-        if (tier.family() == IntegratedModuleTier.Family.EME) {
-            key.put("L", tag(data.alloy()));
-            key.put("R", tag(data.emAlloy()));
-            key.put("F", item(factoryItem(stage, tier)));
-            pattern = "LFR";
-        } else {
-            key.put("A", tag(data.alloy()));
-            key.put("F", item(factoryItem(stage, tier)));
-            pattern = "AFA";
+    private static JsonObject universalConversionRecipe() {
+        List<JsonObject> ingredients = new ArrayList<>();
+        for (IntegratedModuleStage stage : IntegratedModuleStage.values()) {
+            if (stage == IntegratedModuleStage.ANTIPROTON_SYNTHESIS) {
+                continue;
+            }
+            IntegratedModuleSpec prototype = IntegratedModules.forStage(stage.number()).stream()
+                    .filter(spec -> spec.kind() == IntegratedModuleKind.SINGLE)
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalStateException("Missing prototype module for " + stage));
+            ingredients.add(item(MODID + ":" + prototype.id()));
         }
-        JsonObject json = shaped(List.of(" G ", pattern, " G "), key, moduleId(stage, tier));
-        addConditions(json, tier);
-        return json;
+        if (ingredients.size() != 9) {
+            throw new IllegalStateException("Expected 9 prototype modules, got " + ingredients.size());
+        }
+        return shapeless(ingredients, 9, IntegratedModules.UNIVERSAL_SINGLE_ID);
     }
 
-    private static JsonObject moduleB(IntegratedModuleStage stage, IntegratedModuleTier tier) {
+    private static JsonObject generalUpgradeRecipe(IntegratedModuleTier tier, String targetId) {
         TierData data = tierData(tier);
-        String module = moduleId(stage, tier);
-        String p = previousModule(stage, tier);
         Map<String, JsonObject> key = new LinkedHashMap<>();
-        key.put("A", tag(data.alloy()));
-        key.put("C", tag(data.circuit()));
         List<String> pattern;
         if (tier.family() == IntegratedModuleTier.Family.EME) {
+            key.put("A", tag(data.alloy()));
+            key.put("C", tag(data.circuit()));
             key.put("T", tag(data.emAlloy()));
             key.put("X", item(data.casing()));
-            key.put("P", item(MODID + ":" + p));
-            key.put("Q", item(MODID + ":" + previousModule(stage, tier, false)));
+            key.put("P", item(emeMekePredecessorId(tier)));
+            key.put("Q", item(emeEmPredecessorId(tier)));
             pattern = List.of("ACT", "PXQ", "TCA");
-        } else if ("infinite".equals(tier.id())) {
+        } else if (tier == IntegratedModuleTier.INFINITE) {
+            key.put("A", tag(data.alloy()));
+            key.put("C", tag(data.circuit()));
             key.put("I", tag(data.item()));
             key.put("J", tag(data.extraItem()));
-            key.put("P", item(MODID + ":" + p));
+            key.put("P", item(generalPredecessorId(tier)));
             pattern = List.of("ACA", "IPJ", "ACA");
         } else {
+            key.put("A", tag(data.alloy()));
+            key.put("C", tag(data.circuit()));
             key.put("I", tag(data.item()));
-            key.put("P", item(MODID + ":" + p));
+            key.put("P", item(generalPredecessorId(tier)));
             pattern = List.of("ACA", "IPI", "ACA");
         }
-        JsonObject json = shaped(pattern, key, module);
+        JsonObject json = shaped(pattern, key, targetId);
         addConditions(json, tier);
         return json;
     }
 
-    /** 按本模组工厂升级配方的同一条线取上一级模块。 */
-    private static String previousModule(IntegratedModuleStage stage, IntegratedModuleTier tier) {
+    private static JsonObject installerUpgradeRecipe(IntegratedModuleTier tier, String targetId) {
+        List<JsonObject> ingredients = List.of(
+                item(installerPredecessorId(tier)),
+                item(installerItemId(tier)));
+        JsonObject json = shapeless(ingredients, 1, targetId);
+        addConditions(json, tier);
+        return json;
+    }
+
+    private static String universalSingleItemId() {
+        return MODID + ":" + IntegratedModules.UNIVERSAL_SINGLE_ID;
+    }
+
+    private static String universalItemId(IntegratedModuleTier tier) {
+        return MODID + ":" + IntegratedModules.universalModuleId(tier);
+    }
+
+    /** 一般升级线的上一级模块：基础四级和 EM/MEKE 线；EME 用双前驱辅助方法。 */
+    private static String generalPredecessorId(IntegratedModuleTier tier) {
         return switch (tier) {
-            case BASIC -> singleModuleId(stage);
-            case ADVANCED -> moduleId(stage, IntegratedModuleTier.BASIC);
-            case ELITE -> moduleId(stage, IntegratedModuleTier.ADVANCED);
-            case ULTIMATE -> moduleId(stage, IntegratedModuleTier.ELITE);
-            case OVERCLOCKED -> moduleId(stage, IntegratedModuleTier.ULTIMATE);
-            case QUANTUM -> moduleId(stage, IntegratedModuleTier.OVERCLOCKED);
-            case DENSE -> moduleId(stage, IntegratedModuleTier.QUANTUM);
-            case MULTIVERSAL -> moduleId(stage, IntegratedModuleTier.DENSE);
-            case CREATIVE -> moduleId(stage, IntegratedModuleTier.MULTIVERSAL);
-            case ABSOLUTE -> moduleId(stage, IntegratedModuleTier.ULTIMATE);
-            case SUPREME -> moduleId(stage, IntegratedModuleTier.ABSOLUTE);
-            case COSMIC -> moduleId(stage, IntegratedModuleTier.SUPREME);
-            case INFINITE -> moduleId(stage, IntegratedModuleTier.COSMIC);
-            case ABSOLUTE_OVERCLOCKED -> moduleId(stage, IntegratedModuleTier.ABSOLUTE);
-            case SUPREME_QUANTUM -> moduleId(stage, IntegratedModuleTier.SUPREME);
-            case COSMIC_DENSE -> moduleId(stage, IntegratedModuleTier.COSMIC);
-            case INFINITE_MULTIVERSAL -> moduleId(stage, IntegratedModuleTier.INFINITE);
+            case BASIC -> universalSingleItemId();
+            case ADVANCED -> universalItemId(IntegratedModuleTier.BASIC);
+            case ELITE -> universalItemId(IntegratedModuleTier.ADVANCED);
+            case ULTIMATE -> universalItemId(IntegratedModuleTier.ELITE);
+            case OVERCLOCKED -> universalItemId(IntegratedModuleTier.ULTIMATE);
+            case QUANTUM -> universalItemId(IntegratedModuleTier.OVERCLOCKED);
+            case DENSE -> universalItemId(IntegratedModuleTier.QUANTUM);
+            case MULTIVERSAL -> universalItemId(IntegratedModuleTier.DENSE);
+            case CREATIVE -> universalItemId(IntegratedModuleTier.MULTIVERSAL);
+            case ABSOLUTE -> universalItemId(IntegratedModuleTier.ULTIMATE);
+            case SUPREME -> universalItemId(IntegratedModuleTier.ABSOLUTE);
+            case COSMIC -> universalItemId(IntegratedModuleTier.SUPREME);
+            case INFINITE -> universalItemId(IntegratedModuleTier.COSMIC);
+            case ABSOLUTE_OVERCLOCKED, SUPREME_QUANTUM, COSMIC_DENSE, INFINITE_MULTIVERSAL ->
+                    throw new IllegalArgumentException("EME tiers use their two predecessors: " + tier);
         };
     }
 
-    /** EME 的 Q 输入：EM 线的平行等级模块；非 EME 不使用。 */
-    private static String previousModule(IntegratedModuleStage stage, IntegratedModuleTier tier,
-                                         boolean mekeSide) {
-        if (mekeSide) {
-            return previousModule(stage, tier);
-        }
+    /** EME 一般线 P 位：MEKE 侧平行等级通用模块。 */
+    private static String emeMekePredecessorId(IntegratedModuleTier tier) {
         return switch (tier) {
-            case ABSOLUTE_OVERCLOCKED -> moduleId(stage, IntegratedModuleTier.OVERCLOCKED);
-            case SUPREME_QUANTUM -> moduleId(stage, IntegratedModuleTier.QUANTUM);
-            case COSMIC_DENSE -> moduleId(stage, IntegratedModuleTier.DENSE);
-            case INFINITE_MULTIVERSAL -> moduleId(stage, IntegratedModuleTier.MULTIVERSAL);
+            case ABSOLUTE_OVERCLOCKED -> universalItemId(IntegratedModuleTier.ABSOLUTE);
+            case SUPREME_QUANTUM -> universalItemId(IntegratedModuleTier.SUPREME);
+            case COSMIC_DENSE -> universalItemId(IntegratedModuleTier.COSMIC);
+            case INFINITE_MULTIVERSAL -> universalItemId(IntegratedModuleTier.INFINITE);
             default -> throw new IllegalArgumentException("Not an EME tier: " + tier);
+        };
+    }
+
+    /** EME 一般线 Q 位：EM 侧平行等级通用模块。 */
+    private static String emeEmPredecessorId(IntegratedModuleTier tier) {
+        return switch (tier) {
+            case ABSOLUTE_OVERCLOCKED -> universalItemId(IntegratedModuleTier.OVERCLOCKED);
+            case SUPREME_QUANTUM -> universalItemId(IntegratedModuleTier.QUANTUM);
+            case COSMIC_DENSE -> universalItemId(IntegratedModuleTier.DENSE);
+            case INFINITE_MULTIVERSAL -> universalItemId(IntegratedModuleTier.MULTIVERSAL);
+            default -> throw new IllegalArgumentException("Not an EME tier: " + tier);
+        };
+    }
+
+    /** 安装器线上一级通用模块。EME 安装器线根为 ULTIMATE → ABSOLUTE_OVERCLOCKED。 */
+    private static String installerPredecessorId(IntegratedModuleTier tier) {
+        return switch (tier) {
+            case BASIC -> universalSingleItemId();
+            case ADVANCED -> universalItemId(IntegratedModuleTier.BASIC);
+            case ELITE -> universalItemId(IntegratedModuleTier.ADVANCED);
+            case ULTIMATE -> universalItemId(IntegratedModuleTier.ELITE);
+            case OVERCLOCKED -> universalItemId(IntegratedModuleTier.ULTIMATE);
+            case QUANTUM -> universalItemId(IntegratedModuleTier.OVERCLOCKED);
+            case DENSE -> universalItemId(IntegratedModuleTier.QUANTUM);
+            case MULTIVERSAL -> universalItemId(IntegratedModuleTier.DENSE);
+            case CREATIVE -> universalItemId(IntegratedModuleTier.MULTIVERSAL);
+            case ABSOLUTE -> universalItemId(IntegratedModuleTier.ULTIMATE);
+            case SUPREME -> universalItemId(IntegratedModuleTier.ABSOLUTE);
+            case COSMIC -> universalItemId(IntegratedModuleTier.SUPREME);
+            case INFINITE -> universalItemId(IntegratedModuleTier.COSMIC);
+            case ABSOLUTE_OVERCLOCKED -> universalItemId(IntegratedModuleTier.ULTIMATE);
+            case SUPREME_QUANTUM -> universalItemId(IntegratedModuleTier.ABSOLUTE_OVERCLOCKED);
+            case COSMIC_DENSE -> universalItemId(IntegratedModuleTier.SUPREME_QUANTUM);
+            case INFINITE_MULTIVERSAL -> universalItemId(IntegratedModuleTier.COSMIC_DENSE);
+        };
+    }
+
+    private static String installerItemId(IntegratedModuleTier tier) {
+        return switch (tier) {
+            case BASIC -> "mekanism:basic_tier_installer";
+            case ADVANCED -> "mekanism:advanced_tier_installer";
+            case ELITE -> "mekanism:elite_tier_installer";
+            case ULTIMATE -> "mekanism:ultimate_tier_installer";
+            case OVERCLOCKED -> "evolvedmekanism:overclocked_tier_installer";
+            case QUANTUM -> "evolvedmekanism:quantum_tier_installer";
+            case DENSE -> "evolvedmekanism:dense_tier_installer";
+            case MULTIVERSAL -> "evolvedmekanism:multiversal_tier_installer";
+            case CREATIVE -> "evolvedmekanism:creative_tier_installer";
+            case ABSOLUTE -> "mekanism_extras:absolute_tier_installer";
+            case SUPREME -> "mekanism_extras:supreme_tier_installer";
+            case COSMIC -> "mekanism_extras:cosmic_tier_installer";
+            case INFINITE -> "mekanism_extras:infinite_tier_installer";
+            case ABSOLUTE_OVERCLOCKED -> "emextras:absolute_overclocked_tier_installer";
+            case SUPREME_QUANTUM -> "emextras:supreme_quantum_tier_installer";
+            case COSMIC_DENSE -> "emextras:cosmic_dense_tier_installer";
+            case INFINITE_MULTIVERSAL -> "emextras:infinite_multiversal_tier_installer";
         };
     }
 
@@ -239,29 +302,6 @@ public final class MPPLModuleRecipeProvider implements DataProvider {
             case PURIFYING -> "mekanism:purification_chamber";
             case CRUSHING -> "mekanism:crusher";
             default -> throw new IllegalArgumentException("No single machine for " + stage);
-        };
-    }
-
-    /**
-     * 主来源工厂：阶段 5-7 的基础/EM 级来自 MekMM；阶段 8-10 的基础级来自 Mekanism、
-     * EM 级来自 EvolvedMekanism；MEKE/EME 级来自各自模组；阶段 1/3/4 来自本模组。
-     */
-    private static String factoryItem(IntegratedModuleStage stage, IntegratedModuleTier tier) {
-        String id = tier.id() + "_" + stage.id() + "_factory";
-        return switch (stage) {
-            case PLASMA_IONIZING, CRACKING, LEACHING -> MODID + ":" + id;
-            case DISSOLVING, WASHING, CRYSTALLIZING -> switch (tier.family()) {
-                case BASE, EM -> "mekmm:" + id;
-                case MEKE -> "mekanism_extras:" + id;
-                case EME -> "emextras:" + id;
-            };
-            case INJECTING, PURIFYING, CRUSHING -> switch (tier.family()) {
-                case BASE -> "mekanism:" + id;
-                case EM -> "evolvedmekanism:" + id;
-                case MEKE -> "mekanism_extras:" + id;
-                case EME -> "emextras:" + id;
-            };
-            default -> throw new IllegalArgumentException("No factory for " + stage);
         };
     }
 
@@ -321,11 +361,26 @@ public final class MPPLModuleRecipeProvider implements DataProvider {
         JsonObject keyObject = new JsonObject();
         key.forEach(keyObject::add);
         json.add("key", keyObject);
+        result(json, resultId, 1);
+        return json;
+    }
+
+    private static JsonObject shapeless(List<JsonObject> ingredients, int count, String resultId) {
+        JsonObject json = new JsonObject();
+        json.addProperty("type", "minecraft:crafting_shapeless");
+        json.addProperty("category", "misc");
+        JsonArray ingredientsArray = new JsonArray();
+        ingredients.forEach(ingredientsArray::add);
+        json.add("ingredients", ingredientsArray);
+        result(json, resultId, count);
+        return json;
+    }
+
+    private static void result(JsonObject json, String resultId, int count) {
         JsonObject result = new JsonObject();
-        result.addProperty("count", 1);
+        result.addProperty("count", count);
         result.addProperty("id", MODID + ":" + resultId);
         json.add("result", result);
-        return json;
     }
 
     private static JsonObject item(String id) {

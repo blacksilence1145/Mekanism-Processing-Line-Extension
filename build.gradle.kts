@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "com.mppl"
-version = "1.0.2"
+version = "1.1.0"
 
 java {
     toolchain {
@@ -55,6 +55,7 @@ dependencies {
     compileOnly(files("libs/mekmm-1.21.1-1.4.2.jar"))
 compileOnly(files("libs/MekanismElements-1.21.1-3.0.30-NeoForge.jar"))
     compileOnly(files("libs/jei-1.21.1-neoforge-19.70.0.469.jar"))
+    compileOnly(files("libs/guideme-21.1.22.jar"))
     compileOnly(files("libs/mekenergistics-3.1.0.jar"))
     compileOnly(files("libs/MysticalAgriculture-1.21.1-8.0.30.jar"))
     // 数据生成（runData）需要这些模组在运行时可用

@@ -22,6 +22,7 @@ import mekanism.common.capabilities.holder.slot.IInventorySlotHolder;
 import mekanism.common.capabilities.holder.slot.InventorySlotHelper;
 import mekanism.common.inventory.container.MekanismContainer;
 import mekanism.common.inventory.container.sync.SyncableInt;
+import mekanism.common.inventory.container.sync.SyncableLong;
 import mekanism.common.inventory.slot.EnergyInventorySlot;
 import mekanism.common.inventory.slot.InputInventorySlot;
 import mekanism.api.RelativeSide;
@@ -51,6 +52,7 @@ public class TileEntityPlasmaIonizer extends TileEntityConfigurableMachine imple
     private InputInventorySlot itemInputSlot;
 
     private int progress;
+    private long clientEnergyUsed;
 
     public TileEntityPlasmaIonizer(BlockPos pos, BlockState state) {
         this(state.getBlock(), pos, state);
@@ -121,6 +123,7 @@ public class TileEntityPlasmaIonizer extends TileEntityConfigurableMachine imple
         if (level == null) {
             return false;
         }
+        clientEnergyUsed = 0L;
         energySlot.fillContainerOrConvert();
 
         ItemStack input = itemInputSlot.getStack();
@@ -147,6 +150,7 @@ public class TileEntityPlasmaIonizer extends TileEntityConfigurableMachine imple
             progress = 0;
             return false;
         }
+        clientEnergyUsed = usage;
 
         if (++progress >= getTicksRequired()) {
             progress = 0;
@@ -167,6 +171,7 @@ public class TileEntityPlasmaIonizer extends TileEntityConfigurableMachine imple
     public void addContainerTrackers(MekanismContainer container) {
         super.addContainerTrackers(container);
         container.track(SyncableInt.create(this::getProgress, value -> this.progress = value));
+        container.track(SyncableLong.create(this::getEnergyUsed, value -> clientEnergyUsed = value));
     }
 
     public int getProgress() {
@@ -183,6 +188,10 @@ public class TileEntityPlasmaIonizer extends TileEntityConfigurableMachine imple
 
     public IChemicalTank getOutputTank() {
         return outputTank;
+    }
+
+    public long getEnergyUsed() {
+        return clientEnergyUsed;
     }
 
     public MachineEnergyContainer<TileEntityPlasmaIonizer> getEnergyContainer() {

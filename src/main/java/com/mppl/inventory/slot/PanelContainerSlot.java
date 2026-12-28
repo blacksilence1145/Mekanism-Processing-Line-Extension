@@ -21,7 +21,9 @@ public class PanelContainerSlot extends InventoryContainerSlot {
         /** 只在产物缓存视图显示；机器视图中由同阶段的机器槽替代。 */
         PRODUCT,
         /** 只在机器视图显示；产物缓存视图中隐藏。 */
-        MACHINES
+        MACHINES,
+        /** 只在矿物订单视图显示。 */
+        ORDER
     }
 
     private final Panel panel;

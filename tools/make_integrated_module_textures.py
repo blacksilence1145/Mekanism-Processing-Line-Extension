@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the 166 integrated-machine processing-module item textures.
+"""Generate the 31 integrated-machine processing-module item textures.
 
 The two 16x16 body templates under tools/module_sources are reference upgrade
 icons supplied for this project.  The generator clears their central green
@@ -58,6 +58,15 @@ ROMAN = {
     1: "I", 2: "II", 3: "III", 4: "IV", 5: "V",
     6: "VI", 7: "VII", 8: "VIII", 9: "IX", 10: "X",
 }
+
+# 5x5 pixel "U" used by every universal module (substitutes the stage Roman numeral).
+UNIVERSAL_U = [
+    "10001",
+    "10001",
+    "10001",
+    "10001",
+    "01110",
+]
 
 # 8x8 symmetric pixel capital omega for the administrator protocol.  The glyph
 # is 8px wide so a 4px top bar can be exactly centred with 2px on each side;
@@ -181,6 +190,17 @@ def clear_central_symbol(image, kind):
                     replacement = pixel
                     break
         image.putpixel((x, y), replacement or panel)
+
+
+def draw_universal(image):
+    """Centre the 5x5 universal glyph in the same inner panel as the stage numerals."""
+    draw = ImageDraw.Draw(image)
+    x0 = 4 + (9 - len(UNIVERSAL_U[0])) // 2
+    y0 = 7
+    for row, line in enumerate(UNIVERSAL_U):
+        for col, on in enumerate(line):
+            if on == "1":
+                draw.point((x0 + col, y0 + row), fill=GREEN)
 
 
 def draw_roman(image, stage):
@@ -322,14 +342,19 @@ def animation_data(tier):
 
 
 def module_specs():
-    """Return (module id, stage, kind, factory tier tuple or None, custom level or None)."""
-    for stage, type_id, _, _ in FACTORY_STAGES:
+    """Return (module id, stage, kind, tier tuple or None, antiproton level or None).
+
+    Final 2026-12-28 layout (31 items): 1 universal single, 17 tiered universal,
+    9 prototype (former single-machine) modules, and 4 antiproton-synthesis modules.
+    Universal modules use stage 0 because they are not bound to a single stage.
+    """
+    specs = [("universal_single_module", 0, "universal", None, None)]
+    for tier in TIERS:
+        specs.append((f"{tier[0]}_universal_module", 0, "universal", tier, None))
+    for stage, _, _, _ in FACTORY_STAGES:
         specs.append((SINGLES[stage], stage, "single", None, None))
-        for tier in TIERS:
-            specs.append((f"{tier[0]}_{type_id}_module", stage, "factory", tier, None))
     for level in range(1, 5):
         specs.append((STAGE2_IDS[level], 2, "antiproton", None, level))
-    specs.sort(key=lambda spec: (spec[1], 0 if spec[2] == "single" else 1))
     return specs
 
 
@@ -340,7 +365,10 @@ def build_base(stage, kind):
     else:
         template = load(DARK_TEMPLATE)
         clear_central_symbol(template, "dark")
-    draw_roman(template, stage)
+    if kind == "universal":
+        draw_universal(template)
+    else:
+        draw_roman(template, stage)
     return template
 
 
@@ -348,7 +376,7 @@ def build_texture(stage, kind, tier, antiproton_level):
     """Return (frames, mcmeta text or None). Each frame is 16x16."""
     base = build_base(stage, kind)
 
-    if kind == "factory":
+    if kind == "universal" and tier is not None:
         animation = animation_data(tier)
         if animation is not None:
             strips, metadata = animation
@@ -367,7 +395,8 @@ def build_texture(stage, kind, tier, antiproton_level):
         set_top_leds(frame, custom_led_strip(STAGE2_CUSTOM_LEDS[antiproton_level]))
         return [frame], None
 
-    # Single modules (and the first antiproton level) keep the template orange LED.
+    # Prototype modules, the universal single module, and the first antiproton level
+    # keep the template's orange LED.
     return [base], None
 
 
@@ -375,8 +404,8 @@ def make_preview(all_modules, output_path):
     """A 18x10 contact sheet (3x nearest-neighbour) using the first frame."""
     scale = 3
     cell = 16 * scale
-    cols = 18
-    rows = 10
+    cols = 8
+    rows = 4
     sheet = Image.new("RGBA", (cols * cell, rows * cell), (24, 24, 24, 255))
     for index, (_, image) in enumerate(all_modules):
         row = index // cols
@@ -394,12 +423,12 @@ def make_preview(all_modules, output_path):
 def make_animation_preview(by_id, output_path):
     """Show all frames of one washing module for each of the six animated tiers."""
     ids = [
-        "absolute_overclocked_washing_module",
-        "supreme_quantum_washing_module",
-        "cosmic_dense_washing_module",
-        "infinite_multiversal_washing_module",
-        "cosmic_washing_module",
-        "infinite_washing_module",
+        "absolute_overclocked_universal_module",
+        "supreme_quantum_universal_module",
+        "cosmic_dense_universal_module",
+        "infinite_multiversal_universal_module",
+        "cosmic_universal_module",
+        "infinite_universal_module",
     ]
     scale = 3
     cell = 16 * scale
@@ -452,14 +481,22 @@ def main():
         built.append((module_id, image))
         by_id[module_id] = image
 
-    # Expected: 9 stages x (1 single + 17 factory) + stage-2 4 levels.
-    if len(built) != 166:
-        raise ValueError(f"Expected 166 module textures, got {len(built)}")
-    if animated != 54:
-        raise ValueError(f"Expected 54 animated module textures (6 tiers x 9 stages), got {animated}")
+    # Final 2026-12-28 layout: 1 universal single + 17 tiered universal + 9 prototypes + 4 antiproton.
+    if len(built) != 31:
+        raise ValueError(f"Expected 31 module textures, got {len(built)}")
+    if animated != 6:
+        raise ValueError(f"Expected 6 animated universal textures, got {animated}")
     ids = [module_id for module_id, _ in built]
     if len(set(ids)) != len(ids):
         raise ValueError("Duplicate module texture ids")
+
+    # Remove the deleted factory-stage textures and any other stale module assets.
+    expected_files = {f"{module_id}.png" for module_id in ids}
+    expected_files |= {f"{module_id}.png.mcmeta" for module_id in ids
+                       if (OUT_DIR / f"{module_id}.png.mcmeta").exists()}
+    for stale in list(OUT_DIR.glob("*.png")) + list(OUT_DIR.glob("*.png.mcmeta")):
+        if stale.name not in expected_files:
+            stale.unlink()
 
     preview = make_preview(built, PREVIEW_DIR / "integrated-modules-atlas.png")
     animation_preview = make_animation_preview(by_id,

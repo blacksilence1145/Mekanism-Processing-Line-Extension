@@ -84,6 +84,11 @@ public class MPPLBlockStateProvider extends BlockStateProvider {
                 MPPLRegistration.MODID, "block/large_async");
         machine(MPPLRegistration.LARGE_CHEMICAL_ASYNC.get(), largeAsyncModel, largeAsyncModel);
 
+        // 大型化学洗涤机：控制器+26 个 bounding 格由 BER 用同一占位方块模型画成 3×3×3。
+        ResourceLocation largeWasherModel = ResourceLocation.fromNamespaceAndPath(
+                MPPLRegistration.MODID, "block/large_washer");
+        machine(MPPLRegistration.LARGE_CHEMICAL_WASHER.get(), largeWasherModel, largeWasherModel);
+
         // 集成矿物处理系统：占位方块模型（六面 machine_top_simple）；完整 5×2×3 由 BER 绘制。
         models().cubeAll("integrated_ore_placeholder", modLoc("block/machine_top_simple"));
         ResourceLocation integratedModel = ResourceLocation.fromNamespaceAndPath(

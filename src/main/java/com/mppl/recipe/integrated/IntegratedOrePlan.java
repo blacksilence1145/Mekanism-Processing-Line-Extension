@@ -1,6 +1,7 @@
 package com.mppl.recipe.integrated;
 
 import com.mppl.MPPLConfig;
+import com.mppl.content.OreKind;
 import com.mppl.registration.MPPLRegistration;
 import mekanism.api.MekanismAPI;
 import mekanism.api.chemical.Chemical;
@@ -14,8 +15,10 @@ import mekanism.api.recipes.MekanismRecipeTypes;
 import mekanism.api.recipes.NucleosynthesizingRecipe;
 import mekanism.api.recipes.ingredients.ItemStackIngredient;
 import mekanism.common.registries.MekanismItems;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
@@ -26,6 +29,8 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -84,6 +89,48 @@ public final class IntegratedOrePlan {
     private static final int WASHING_BASE_TICKS = 1;
 
     private IntegratedOrePlan() {
+    }
+
+    private static final TagKey<Item> ORES_TAG = itemTag("c:ores");
+    private static final TagKey<Item> RAW_MATERIALS_TAG = itemTag("c:raw_materials");
+    private static final TagKey<Item> STORAGE_BLOCKS_TAG = itemTag("c:storage_blocks");
+    private static final List<TagKey<Item>> SOURCE_ENTRY_TAGS = sourceEntryTags();
+
+    private static TagKey<Item> itemTag(String id) {
+        return TagKey.create(Registries.ITEM, ResourceLocation.parse(id));
+    }
+
+    private static List<TagKey<Item>> sourceEntryTags() {
+        LinkedHashSet<TagKey<Item>> tags = new LinkedHashSet<>();
+        for (OreKind ore : OreKind.values()) {
+            tags.add(itemTag(ore.sourceTag()));
+            tags.add(itemTag("c:ores/" + ore.id()));
+            tags.add(itemTag("c:raw_materials/" + ore.id()));
+            tags.add(itemTag("c:storage_blocks/raw_" + ore.id()));
+        }
+        return List.copyOf(tags);
+    }
+
+    /** 订单槽使用：原矿 / 粗矿 / 粗矿块（以及扩展矿用 sourceTag 的锭）才允许入队。 */
+    public static boolean isEntryItem(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        if (stack.is(ORES_TAG) || stack.is(RAW_MATERIALS_TAG)) {
+            return true;
+        }
+        if (stack.is(STORAGE_BLOCKS_TAG)) {
+            ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+            if (id != null && id.getPath().contains("raw_")) {
+                return true;
+            }
+        }
+        for (TagKey<Item> tag : SOURCE_ENTRY_TAGS) {
+            if (stack.is(tag)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean isAllowedStart(int startStage) {

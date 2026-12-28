@@ -104,6 +104,15 @@ public class MeTileEntityIntegratedOreProcessor extends TileEntityIntegratedOreP
                 }
             }
         }
+        // 订单槽是手动/独立订单端口管理，不暴露给 ME 样板自动化。
+        var orders = getOrderSlots();
+        if (orders != null) {
+            for (var slot : orders) {
+                if (slot != null) {
+                    result.add(slot);
+                }
+            }
+        }
         return result;
     }
 

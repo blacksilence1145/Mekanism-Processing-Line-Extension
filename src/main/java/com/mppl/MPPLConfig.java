@@ -68,7 +68,7 @@ public final class MPPLConfig {
     /** Reprocessing factory tank capacity base (mB). */
     public static final ModConfigSpec.LongValue REPROCESSING_TANK_CAPACITY;
 
-    // ---- Chemical async processing factory (expands chemical_infusing at runtime) ----
+    // ---- Chemical async processing arrays (expand chemical_infusing at runtime) ----
     /** Energy per active virtual infusing process per tick (J/t). */
     public static final ModConfigSpec.LongValue CHEMICAL_ASYNC_USAGE;
     public static final ModConfigSpec.LongValue CHEMICAL_ASYNC_STORAGE;
@@ -81,6 +81,12 @@ public final class MPPLConfig {
     public static final ModConfigSpec.LongValue LARGE_CHEMICAL_ASYNC_OUTPUT_TANK_CAPACITY;
     /** Base operations constant for the large async factory. */
     public static final ModConfigSpec.DoubleValue LARGE_CHEMICAL_ASYNC_SPEED_MULTIPLIER;
+    /** Large chemical washer: usage/storage and 5M/5M/10M tanks, copied from MekMM's Large Chemical Infuser. */
+    public static final ModConfigSpec.LongValue LARGE_CHEMICAL_WASHER_USAGE;
+    public static final ModConfigSpec.LongValue LARGE_CHEMICAL_WASHER_STORAGE;
+    public static final ModConfigSpec.LongValue LARGE_CHEMICAL_WASHER_FLUID_TANK_CAPACITY;
+    public static final ModConfigSpec.LongValue LARGE_CHEMICAL_WASHER_CHEMICAL_INPUT_TANK_CAPACITY;
+    public static final ModConfigSpec.LongValue LARGE_CHEMICAL_WASHER_OUTPUT_TANK_CAPACITY;
     /** Integrated machine output buffer rows n (9×n plus the final output slot). */
     public static final ModConfigSpec.IntValue INTEGRATED_ORE_OUTPUT_ROWS;
     /** Base capacity (mB) of every integrated-machine tank; internal = base × P_min², external reagent = that × N_min. */
@@ -94,6 +100,10 @@ public final class MPPLConfig {
     public static final ModConfigSpec.IntValue CHEMICAL_ASYNC_MAX_INPUT_CHEMICALS;
     public static final ModConfigSpec.IntValue CHEMICAL_ASYNC_VARIANT_LIMIT;
     public static final ModConfigSpec.IntValue CHEMICAL_ASYNC_MAX_NODES_PER_PLAN;
+    /** Per-machine operation budget shared by all workers per tick. */
+    public static final ModConfigSpec.IntValue CHEMICAL_ASYNC_MAX_OPERATIONS_PER_TICK;
+    /** Server-wide operation budget shared by all chemical async arrays per tick. */
+    public static final ModConfigSpec.IntValue CHEMICAL_ASYNC_SERVER_MAX_OPERATIONS_PER_TICK;
 
     // ---- General ore line ----
     /** Final ore multiplier on the plasma line; must be an integer multiple of crackingRatio. */
@@ -186,22 +196,32 @@ public final class MPPLConfig {
                 .defineInRange("reprocessingStorage", 40_000L, 0L, Long.MAX_VALUE);
         REPROCESSING_TANK_CAPACITY = builder.comment("Infinite ore reprocessing factory tank capacity base (mB): factories = this value × processes (squared for MEKE/EME tiers).")
                 .defineInRange("reprocessingTankCapacity", 10_000L, 1L, Long.MAX_VALUE);
-        CHEMICAL_ASYNC_USAGE = builder.comment("Chemical async processing factory energy usage per active virtual infusing process per tick (J; speed upgrades increase power draw).")
+        CHEMICAL_ASYNC_USAGE = builder.comment("Chemical async processing array energy usage per active virtual infusing process per tick (J; speed upgrades increase power draw).")
                 .defineInRange("chemicalAsyncUsage", 800L, 0L, Long.MAX_VALUE);
-        CHEMICAL_ASYNC_STORAGE = builder.comment("Chemical async processing factory energy storage (J; 4 FE = 10 J).")
+        CHEMICAL_ASYNC_STORAGE = builder.comment("Chemical async processing array energy storage (J; 4 FE = 10 J).")
                 .defineInRange("chemicalAsyncStorage", 1_280_000L, 0L, Long.MAX_VALUE);
-        CHEMICAL_ASYNC_TANK_CAPACITY = builder.comment("Capacity of each input/intermediate/output chemical tank in the chemical async processing factory (mB; default 10000).")
+        CHEMICAL_ASYNC_TANK_CAPACITY = builder.comment("Capacity of each input/intermediate/output chemical tank in the chemical async processing array (mB; default 10000).")
                 .defineInRange("chemicalAsyncTankCapacity", 10_000L, 1L, Long.MAX_VALUE);
-        LARGE_CHEMICAL_ASYNC_USAGE = builder.comment("Large chemical async processing factory energy usage per tick (matches MekMM's Large Chemical Infuser; default 100 J/t).")
+        LARGE_CHEMICAL_ASYNC_USAGE = builder.comment("Large chemical async processing array energy usage per tick (matches MekMM's Large Chemical Infuser; default 100 J/t).")
                 .defineInRange("largeChemicalAsyncUsage", 100L, 0L, Long.MAX_VALUE);
-        LARGE_CHEMICAL_ASYNC_STORAGE = builder.comment("Large chemical async processing factory energy storage (matches MekMM's Large Chemical Infuser; default 4096000 J).")
+        LARGE_CHEMICAL_ASYNC_STORAGE = builder.comment("Large chemical async processing array energy storage (matches MekMM's Large Chemical Infuser; default 4096000 J).")
                 .defineInRange("largeChemicalAsyncStorage", 4_096_000L, 0L, Long.MAX_VALUE);
-        LARGE_CHEMICAL_ASYNC_INPUT_TANK_CAPACITY = builder.comment("Large chemical async processing factory input/intermediate tank capacity (matches MekMM's Large Chemical Infuser; default 5000000 mB).")
+        LARGE_CHEMICAL_ASYNC_INPUT_TANK_CAPACITY = builder.comment("Large chemical async processing array input/intermediate tank capacity (matches MekMM's Large Chemical Infuser; default 5000000 mB).")
                 .defineInRange("largeChemicalAsyncInputTankCapacity", 5_000_000L, 1L, Long.MAX_VALUE);
-        LARGE_CHEMICAL_ASYNC_OUTPUT_TANK_CAPACITY = builder.comment("Large chemical async processing factory output tank capacity (matches MekMM's Large Chemical Infuser; default 10000000 mB).")
+        LARGE_CHEMICAL_ASYNC_OUTPUT_TANK_CAPACITY = builder.comment("Large chemical async processing array output tank capacity (matches MekMM's Large Chemical Infuser; default 10000000 mB).")
                 .defineInRange("largeChemicalAsyncOutputTankCapacity", 10_000_000L, 1L, Long.MAX_VALUE);
-        LARGE_CHEMICAL_ASYNC_SPEED_MULTIPLIER = builder.comment("Base operations constant for the large chemical async factory (matches MekMM's Large Chemical Infuser baseOperations; default 4.0). Large speed factor = this value × max(1, speed upgrades) × 2^speed upgrades; default 8 upgrades gives 8192×, no upgrades gives 4×. This also determines the base batch-merge factor.")
+        LARGE_CHEMICAL_ASYNC_SPEED_MULTIPLIER = builder.comment("Base operations constant for the large chemical async array (matches MekMM's Large Chemical Infuser baseOperations; default 4.0). Large speed factor = this value × max(1, speed upgrades) × 2^speed upgrades; default 8 upgrades gives 8192×, no upgrades gives 4×. This also determines the base batch-merge factor.")
                 .defineInRange("largeChemicalAsyncSpeedMultiplier", 4.0D, 0.1D, 64.0D);
+        LARGE_CHEMICAL_WASHER_USAGE = builder.comment("Large chemical washer energy usage per tick (matches MekMM's Large Chemical Infuser; default 100 J/t).")
+                .defineInRange("largeChemicalWasherUsage", 100L, 0L, Long.MAX_VALUE);
+        LARGE_CHEMICAL_WASHER_STORAGE = builder.comment("Large chemical washer energy storage (matches MekMM's Large Chemical Infuser; default 4096000 J).")
+                .defineInRange("largeChemicalWasherStorage", 4_096_000L, 0L, Long.MAX_VALUE);
+        LARGE_CHEMICAL_WASHER_FLUID_TANK_CAPACITY = builder.comment("Large chemical washer fluid input tank capacity (default 5000000 mB).")
+                .defineInRange("largeChemicalWasherFluidTankCapacity", 5_000_000L, 1L, Integer.MAX_VALUE);
+        LARGE_CHEMICAL_WASHER_CHEMICAL_INPUT_TANK_CAPACITY = builder.comment("Large chemical washer chemical input (dirty slurry) tank capacity (default 5000000 mB).")
+                .defineInRange("largeChemicalWasherChemicalInputTankCapacity", 5_000_000L, 1L, Long.MAX_VALUE);
+        LARGE_CHEMICAL_WASHER_OUTPUT_TANK_CAPACITY = builder.comment("Large chemical washer chemical output (clean slurry) tank capacity (default 10000000 mB).")
+                .defineInRange("largeChemicalWasherOutputTankCapacity", 10_000_000L, 1L, Long.MAX_VALUE);
         INTEGRATED_ORE_OUTPUT_ROWS = builder.comment("Number of rows n in the integrated machine's 9×n output buffer (min 6, default 6, max 1024; the GUI shows two rows and scrolls). Re-enter the world/server after changing this; reducing n discards items in removed slots.")
                 .defineInRange("integratedOreOutputRows", 6, 6, 1024);
         INTEGRATED_ORE_TANK_BASE_CAPACITY = builder.comment("Base capacity (mB) of every integrated-machine tank (external reagent and internal intermediate); internal = base × P_min², external reagent = base × P_min² × N_min. Default 10000.")
@@ -222,6 +242,10 @@ public final class MPPLConfig {
                 .defineInRange("chemicalAsyncVariantLimit", 16, 1, 256);
         CHEMICAL_ASYNC_MAX_NODES_PER_PLAN = builder.comment("Maximum number of recipe nodes in one plan.")
                 .defineInRange("chemicalAsyncMaxNodesPerPlan", 128, 1, 1024);
+        CHEMICAL_ASYNC_MAX_OPERATIONS_PER_TICK = builder.comment("Per-machine operation budget per tick shared by all workers of a chemical async processing array (default 1024). Completed operations above this budget are throttled; speed upgrades beyond the budget do not increase throughput.")
+                .defineInRange("chemicalAsyncMaxOperationsPerTick", 1_024, 1, 1_048_576);
+        CHEMICAL_ASYNC_SERVER_MAX_OPERATIONS_PER_TICK = builder.comment("Server-wide operation budget per tick shared by all chemical async processing arrays (default 4096). The budget is divided fairly between active arrays; arrays that cannot run are throttled instead of freezing the server. Tune after profiling.")
+                .defineInRange("chemicalAsyncServerMaxOperationsPerTick", 4_096, 1, 16_777_216);
         builder.pop();
 
         builder.comment("General ore line (ore -> plasma -> pellet -> dirty crystal -> dirty slurry -> clean slurry -> crystal -> shard -> clump -> dirty dust). A Multiplier key set to 0 disables only recipes that consume ore/raw ore/raw ore blocks; intermediate products and their processing recipes remain. Plasma Ionizing Multiplier and Cracking Ratio are linked: if either is 0, both are treated as 0. Corrected values are written back to this file. Restart the game to rebuild recipes and JEI/creative visibility after changing multipliers.")
@@ -595,12 +619,30 @@ public final class MPPLConfig {
         }
     }
 
-    /** Large async factory speed multiplier; speed upgrades multiply this further. */
+    /** Large async array speed multiplier; speed upgrades multiply this further. */
     public static double largeChemicalAsyncSpeedMultiplier() {
         try {
             return Math.max(0.1D, LARGE_CHEMICAL_ASYNC_SPEED_MULTIPLIER.get());
         } catch (Throwable ignored) {
             return 4.0D;
+        }
+    }
+
+    /** Per-machine async operation budget per tick. */
+    public static int chemicalAsyncMaxOperationsPerTick() {
+        try {
+            return Math.max(1, CHEMICAL_ASYNC_MAX_OPERATIONS_PER_TICK.get());
+        } catch (Throwable ignored) {
+            return 1_024;
+        }
+    }
+
+    /** Server-wide async operation budget per tick. */
+    public static int chemicalAsyncServerMaxOperationsPerTick() {
+        try {
+            return Math.max(1, CHEMICAL_ASYNC_SERVER_MAX_OPERATIONS_PER_TICK.get());
+        } catch (Throwable ignored) {
+            return 4_096;
         }
     }
 

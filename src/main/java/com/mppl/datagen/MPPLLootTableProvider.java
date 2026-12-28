@@ -48,6 +48,7 @@ public class MPPLLootTableProvider extends LootTableProvider {
             }
             dropSelf(MPPLRegistration.CHEMICAL_ASYNC.get());
             dropSelf(MPPLRegistration.LARGE_CHEMICAL_ASYNC.get());
+            dropSelf(MPPLRegistration.LARGE_CHEMICAL_WASHER.get());
             dropSelf(MPPLRegistration.INTEGRATED_ORE_PROCESSING_SYSTEM.get());
             dropSelf(MPPLRegistration.GRINDER.get());
             dropSelf(MPPLRegistration.TUNGSTEN_STEEL_BLOCK.get());
@@ -81,6 +82,7 @@ public class MPPLLootTableProvider extends LootTableProvider {
             }
             blocks.add(MPPLRegistration.CHEMICAL_ASYNC.get());
             blocks.add(MPPLRegistration.LARGE_CHEMICAL_ASYNC.get());
+            blocks.add(MPPLRegistration.LARGE_CHEMICAL_WASHER.get());
             blocks.add(MPPLRegistration.INTEGRATED_ORE_PROCESSING_SYSTEM.get());
             blocks.add(MPPLRegistration.GRINDER.get());
             blocks.add(MPPLRegistration.TUNGSTEN_STEEL_BLOCK.get());

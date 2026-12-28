@@ -1,0 +1,30 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "emextras"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mekanism_extras"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "evolvedmekanism"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "mekanism_processing_line_extension:ultimate_universal_module"
+    },
+    {
+      "item": "emextras:absolute_overclocked_tier_installer"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:absolute_overclocked_universal_module"
+  }
+}

@@ -22,6 +22,7 @@ import mekanism.common.capabilities.holder.slot.IInventorySlotHolder;
 import mekanism.common.capabilities.holder.slot.InventorySlotHelper;
 import mekanism.common.inventory.container.MekanismContainer;
 import mekanism.common.inventory.container.sync.SyncableInt;
+import mekanism.common.inventory.container.sync.SyncableLong;
 import mekanism.common.inventory.slot.EnergyInventorySlot;
 import mekanism.common.inventory.slot.InputInventorySlot;
 import mekanism.common.inventory.slot.chemical.ChemicalInventorySlot;
@@ -55,6 +56,7 @@ public class TileEntityMiniatureStellarator extends TileEntityConfigurableMachin
     private OutputInventorySlot itemOutputSlot;
 
     private int progress;
+    private long clientEnergyUsed;
 
     public TileEntityMiniatureStellarator(BlockPos pos, BlockState state) {
         this(state.getBlock(), pos, state);
@@ -121,6 +123,7 @@ public class TileEntityMiniatureStellarator extends TileEntityConfigurableMachin
         if (level == null) {
             return false;
         }
+        clientEnergyUsed = 0L;
         energySlot.fillContainerOrConvert();
         // 红石充能由 Mekanism 原生 EnergyInventorySlot#fillContainerOrConvert 处理
         // （data/mekanism/recipe/energy_conversion: 红石粉 10000 FE、红石块 90000 FE）
@@ -154,6 +157,7 @@ public class TileEntityMiniatureStellarator extends TileEntityConfigurableMachin
             progress = 0;
             return false;
         }
+        clientEnergyUsed = usage;
 
         if (++progress >= getTicksRequired()) {
             progress = 0;
@@ -173,6 +177,7 @@ public class TileEntityMiniatureStellarator extends TileEntityConfigurableMachin
     public void addContainerTrackers(MekanismContainer container) {
         super.addContainerTrackers(container);
         container.track(SyncableInt.create(this::getProgress, value -> this.progress = value));
+        container.track(SyncableLong.create(this::getEnergyUsed, value -> clientEnergyUsed = value));
     }
 
     public int getProgress() {
@@ -185,6 +190,10 @@ public class TileEntityMiniatureStellarator extends TileEntityConfigurableMachin
 
     public IChemicalTank getInputTank() {
         return inputTank;
+    }
+
+    public long getEnergyUsed() {
+        return clientEnergyUsed;
     }
 
     public MachineEnergyContainer<TileEntityMiniatureStellarator> getEnergyContainer() {

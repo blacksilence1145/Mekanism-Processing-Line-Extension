@@ -43,6 +43,9 @@ public class MPPLMod {
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {
-        event.enqueueWork(() -> LOGGER.info("[化学浸出器] P0 骨架加载完成，已注册 {} 个等级方块", MPPLRegistration.MACHINES.size()));
+        event.enqueueWork(() -> {
+            com.mppl.compat.guideme.GuideCompat.register();
+            LOGGER.info("[化学浸出器] P0 骨架加载完成，已注册 {} 个等级方块", MPPLRegistration.MACHINES.size());
+        });
     }
 }

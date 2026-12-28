@@ -5,6 +5,8 @@ import com.mppl.MPPLMod;
 import com.mppl.recipe.ProcessingRecipe;
 import com.mppl.content.FactorySeries;
 import com.mppl.registration.MPPLRegistration;
+import mekanism.client.recipe_viewer.jei.MekanismJEI;
+import mekanism.client.recipe_viewer.type.RecipeViewerRecipeType;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.VanillaTypes;
@@ -191,6 +193,9 @@ public class CEJeiPlugin implements IModPlugin {
         addFactoryCatalysts(registration, STELLARATOR_TYPE, FactorySeries.STELLARATOR);
         addFactoryCatalysts(registration, PLASMA_TYPE, FactorySeries.TOKAMAK);
         addFactoryCatalysts(registration, REPROCESSING_TYPE, FactorySeries.REPROCESSING);
+        // 大型清洗机使用 Mekanism 原生 WASHING 配方；原版催化剂列表不会包含本模组方块，需显式注册。
+        registration.addRecipeCatalysts(MekanismJEI.recipeType(RecipeViewerRecipeType.WASHING),
+                MPPLRegistration.LARGE_CHEMICAL_WASHER.get());
     }
 
     private static <T> void addFactoryCatalysts(IRecipeCatalystRegistration registration,

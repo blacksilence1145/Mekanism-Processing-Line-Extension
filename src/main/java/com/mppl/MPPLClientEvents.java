@@ -562,16 +562,16 @@ public final class MPPLClientEvents {
         try {
             var modules = tile.getModuleSlots();
             String[] moduleIds = new String[11];
-            moduleIds[1] = "basic_plasma_ionizing_module";
+            moduleIds[1] = "basic_universal_module";
             moduleIds[2] = "antiproton_synthesis_module_4";
-            moduleIds[3] = "ultimate_cracking_module";
-            moduleIds[4] = availableModule("infinite_multiversal_leaching_module", "basic_leaching_module");
-            moduleIds[5] = availableModule("absolute_overclocked_dissolving_module", "basic_dissolving_module");
-            moduleIds[6] = availableModule("infinite_multiversal_washing_module", "basic_washing_module");
-            moduleIds[7] = availableModule("creative_crystallizing_module", "basic_crystallizing_module");
-            moduleIds[8] = "basic_injecting_module";
-            moduleIds[9] = availableModule("absolute_purifying_module", "basic_purifying_module");
-            moduleIds[10] = availableModule("infinite_multiversal_crushing_module", "basic_crushing_module");
+            moduleIds[3] = "ultimate_universal_module";
+            moduleIds[4] = availableModule("infinite_multiversal_universal_module", "basic_universal_module");
+            moduleIds[5] = availableModule("absolute_overclocked_universal_module", "basic_universal_module");
+            moduleIds[6] = availableModule("infinite_multiversal_universal_module", "basic_universal_module");
+            moduleIds[7] = availableModule("creative_universal_module", "basic_universal_module");
+            moduleIds[8] = "basic_universal_module";
+            moduleIds[9] = availableModule("absolute_universal_module", "basic_universal_module");
+            moduleIds[10] = availableModule("infinite_multiversal_universal_module", "basic_universal_module");
             for (int stage = 1; stage <= 10; stage++) {
                 if (modules != null && modules[stage - 1] != null) {
                     var item = moduleIds[stage] == null ? null

@@ -7,11 +7,14 @@ import com.mppl.content.ExtractingTier;
 import com.mppl.content.FactorySeries;
 import com.mppl.content.OreKind;
 import com.mppl.content.item.IntegratedModuleItem;
+import com.mppl.content.item.GuideItem;
+import com.mppl.content.item.VoidGaugeDropperItem;
 import com.mppl.content.module.IntegratedModuleSpec;
 import com.mppl.content.module.IntegratedModules;
 import com.mppl.content.tile.TileEntityChemicalAsyncProcessor;
 import com.mppl.content.tile.TileEntityIntegratedOreProcessor;
 import com.mppl.content.tile.TileEntityLeachingFactory;
+import com.mppl.content.tile.TileEntityLargeChemicalWasher;
 import com.mppl.content.tile.TileEntityMiniatureStellarator;
 import com.mppl.content.tile.TileEntityPlasmaIonizer;
 import com.mppl.recipe.ExtractingRecipe;
@@ -42,6 +45,10 @@ import mekanism.common.registration.impl.ContainerTypeRegistryObject;
 import mekanism.common.registration.impl.DeferredChemical;
 import mekanism.common.registration.impl.ItemDeferredRegister;
 import mekanism.common.registration.impl.ItemRegistryObject;
+import mekanism.common.attachments.containers.ContainerType;
+import mekanism.common.attachments.containers.chemical.ChemicalTanksBuilder;
+import mekanism.common.attachments.containers.fluid.FluidTanksBuilder;
+import mekanism.common.config.MekanismConfig;
 import mekanism.common.registration.impl.TileEntityTypeDeferredRegister;
 import mekanism.common.registration.impl.TileEntityTypeRegistryObject;
 import mekanism.common.registries.MekanismBlocks;
@@ -253,6 +260,13 @@ public final class MPPLRegistration {
     public static TileEntityTypeRegistryObject<com.mppl.content.tile.TileEntityLargeChemicalAsyncProcessor> LARGE_CHEMICAL_ASYNC_TILE;
     private static Machine<com.mppl.content.tile.TileEntityLargeChemicalAsyncProcessor> largeChemicalAsyncType;
 
+    // ---- 大型化学洗涤机（3×3×3，5M 水 + 5M 污浊浆液 → 10M 纯净浆液，带容器物品槽） ----
+    public static DeferredBlock<Block> LARGE_CHEMICAL_WASHER;
+    public static ItemRegistryObject<BlockItem> LARGE_CHEMICAL_WASHER_ITEM;
+    public static TileEntityTypeRegistryObject<TileEntityLargeChemicalWasher> LARGE_CHEMICAL_WASHER_TILE;
+    public static ContainerTypeRegistryObject<com.mppl.inventory.LargeChemicalWasherContainer> LARGE_CHEMICAL_WASHER_CONTAINER;
+    private static Machine<TileEntityLargeChemicalWasher> largeChemicalWasherType;
+
     // ---- 集成矿物处理系统（1.3.0：5×2×3，10 个真实机器槽 + 5 条原矿入口路线） ----
     public static DeferredBlock<Block> INTEGRATED_ORE_PROCESSING_SYSTEM;
     public static ItemRegistryObject<BlockItem> INTEGRATED_ORE_PROCESSING_SYSTEM_ITEM;
@@ -291,6 +305,8 @@ public final class MPPLRegistration {
     public static ItemRegistryObject<BlockItem> TUNGSTEN_STEEL_BLOCK_ITEM;
     public static DeferredBlock<com.mppl.content.block.MPPLDescriptionBlock> TUNGSTEN_STEEL_CASING;
     public static ItemRegistryObject<BlockItem> TUNGSTEN_STEEL_CASING_ITEM;
+    public static ItemRegistryObject<VoidGaugeDropperItem> VOID_GAUGE_DROPPER;
+    public static ItemRegistryObject<GuideItem> GUIDE_ITEM;
     // ---- 钴系列（与钨系列的基础物品一一对应） ----
     public static DeferredBlock<Block> COBALT_ORE;
     public static DeferredBlock<Block> DEEPSLATE_COBALT_ORE;
@@ -409,6 +425,7 @@ public final class MPPLRegistration {
                         output.accept(TUNGSTEN_STEEL_NUGGET.get());
                         output.accept(TUNGSTEN_STEEL_BLOCK_ITEM.get());
                         output.accept(TUNGSTEN_STEEL_CASING_ITEM.get());
+                        output.accept(VOID_GAUGE_DROPPER.get());
                         output.accept(SANDLEAF_ITEM.get());
                         output.accept(SANDLEAF_DUST.get());
 
@@ -419,6 +436,7 @@ public final class MPPLRegistration {
                         output.accept(GRINDER_ITEM.get());
                         output.accept(CHEMICAL_ASYNC_ITEM.get());
                         output.accept(LARGE_CHEMICAL_ASYNC_ITEM.get());
+                        output.accept(LARGE_CHEMICAL_WASHER_ITEM.get());
                         output.accept(INTEGRATED_ORE_PROCESSING_SYSTEM_ITEM.get());
                         ExtractingTier.factoryTiersInDisplayOrder().forEach(tier -> {
                             ItemRegistryObject<BlockItem> item = MACHINE_ITEMS.get(tier);
@@ -471,6 +489,10 @@ public final class MPPLRegistration {
                                 output.accept(item.get());
                             }
                         });
+                        // 主创造栏末尾：GuideME 可用时才显示指南物品（物品本身始终注册以保持注册表一致）。
+                        if (com.mppl.compat.guideme.GuideCompat.isAvailable() && GUIDE_ITEM != null) {
+                            output.accept(GUIDE_ITEM.get());
+                        }
                     })
                     .build());
 
@@ -666,6 +688,25 @@ public final class MPPLRegistration {
                 .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
                 .build();
 
+        // 大型化学洗涤机：3×3×3，带液体/化学品容器与能量物品槽，固定输入/输出/能量端口。
+        LARGE_CHEMICAL_WASHER = BLOCKS.register("large_chemical_washer",
+                () -> new BlockTile.BlockTileModel<>(largeChemicalWasherBlockType(), PROPS));
+        LARGE_CHEMICAL_WASHER_ITEM = addMachineContainers(
+                ITEMS.register("large_chemical_washer",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(LARGE_CHEMICAL_WASHER.get())),
+                () -> 4, 1,
+                () -> (int) Math.min(Integer.MAX_VALUE,
+                        MPPLConfig.LARGE_CHEMICAL_WASHER_FLUID_TANK_CAPACITY.get()),
+                List.of(() -> MPPLConfig.LARGE_CHEMICAL_WASHER_CHEMICAL_INPUT_TANK_CAPACITY.get(),
+                        () -> MPPLConfig.LARGE_CHEMICAL_WASHER_OUTPUT_TANK_CAPACITY.get()));
+        LARGE_CHEMICAL_WASHER_TILE = TILES.mekBuilder(LARGE_CHEMICAL_WASHER,
+                        TileEntityLargeChemicalWasher::new)
+                .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
+                .build();
+        LARGE_CHEMICAL_WASHER_CONTAINER = CONTAINERS.register("large_chemical_washer",
+                TileEntityLargeChemicalWasher.class,
+                (id, inv, tile) -> new com.mppl.inventory.LargeChemicalWasherContainer(id, inv, tile));
+
         // 集成矿物处理系统：5×2×3，控制器在正面底层中心，其余 29 格自动 bounding。
         INTEGRATED_ORE_PROCESSING_SYSTEM = BLOCKS.register("integrated_ore_processing_system",
                 () -> new BlockTile.BlockTileModel<>(integratedOreBlockType(), PROPS));
@@ -805,6 +846,16 @@ public final class MPPLRegistration {
         TUNGSTEN_STEEL_CASING_ITEM = ITEMS.register("tungstensteel_casing",
                 (Supplier<BlockItem>) () -> new mekanism.common.item.block.ItemBlockTooltip<>(
                         TUNGSTEN_STEEL_CASING.get(), false, new Item.Properties()));
+        VOID_GAUGE_DROPPER = ITEMS.registerItem("void_gauge_dropper", VoidGaugeDropperItem::new)
+                .addAttachedContainerCapabilities(ContainerType.CHEMICAL,
+                        () -> ChemicalTanksBuilder.builder()
+                                .addTank(VoidGaugeDropperItem.VOID_TANK_CREATOR).build(),
+                        MekanismConfig.gear)
+                .addAttachedContainerCapabilities(ContainerType.FLUID,
+                        () -> FluidTanksBuilder.builder()
+                                .addTank(VoidGaugeDropperItem.VOID_TANK_CREATOR).build(),
+                        MekanismConfig.gear);
+        GUIDE_ITEM = ITEMS.registerItem("guide", GuideItem::new);
 
         BlockBehaviour.Properties sandleafProperties = BlockBehaviour.Properties.of()
                 .mapColor(MapColor.PLANT)
@@ -932,7 +983,7 @@ public final class MPPLRegistration {
     private static ItemRegistryObject<BlockItem> addLeachingMachineContainers(
             ItemRegistryObject<BlockItem> item, ExtractingTier tier) {
         int processes = Math.max(1, tier.processes());
-        int itemSlots = tier.isFactory() ? 1 + 2 * processes : 3;
+        int itemSlots = tier.isFactory() ? 3 + 2 * processes : 5;
         IntSupplier fluidCapacity = () -> (int) tier.tankCapacity();
         LongSupplier chemicalCapacity = () -> tier.tankCapacity(FactorySeries.LEACHING.tankCapacityBase());
         return addMachineContainers(item, itemSlots, 1, fluidCapacity, 1, chemicalCapacity);
@@ -946,7 +997,7 @@ public final class MPPLRegistration {
         int fluidTanks;
         switch (series) {
             case LEACHING -> {
-                itemSlots = 1 + 2 * processes;
+                itemSlots = 3 + 2 * processes;
                 chemicalTanks = 1;
                 fluidTanks = 1;
             }
@@ -978,8 +1029,9 @@ public final class MPPLRegistration {
     }
 
     private static int integratedNativeItemSlots() {
-        // 能量 1 + 10 机器槽 + 矿石 1 + 氟石粉 1 + 6 中间物品缓存 + 末端 1 + 9×n 输出缓存
-        return 20 + 9 * MPPLConfig.integratedOreOutputRows();
+        // 能量 1 + 10 机器槽 + 矿石 1 + 氟石粉 1 + 6 中间物品缓存 + 订单 9
+        // + 末端 1 + 9×n 输出缓存
+        return 29 + 9 * MPPLConfig.integratedOreOutputRows();
     }
 
     private static Machine<TileEntityLeachingFactory> blockType(ExtractingTier tier) {
@@ -1154,6 +1206,13 @@ public final class MPPLRegistration {
             {-16, 0, -16, 32, 32, 32},
     };
     private static final net.minecraft.world.phys.shapes.VoxelShape[] LARGE_ASYNC_SHAPES = machineShapes(LARGE_ASYNC_BOXES);
+
+    /** 大型化学洗涤机：3×3×3，控制器位于底面中心。 */
+    private static final double[][] LARGE_CHEMICAL_WASHER_BOXES = {
+            {-16, 0, -16, 32, 48, 32},
+    };
+    private static final net.minecraft.world.phys.shapes.VoxelShape[] LARGE_CHEMICAL_WASHER_SHAPES =
+            machineShapes(LARGE_CHEMICAL_WASHER_BOXES);
 
     /** 集成矿物处理系统：控制器在正面底层中心，结构向背面和两侧展开为 5×2×3。 */
     private static final double[][] INTEGRATED_ORE_BOXES = {
@@ -1397,6 +1456,27 @@ public final class MPPLRegistration {
             largeChemicalAsyncType = builder.build();
         }
         return largeChemicalAsyncType;
+    }
+
+    /** 大型化学洗涤机：3×3×3，四固定端口，带液体/化学品容器与能量物品槽。 */
+    private static Machine<TileEntityLargeChemicalWasher> largeChemicalWasherBlockType() {
+        if (largeChemicalWasherType == null) {
+            ILangEntry description = () -> "description." + MODID + ".large_chemical_washer";
+            var builder = Machine.MachineBuilder.createMachine(
+                    () -> LARGE_CHEMICAL_WASHER_TILE, description);
+            builder.withGui(() -> LARGE_CHEMICAL_WASHER_CONTAINER,
+                    () -> "block." + MODID + ".large_chemical_washer");
+            builder.withSideConfig(TransmissionType.ITEM, TransmissionType.FLUID,
+                    TransmissionType.CHEMICAL, TransmissionType.ENERGY);
+            builder.withEnergyConfig(() -> MPPLConfig.LARGE_CHEMICAL_WASHER_USAGE.get(),
+                    () -> MPPLConfig.LARGE_CHEMICAL_WASHER_STORAGE.get());
+            builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
+            builder.withBounding(new com.mppl.content.block.LargeAsyncBoundingHandler());
+            builder.withCustomShape(LARGE_CHEMICAL_WASHER_SHAPES);
+            builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.MUFFLING);
+            largeChemicalWasherType = builder.build();
+        }
+        return largeChemicalWasherType;
     }
 
     /** 集成矿物处理系统：5×2×3，自身升级对全部阶段统一生效。 */

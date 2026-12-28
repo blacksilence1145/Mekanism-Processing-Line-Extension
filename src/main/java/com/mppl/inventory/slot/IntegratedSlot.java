@@ -58,6 +58,12 @@ public class IntegratedSlot extends BasicInventorySlot {
         return this;
     }
 
+    /** 标记为只属于“订单”切换面板的槽位。 */
+    public IntegratedSlot markOrderPanel() {
+        this.panel = PanelContainerSlot.Panel.ORDER;
+        return this;
+    }
+
     @Override
     public InventoryContainerSlot createContainerSlot() {
         if (outputBufferRow >= 0) {

@@ -24,8 +24,8 @@ public class MPPLLanguageProvider extends LanguageProvider {
     protected void addTranslations() {
         add("itemGroup." + MPPLRegistration.MODID, chinese ? "通用机械：倍矿产线" : "Mekanism: Processing Line Extension");
         add("fml.menu.mods.info.description." + MPPLRegistration.MODID, chinese
-                ? "通用机械：倍矿产线接管并拓展 Mekanism 的倍矿产线（灵感来自 1.20.1 Forge 模组 Astral Mekanism & Energistics 及其 1.21.1 NeoForge 移植 Mekanism: Incomparable），整合包作者可以自由配置矿物产出倍率。模组还提供用于制造复杂化工产品的化学品异步处理工厂（含大型工厂），以及可用处理模块搭建紧凑产线的集成矿物处理系统。"
-                : "Mekanism: Processing Line Extension takes over and expands Mekanism's ore processing line (inspired by the 1.20.1 Forge mod Astral Mekanism & Energistics and its 1.21.1 NeoForge port, Mekanism: Incomparable), letting modpack authors freely configure ore output multipliers. It also provides chemical asynchronous processing factories (including large factories) for complex chemical products and an integrated ore processing system with matching processing modules for compact ore processing lines.");
+                ? "通用机械：倍矿产线接管并拓展 Mekanism 的倍矿产线（灵感来自 1.20.1 Forge 模组 Astral Mekanism & Energistics 及其 1.21.1 NeoForge 移植 Mekanism: Incomparable），整合包作者可以自由配置矿物产出倍率。模组还提供用于制造复杂化工产品的化学品异步处理阵列（含大型阵列），以及可用处理模块搭建紧凑产线的集成矿物处理系统。"
+                : "Mekanism: Processing Line Extension takes over and expands Mekanism's ore processing line (inspired by the 1.20.1 Forge mod Astral Mekanism & Energistics and its 1.21.1 NeoForge port, Mekanism: Incomparable), letting modpack authors freely configure ore output multipliers. It also provides chemical asynchronous processing arrays (including large arrays) for complex chemical products and an integrated ore processing system with matching processing modules for compact ore processing lines.");
         add("itemGroup." + MPPLRegistration.MODID + ".more_intermediates",
                 chinese ? "更多中间产物" : "More Intermediates");
         add("itemGroup." + MPPLRegistration.MODID + ".modules",
@@ -47,10 +47,23 @@ public class MPPLLanguageProvider extends LanguageProvider {
         for (IntegratedModuleStage stage : IntegratedModuleStage.values()) {
             add(stage.translationKey(), chinese ? stage.zhName() : stage.enName());
         }
+        add("module." + MPPLRegistration.MODID + ".stage.all_except_2",
+                chinese ? "全部阶段（第二阶段除外）" : "All stages except 2");
         for (IntegratedModuleSpec spec : IntegratedModules.all()) {
             add("item." + MPPLRegistration.MODID + "." + spec.id(),
                     chinese ? spec.zhName() : spec.enName());
         }
+        add("item." + MPPLRegistration.MODID + ".void_gauge_dropper",
+                chinese ? "虚空量规滴管" : "Void Gauge Dropper");
+        add("item." + MPPLRegistration.MODID + ".void_gauge_dropper.tooltip",
+                chinese ? "点击罐体可销毁整罐内容（化学品或流体）"
+                        : "Click a tank to void its entire contents (chemical or fluid).");
+        add("item." + MPPLRegistration.MODID + ".guide",
+                chinese ? "指南" : "Guide");
+        add("item." + MPPLRegistration.MODID + ".guide.tooltip",
+                chinese ? "打开本模组的游戏内指南" : "Opens this mod's in-game guide.");
+        add("gui." + MPPLRegistration.MODID + ".guide.missing",
+                chinese ? "需要安装 GuideME 才能打开指南" : "GuideME is required to open the guide.");
 
         add("jei." + MPPLRegistration.MODID + ".leaching", chinese ? "浸出" : "Leaching");
         add("jei." + MPPLRegistration.MODID + ".plasma_ionizing", chinese ? "等离子化" : "Plasma Ionizing");
@@ -113,10 +126,15 @@ public class MPPLLanguageProvider extends LanguageProvider {
         }
 
         add("block." + MPPLRegistration.MODID + ".large_chemical_asynchronous_processing_factory",
-                chinese ? "大型化学品异步处理工厂" : "Large Chemical Async Processing Factory");
+                chinese ? "大型化学品异步处理阵列" : "Large Chemical Asynchronous Processing Array");
         add("description." + MPPLRegistration.MODID + ".large_chemical_asynchronous_processing_factory", chinese
                 ? "一台同时处理多种化学品混合配方，直接产出复杂化工产物的机器"
                 : "A machine that processes mixed recipes of multiple chemicals at once, directly producing complex chemical products.");
+        add("block." + MPPLRegistration.MODID + ".large_chemical_washer",
+                chinese ? "大型化学洗涤机" : "Large Chemical Washer");
+        add("description." + MPPLRegistration.MODID + ".large_chemical_washer", chinese
+                ? "3×3×3 大型化学洗涤机，用 5M 水与 5M 污浊浆液产出 10M 纯净浆液，不设物品槽"
+                : "A 3×3×3 large chemical washer that turns water and dirty slurry into clean slurry; it has no item slots.");
         add("block." + MPPLRegistration.MODID + ".integrated_ore_processing_system",
                 chinese ? "集成矿物处理系统" : "Integrated Ore Processing System");
         add("description." + MPPLRegistration.MODID + ".integrated_ore_processing_system", chinese
@@ -200,9 +218,9 @@ public class MPPLLanguageProvider extends LanguageProvider {
         add("description." + MPPLRegistration.MODID + ".miniature_stellarator", chinese
                 ? "一台能进行小型聚变反应的机器"
                 : "A machine capable of carrying out small-scale fusion reactions.");
-        // 化学品异步处理工厂
+        // 化学品异步处理阵列
         add("block." + MPPLRegistration.MODID + ".chemical_asynchronous_processing_factory",
-                chinese ? "化学品异步处理工厂" : "Chemical Asynchronous Processing Factory");
+                chinese ? "化学品异步处理阵列" : "Chemical Asynchronous Processing Array");
         add("description." + MPPLRegistration.MODID + ".chemical_asynchronous_processing_factory", chinese
                 ? "一台同时处理多种化学品混合配方，直接产出复杂化工产物的机器"
                 : "A machine that processes mixed recipes of multiple chemicals at once, directly producing complex chemical products.");
@@ -250,12 +268,85 @@ public class MPPLLanguageProvider extends LanguageProvider {
                 chinese ? "线程 %s/%s" : "Threads %s/%s");
         add("gui." + MPPLRegistration.MODID + ".chemical_async.process_batch",
                 chinese ? "批量×%s" : "Batch x%s");
+        add("gui." + MPPLRegistration.MODID + ".chemical_async.throttled",
+                chinese ? "限流" : "Throttled");
         add("gui." + MPPLRegistration.MODID + ".integrated.machines",
                 chinese ? "模块" : "Modules");
         add("gui." + MPPLRegistration.MODID + ".integrated.back",
                 chinese ? "返回" : "Back");
         add("gui." + MPPLRegistration.MODID + ".integrated.threads",
                 chinese ? "当前线程:" : "Threads:");
+        add("gui." + MPPLRegistration.MODID + ".integrated.products",
+                chinese ? "产物" : "Products");
+        add("gui." + MPPLRegistration.MODID + ".integrated.orders",
+                chinese ? "订单" : "Orders");
+        add("gui." + MPPLRegistration.MODID + ".integrated.stats",
+                chinese ? "吞吐" : "Stats");
+        add("gui." + MPPLRegistration.MODID + ".integrated.none",
+                chinese ? "无" : "None");
+        add("gui." + MPPLRegistration.MODID + ".integrated.order.title",
+                chinese ? "订单队列（FIFO）" : "Order Queue (FIFO)");
+        add("gui." + MPPLRegistration.MODID + ".integrated.order.current",
+                chinese ? "当前订单: %s" : "Current order: %s");
+        add("gui." + MPPLRegistration.MODID + ".integrated.order.next",
+                chinese ? "下一订单: %s" : "Next order: %s");
+        add("gui." + MPPLRegistration.MODID + ".integrated.order.hint_slot",
+                chinese ? "一叠 = 一张订单；按 1→9 顺序执行" : "One stack = one order; processed 1→9");
+        add("gui." + MPPLRegistration.MODID + ".integrated.order.hint",
+                chinese ? "当前订单不可取出；后面的未开始订单可手动取出。"
+                        : "The current order cannot be removed; later not-started orders can be taken out.");
+        add("gui." + MPPLRegistration.MODID + ".integrated.order_entry", "%s ×%s");
+        add("gui." + MPPLRegistration.MODID + ".integrated.diag.loading",
+                chinese ? "正在收集诊断数据…" : "Collecting diagnostics...");
+        add("gui." + MPPLRegistration.MODID + ".integrated.diag.header",
+                chinese ? "路线 %s→10 | 目标: %s | M=%s R=%s | 单矿预计: %s"
+                        : "Route %s→10 | Target: %s | M=%s R=%s | Expected per ore: %s");
+        add("gui." + MPPLRegistration.MODID + ".integrated.diag.topology",
+                chinese ? "P_min=%s N_min=%s L=%s | 阶段2并行=%s"
+                        : "P_min=%s N_min=%s L=%s | Stage 2 parallel=%s");
+        add("gui." + MPPLRegistration.MODID + ".integrated.diag.energy",
+                chinese ? "能量: %s/%s J | 当前 %s J/t | 每操作等效 %s J"
+                        : "Energy: %s/%s J | Current %s J/t | Per-operation equivalent %s J");
+        add("gui." + MPPLRegistration.MODID + ".integrated.diag.bottleneck",
+                chinese ? "当前瓶颈: %s" : "Current bottleneck: %s");
+        add("gui." + MPPLRegistration.MODID + ".integrated.diag.stage",
+                chinese ? "阶段%s 并行 %s→%s | 批次 %s | tick %s | 理论 %s/s | %s"
+                        : "Stage %s parallel %s→%s | Batch %s | Ticks %s | Theoretical %s/s | %s");
+        add("gui." + MPPLRegistration.MODID + ".integrated.diag.cache_capacity",
+                chinese ? "容量: 内部物品槽 %s / 入口 %s / 输出槽 %s / 内部罐 %s / 外部罐 %s"
+                        : "Capacity: internal item slot %s / entry %s / output slots %s / internal tanks %s / external tanks %s");
+        add("gui." + MPPLRegistration.MODID + ".integrated.diag.cache_current",
+                chinese ? "存量: 入口 %s / 订单 %s / 内部 等离子 %s 污浊 %s 纯净 %s / 输出 %s"
+                        : "Stored: entry %s / orders %s / internal plasma %s dirty %s clean %s / output %s");
+        add("gui." + MPPLRegistration.MODID + ".integrated.diag.tank", "%s: %s/%s");
+        add("gui." + MPPLRegistration.MODID + ".integrated.diag.orders",
+                chinese ? "订单: 当前 %s | 下一 %s" : "Orders: current %s | next %s");
+        add("gui." + MPPLRegistration.MODID + ".integrated.diag.clearing",
+                chinese ? "%s（清理中）" : "%s (clearing)");
+        add("gui." + MPPLRegistration.MODID + ".integrated.diag.reason.parallel",
+                chinese ? "并行/批量上限" : "Parallel/batch cap");
+        add("gui." + MPPLRegistration.MODID + ".integrated.diag.reason.item_input",
+                chinese ? "输入物品不足" : "Input item shortage");
+        add("gui." + MPPLRegistration.MODID + ".integrated.diag.reason.chemical_input",
+                chinese ? "化学品不足" : "Chemical shortage");
+        add("gui." + MPPLRegistration.MODID + ".integrated.diag.reason.fluid_input",
+                chinese ? "流体不足" : "Fluid shortage");
+        add("gui." + MPPLRegistration.MODID + ".integrated.diag.reason.item_output",
+                chinese ? "输出物品已满" : "Item output full");
+        add("gui." + MPPLRegistration.MODID + ".integrated.diag.reason.chemical_output",
+                chinese ? "输出化学品已满" : "Chemical output full");
+        add("gui." + MPPLRegistration.MODID + ".integrated.diag.reason.energy",
+                chinese ? "能量不足" : "Not enough energy");
+        add("gui." + MPPLRegistration.MODID + ".integrated.diag.reason.running",
+                chinese ? "运行中" : "Running");
+        add("gui." + MPPLRegistration.MODID + ".integrated.diag.reason.ready",
+                chinese ? "可运行" : "Ready");
+        add("gui." + MPPLRegistration.MODID + ".integrated.diag.reason.idle",
+                chinese ? "等待中" : "Idle");
+        add("gui." + MPPLRegistration.MODID + ".integrated.diag.reason.no_route",
+                chinese ? "模块不完整/路线无效" : "Incomplete modules / invalid route");
+        add("gui." + MPPLRegistration.MODID + ".integrated.diag.reason.no_recipe",
+                chinese ? "没有配方" : "No recipe");
 
         // 游戏内「模组配置」界面（NeoForge ConfigurationScreen）
         add(MPPLRegistration.MODID + ".configuration.title", chinese ? "通用机械：倍矿产线 配置" : "Mekanism: Processing Line Extension Config");

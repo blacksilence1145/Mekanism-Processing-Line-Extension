@@ -39,6 +39,8 @@ import mekanism.common.capabilities.holder.slot.InventorySlotHelper;
 import mekanism.common.inventory.container.MekanismContainer;
 import mekanism.common.inventory.container.sync.SyncableBoolean;
 import mekanism.common.inventory.container.sync.SyncableInt;
+import mekanism.common.inventory.container.sync.SyncableLong;
+import mekanism.common.inventory.container.slot.ContainerSlotType;
 import mekanism.common.inventory.slot.EnergyInventorySlot;
 import mekanism.common.inventory.slot.FluidInventorySlot;
 import mekanism.common.inventory.slot.chemical.ChemicalInventorySlot;
@@ -119,6 +121,8 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
     private InputInventorySlot[] itemInputs;
     private mekanism.api.inventory.IInventorySlot[] itemOutputs;
     private int[] progresses;
+    /** 上一 tick 实际扣除的能量，供能量页签显示。 */
+    private long clientEnergyUsed;
 
     /** 自动平分：开启后把输入物品在 N 列之间均匀分布（同 Mekanism 工厂的 sorting） */
     private boolean sorting;
@@ -148,6 +152,14 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
                 : new ArrayList<>(Arrays.<mekanism.api.inventory.IInventorySlot>asList(itemInputs));
         List<mekanism.api.inventory.IInventorySlot> outputs = itemOutputs == null ? List.of()
                 : new ArrayList<>(Arrays.<mekanism.api.inventory.IInventorySlot>asList(itemOutputs));
+        if (series == FactorySeries.LEACHING) {
+            if (fluidSlot != null) {
+                inputs.add(fluidSlot);
+            }
+            if (fluidOutputSlot != null) {
+                outputs.add(fluidOutputSlot);
+            }
+        }
         var itemConfig = configComponent.setupItemIOConfig(inputs, outputs, energySlot, true);
         applyDefaultItemSides(itemConfig);
         if (series == FactorySeries.STELLARATOR && extraSlot != null && itemConfig != null) {
@@ -522,6 +534,15 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
         boolean hasOutputs = factorySeries() != FactorySeries.TOKAMAK;
         this.itemOutputs = hasOutputs ? new mekanism.api.inventory.IInventorySlot[count] : null;
         this.progresses = new int[count];
+        if (factorySeries() == FactorySeries.LEACHING) {
+            // 18 台浸出机器：液体容器槽放在右侧页签区域，紧贴但不超过 GUI 宽度。
+            // 输入/输出槽的 y 相对玩家物品栏顶部，与 Mekanism 化学清洗机一致。
+            int fluidX = guiWidthFor(count) + 4;
+            int playerTop = playerInventoryTop(count, factorySeries());
+            this.fluidSlot = FluidInventorySlot.fill(fluidTank, listener, fluidX, playerTop - 13);
+            this.fluidOutputSlot = OutputInventorySlot.at(listener, fluidX, playerTop + 18);
+            this.fluidSlot.setSlotType(ContainerSlotType.INPUT);
+        }
 
         // 输入槽内容变化 → 下一 tick 重新平分（自动平分关闭时该标记无害）
         IContentsListener inputListener = () -> {
@@ -610,6 +631,7 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
         if (level == null) {
             return false;
         }
+        clientEnergyUsed = 0L;
 
         // 红石充能由 Mekanism 原生 EnergyInventorySlot#fillContainerOrConvert 处理
         // （data/mekanism/recipe/energy_conversion: 红石粉 10000 FE、红石块 90000 FE）
@@ -866,6 +888,7 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
                     progresses[column] = 0;
                     return 0;
                 }
+                clientEnergyUsed += cost;
             }
         }
         return operations;
@@ -1166,6 +1189,7 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
         }
         // 自动平分开关同步（GUI 页签显示 On/Off）
         container.track(SyncableBoolean.create(this::isSorting, value -> this.sorting = value));
+        container.track(SyncableLong.create(this::getEnergyUsed, value -> clientEnergyUsed = value));
     }
 
     @Override
@@ -1183,6 +1207,10 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
 
     public EnergyInventorySlot getEnergySlot() {
         return energySlot;
+    }
+
+    public long getEnergyUsed() {
+        return clientEnergyUsed;
     }
 
     public MachineEnergyContainer<TileEntityLeachingFactory> getEnergyContainer() {

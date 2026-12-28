@@ -10,12 +10,14 @@ import mekanism.client.gui.GuiConfigurableTile;
 import mekanism.client.gui.element.GuiDumpButton;
 import mekanism.client.gui.element.GuiElement;
 import mekanism.client.gui.element.bar.GuiVerticalPowerBar;
+import mekanism.client.gui.element.tab.GuiEnergyTab;
 import mekanism.client.gui.element.button.MekanismButton;
 import mekanism.client.gui.element.gauge.GaugeInfo;
 import mekanism.client.gui.element.gauge.GaugeOverlay;
 import mekanism.client.gui.element.gauge.GaugeType;
 import mekanism.client.gui.element.gauge.GuiChemicalGauge;
 import mekanism.client.gui.element.tab.window.GuiSideConfigurationTab;
+import mekanism.client.gui.element.tab.window.GuiTransporterConfigTab;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -55,10 +57,11 @@ public class GuiChemicalAsyncProcessor extends GuiConfigurableTile<TileEntityChe
     @Override
     protected void addGuiElements() {
         super.addGuiElements();
-        // 大型异步工厂使用固定端口，移除“侧面配置”页签；小型工厂保持原样。
+        // 大型异步工厂使用固定端口，移除侧面配置和传输配置页签；小型工厂保持原样。
         if (tile instanceof TileEntityLargeChemicalAsyncProcessor) {
             for (GuiEventListener child : List.copyOf(children())) {
-                if (child instanceof GuiSideConfigurationTab<?>) {
+                if (child instanceof GuiSideConfigurationTab<?>
+                        || child instanceof GuiTransporterConfigTab) {
                     removeWidget(child);
                 }
             }
@@ -117,6 +120,7 @@ public class GuiChemicalAsyncProcessor extends GuiConfigurableTile<TileEntityChe
 
         // 电量条在两种视图都保留。
         addRenderableWidget(new GuiVerticalPowerBar(this, tile.getEnergyContainer(), 160, 18, 50));
+        addRenderableWidget(new GuiEnergyTab(this, tile.getEnergyContainer(), tile::getEnergyUsed));
 
         baseElements.add(addRenderableWidget(new GuiDumpButton<>(this, tile, 152, 80)));
         baseElements.add(addRenderableWidget(new MekanismButton(this, 116, 78, 34, 16,
@@ -200,8 +204,10 @@ public class GuiChemicalAsyncProcessor extends GuiConfigurableTile<TileEntityChe
                         state == TileEntityChemicalAsyncProcessor.WORKER_STATE_RUNNING ? 0xFF3C8C3C : 0xFF777777);
             }
         }
-        Component summary = Component.translatable("gui." + MPPLRegistration.MODID
-                + ".chemical_async.process_summary", running, TileEntityChemicalAsyncProcessor.WORKER_COUNT);
+        Component summary = tile.isThrottled()
+                ? Component.translatable("gui." + MPPLRegistration.MODID + ".chemical_async.throttled")
+                : Component.translatable("gui." + MPPLRegistration.MODID
+                        + ".chemical_async.process_summary", running, TileEntityChemicalAsyncProcessor.WORKER_COUNT);
         String shownSummary = font.plainSubstrByWidth(summary.getString(), 70);
         graphics.drawString(font, shownSummary, 8, 82, titleTextColor(), false);
         Component batch = Component.translatable("gui." + MPPLRegistration.MODID
