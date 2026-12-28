@@ -9,12 +9,14 @@ import mekanism.common.inventory.slot.BasicInventorySlot;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.function.BiPredicate;
+import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 
 /** 集成机专用槽位：可配置大容量、外部自动化限制和容器槽类型。 */
 public class IntegratedSlot extends BasicInventorySlot {
 
     private final int limit;
+    private final IntSupplier dynamicLimit;
     private final BiPredicate<ItemStack, AutomationType> extractAllowed;
     private final int guiX;
     private final int guiY;
@@ -22,7 +24,7 @@ public class IntegratedSlot extends BasicInventorySlot {
     private int outputBufferColumn = -1;
     private PanelContainerSlot.Panel panel = PanelContainerSlot.Panel.ALWAYS;
 
-    private IntegratedSlot(int limit,
+    private IntegratedSlot(int limit, IntSupplier dynamicLimit,
                            BiPredicate<ItemStack, AutomationType> canExtract,
                            BiPredicate<ItemStack, AutomationType> canInsert,
                            Predicate<ItemStack> validator,
@@ -30,6 +32,7 @@ public class IntegratedSlot extends BasicInventorySlot {
                            ContainerSlotType slotType) {
         super(canExtract, canInsert, validator, listener, x, y);
         this.limit = limit;
+        this.dynamicLimit = dynamicLimit;
         this.extractAllowed = canExtract;
         this.guiX = x;
         this.guiY = y;
@@ -70,12 +73,22 @@ public class IntegratedSlot extends BasicInventorySlot {
                                     Predicate<ItemStack> validator,
                                     IContentsListener listener, int x, int y,
                                     ContainerSlotType slotType) {
-        return new IntegratedSlot(limit, canExtract, canInsert, validator, listener, x, y, slotType);
+        return new IntegratedSlot(limit, null, canExtract, canInsert, validator, listener, x, y, slotType);
+    }
+
+    /** 容量随模块/升级配置动态变化的槽；getLimit 每次读取最新值。 */
+    public static IntegratedSlot of(IntSupplier dynamicLimit,
+                                    BiPredicate<ItemStack, AutomationType> canExtract,
+                                    BiPredicate<ItemStack, AutomationType> canInsert,
+                                    Predicate<ItemStack> validator,
+                                    IContentsListener listener, int x, int y,
+                                    ContainerSlotType slotType) {
+        return new IntegratedSlot(0, dynamicLimit, canExtract, canInsert, validator, listener, x, y, slotType);
     }
 
     @Override
     public int getLimit(ItemStack stack) {
-        return limit;
+        return dynamicLimit == null ? limit : Math.max(0, dynamicLimit.getAsInt());
     }
 
     /**

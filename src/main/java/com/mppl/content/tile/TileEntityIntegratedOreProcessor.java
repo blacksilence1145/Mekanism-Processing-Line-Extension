@@ -6,6 +6,7 @@ import com.mppl.MPPLMod;
 import com.mppl.content.OreKind;
 import com.mppl.content.MekTierCompat;
 import com.mppl.content.item.IntegratedModuleItem;
+import com.mppl.content.module.IntegratedModuleSpec;
 import com.mppl.content.module.IntegratedSpeedProfile;
 import com.mppl.inventory.slot.IntegratedSlot;
 import com.mppl.recipe.integrated.IntegratedOrePlan;
@@ -26,6 +27,7 @@ import mekanism.api.fluid.IExtendedFluidTank;
 import mekanism.api.inventory.IInventorySlot;
 import mekanism.common.capabilities.Capabilities;
 import mekanism.common.capabilities.energy.MachineEnergyContainer;
+import mekanism.common.capabilities.fluid.BasicFluidTank;
 import mekanism.common.capabilities.holder.chemical.ChemicalTankHelper;
 import mekanism.common.capabilities.holder.chemical.IChemicalTankHolder;
 import mekanism.common.capabilities.holder.energy.EnergyContainerHelper;
@@ -78,14 +80,19 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.function.IntSupplier;
+import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 
 /**
  * 集成矿物处理系统：把从托卡马克/浸出/溶解/压射/提纯入口到粉碎机的线性倍矿链装进一台 5×2×3 机器。
  *
- * <p>模块槽只接受独立的处理模块物品，由模块规格提供基础并行数与速度档案；模块自身的升级、
- * 能量或存储不存在也不读取。所有阶段共享一体机的速度、并行、创造和能量升级，阶段 6 洗涤
- * 使用原生 {@code 2^速度升级} 批处理模型。机器本身不向控制器暴露对外资源能力，物品/化学品/
- * 流体/能量全部走背面与正面的固定端口。</p>
+ * <p>模块槽只接受独立的处理模块物品，由模块规格提供基准线程数与速度档案；机器保持单线程多并行的
+ * 串行批处理，不创建真实线程实例。全局最低模块线程数 P_min 与全局最低模块数量 N_min 决定逻辑线程
+ * 数 L=P_min×N_min；入口矿石与外部试剂按 L 放大消耗，中间产物不放大，最终产出在出口按 L 放大。
+ * 阶段 2 不参与 P_min/N_min，并保持反质子合成模块原有的并行逻辑。模块自身的升级、能量或存储不存在
+ * 也不读取。所有阶段共享一体机的速度、堆叠、创造和能量升级，阶段 6 洗涤使用原生 {@code 2^速度升级}
+ * 批处理模型。机器本身不向控制器暴露对外资源能力，物品/化学品/流体/能量全部走固定端口。</p>
  */
 public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMachine implements IBoundingBlock {
 
@@ -94,9 +101,6 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
     public static final int EXTERNAL_CHEMICAL_COUNT = 6;
     public static final int EXTERNAL_FLUID_COUNT = 2;
     public static final int INTERMEDIATE_ITEM_COUNT = 6;
-    /** 单个成品槽容量（U 形链末端单槽和 9×n 输出缓存区的每个槽都一样）。 */
-    public static final int FINAL_OUTPUT_LIMIT = 32768;
-    private static final int OUTPUT_BUFFER_LIMIT = 4096;
     /** 9×n 输出缓存区的列数。 */
     public static final int OUTPUT_BUFFER_COLUMNS = 9;
     /** 输出缓存区每次显示的固定行数（其余行用鼠标滚轮滚动）。 */
@@ -162,13 +166,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
     private static final int[] ITEM_OUTPUT_STAGES = {2, 3, 4, 7, 8, 9};
 
     private static final String NBT_TARGET = "TargetEntry";
-    private static final long EXTERNAL_CHEMICAL_CAPACITY = 3_240_000L;
-    private static final long INTERNAL_CHEMICAL_CAPACITY = 3_240_000L;
-    private static final int EXTERNAL_FLUID_CAPACITY = 3_240_000;
-    private static final int ORE_LIMIT = 32768;
-    private static final int FLUORITE_LIMIT = 32768;
-    private static final int INTERMEDIATE_LIMIT = 32768;
-    /** 每阶段一个模块槽，首版固定 64 容量，不做配置项。 */
+    /** 每阶段一个模块槽，容量固定 64，不参与缓存缩放。 */
     private static final int MODULE_LIMIT = 64;
 
     private static final ResourceLocation[] EXTERNAL_CHEMICAL_IDS = {
@@ -307,7 +305,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
             builder.addSlot(slot);
         }
 
-        this.oreInputSlot = IntegratedSlot.of(ORE_LIMIT,
+        this.oreInputSlot = IntegratedSlot.of(this::oreInputCapacity,
                 (stack, automation) -> automation == AutomationType.INTERNAL
                         || automation == AutomationType.MANUAL,
                 (stack, automation) -> canAcceptEntryItem(stack),
@@ -315,7 +313,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
                 listener, ORE_INPUT_X, ORE_INPUT_Y, ContainerSlotType.INPUT);
         builder.addSlot(oreInputSlot);
 
-        this.fluoriteSlot = IntegratedSlot.of(FLUORITE_LIMIT,
+        this.fluoriteSlot = IntegratedSlot.of(this::itemSlotCapacity,
                 (stack, automation) -> automation != AutomationType.EXTERNAL,
                 (stack, automation) -> true,
                 stack -> isFluorite(stack),
@@ -338,7 +336,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
                 // 客户端的滚动容器槽会覆盖实际坐标；这里给容器槽一个稳定的基础位置。
                 y = OUTPUT_BUFFER_Y + Math.min(bufferRow % OUTPUT_BUFFER_VISIBLE_ROWS, OUTPUT_BUFFER_VISIBLE_ROWS - 1) * 18;
             }
-            IntegratedSlot slot = IntegratedSlot.of(i == 0 ? FINAL_OUTPUT_LIMIT : OUTPUT_BUFFER_LIMIT,
+            IntegratedSlot slot = IntegratedSlot.of(this::outputSlotCapacity,
                     (stack, automation) -> true,
                     (stack, automation) -> automation == AutomationType.INTERNAL,
                     stack -> true,
@@ -358,7 +356,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         this.intermediateSlots = new IntegratedSlot[INTERMEDIATE_ITEM_COUNT];
         for (int i = 0; i < INTERMEDIATE_STAGES.length; i++) {
             int stage = INTERMEDIATE_STAGES[i];
-            IntegratedSlot slot = IntegratedSlot.of(INTERMEDIATE_LIMIT,
+            IntegratedSlot slot = IntegratedSlot.of(this::itemSlotCapacity,
                     (stack, automation) -> automation == AutomationType.INTERNAL,
                     (stack, automation) -> automation == AutomationType.INTERNAL,
                     stack -> true,
@@ -382,16 +380,18 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         for (int i = 0; i < EXTERNAL_CHEMICAL_COUNT; i++) {
             Chemical chemical = MekanismAPI.CHEMICAL_REGISTRY.get(EXTERNAL_CHEMICAL_IDS[i]);
             externalChemicals[i] = chemical;
-            externalChemicalTanks[i] = BasicChemicalTank.create(EXTERNAL_CHEMICAL_CAPACITY,
-                    chem -> true,
-                    chem -> true,
+            externalChemicalTanks[i] = new DynamicChemicalTank(externalTankCapacityLong(),
+                    this::externalTankCapacityLong,
                     chem -> chemical != null && !chemical.isEmptyType() && chem == chemical,
                     listener);
             builder.addTank(externalChemicalTanks[i]);
         }
-        this.plasmaTank = BasicChemicalTank.createAllValid(INTERNAL_CHEMICAL_CAPACITY, listener);
-        this.dirtySlurryTank = BasicChemicalTank.createAllValid(INTERNAL_CHEMICAL_CAPACITY, listener);
-        this.cleanSlurryTank = BasicChemicalTank.createAllValid(INTERNAL_CHEMICAL_CAPACITY, listener);
+        this.plasmaTank = new DynamicChemicalTank(tankCapacityLong(), this::tankCapacityLong,
+                chem -> true, listener);
+        this.dirtySlurryTank = new DynamicChemicalTank(tankCapacityLong(), this::tankCapacityLong,
+                chem -> true, listener);
+        this.cleanSlurryTank = new DynamicChemicalTank(tankCapacityLong(), this::tankCapacityLong,
+                chem -> true, listener);
         this.internalChemicalTanks = new IChemicalTank[]{plasmaTank, dirtySlurryTank, cleanSlurryTank};
         // 内部罐仅以只读视图暴露给 Jade；外部输入仍由背面化学端口和控制器外壳能力访问。
         for (IChemicalTank tank : internalChemicalTanks) {
@@ -438,16 +438,12 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
     protected IFluidTankHolder getInitialFluidTanks(IContentsListener listener) {
         FluidTankHelper builder = FluidTankHelper.forSideWithConfig(this);
         this.externalFluidTanks = new IExtendedFluidTank[EXTERNAL_FLUID_COUNT];
-        this.externalFluidTanks[0] = mekanism.common.capabilities.fluid.BasicFluidTank.create(
-                EXTERNAL_FLUID_CAPACITY,
-                fluid -> true,
-                fluid -> true,
+        this.externalFluidTanks[0] = new DynamicFluidTank(externalTankCapacityInt(),
+                this::externalTankCapacityInt,
                 fluid -> fluid.getFluid() == Fluids.LAVA,
                 listener);
-        this.externalFluidTanks[1] = mekanism.common.capabilities.fluid.BasicFluidTank.create(
-                EXTERNAL_FLUID_CAPACITY,
-                fluid -> true,
-                fluid -> true,
+        this.externalFluidTanks[1] = new DynamicFluidTank(externalTankCapacityInt(),
+                this::externalTankCapacityInt,
                 fluid -> fluid.getFluid() == Fluids.WATER,
                 listener);
         // 两个外部流体罐同时供 Jade 显示和控制器外壳能力访问；固定端口仍可访问同一批罐。
@@ -455,6 +451,115 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
             builder.addTank(tank);
         }
         return builder.build();
+    }
+
+    /**
+     * 处理模块基准线程数 P 对应的单线程物品槽容量。
+     * 1–9 → 64；11–12 → 512；13–14 → 1024；15–16 → 2048；17–19 → 4096。
+     * P=10 不是现有等级，按 1–9 档处理。
+     */
+    public static int itemCapacityForProcesses(int processes) {
+        if (processes <= 9) {
+            return 64;
+        }
+        if (processes >= 17) {
+            return 4096;
+        }
+        if (processes >= 15) {
+            return 2048;
+        }
+        if (processes >= 13) {
+            return 1024;
+        }
+        if (processes >= 11) {
+            return 512;
+        }
+        return 64;
+    }
+
+    /** 除矿物入口与最终输出缓存外，其余物品槽的聚合容量。 */
+    private int itemSlotCapacity() {
+        return itemCapacityForProcesses(getStandardProcesses());
+    }
+
+    /** 矿物入口槽、全部 9×n+1 输出缓存：在单线程容量上再乘 N_min。 */
+    private int oreInputCapacity() {
+        return scaledItemCapacity();
+    }
+
+    private int outputSlotCapacity() {
+        return scaledItemCapacity();
+    }
+
+    private int scaledItemCapacity() {
+        long capacity = (long) itemCapacityForProcesses(getStandardProcesses())
+                * Math.max(1, getMinimumModuleCount());
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(1L, capacity));
+    }
+
+    /** 所有化学品/流体储罐的统一容量基数（已按 P_min² 缩放）；化学品使用 long。 */
+    private long tankCapacityLong() {
+        long base = Math.max(1L, MPPLConfig.integratedOreTankBaseCapacity());
+        long p = Math.max(1L, getStandardProcesses());
+        if (p > Long.MAX_VALUE / p) {
+            return Long.MAX_VALUE;
+        }
+        long scaled = p * p;
+        if (base > Long.MAX_VALUE / scaled) {
+            return Long.MAX_VALUE;
+        }
+        return base * scaled;
+    }
+
+    /** 流体罐容量为 int，因此对超大数据截断。 */
+    private int tankCapacityInt() {
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(1L, tankCapacityLong()));
+    }
+
+    /**
+     * 外部试剂储罐：在基础 × P_min² 之上再乘 N_min，匹配外部试剂消耗的 L=P_min×N_min 缩放。
+     * 内部中间体罐仍只按 P_min²。
+     */
+    private long externalTankCapacityLong() {
+        return saturatingMultiply(tankCapacityLong(), Math.max(1, getMinimumModuleCount()));
+    }
+
+    private int externalTankCapacityInt() {
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(1L, externalTankCapacityLong()));
+    }
+
+    /** 动态化学品罐：容量按传入的容量提供器实时计算，避免模块变更时重建/丢失库存。 */
+    private final class DynamicChemicalTank extends BasicChemicalTank {
+        private final LongSupplier capacity;
+
+        DynamicChemicalTank(long initialCapacity, LongSupplier capacity,
+                            Predicate<Chemical> validator, IContentsListener listener) {
+            super(Math.max(1L, initialCapacity), BasicChemicalTank.alwaysTrueBi,
+                    BasicChemicalTank.alwaysTrueBi, validator, null, listener);
+            this.capacity = capacity;
+        }
+
+        @Override
+        public long getCapacity() {
+            return capacity.getAsLong();
+        }
+    }
+
+    /** 动态流体罐：容量按传入的容量提供器实时计算；容量按 int 截断。 */
+    private final class DynamicFluidTank extends BasicFluidTank {
+        private final IntSupplier capacity;
+
+        DynamicFluidTank(int initialCapacity, IntSupplier capacity,
+                         Predicate<FluidStack> validator, IContentsListener listener) {
+            super(Math.max(1, initialCapacity), (fluid, automation) -> true,
+                    (fluid, automation) -> true, validator, listener);
+            this.capacity = capacity;
+        }
+
+        @Override
+        public int getCapacity() {
+            return capacity.getAsInt();
+        }
     }
 
     @Override
@@ -730,16 +835,65 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         return module.spec().appliesTo(stage);
     }
 
+    /**
+     * 全局基准线程数 P_min：当前已安装模块中（排除阶段 2）最低的单模块线程数；
+     * 模块安装数量不影响该值。没有可用模块时退回 1。
+     */
+    public int getStandardProcesses() {
+        int minProcesses = Integer.MAX_VALUE;
+        if (moduleSlots != null) {
+            for (int stage = 1; stage <= STAGE_COUNT; stage++) {
+                IntegratedSlot slot = moduleSlots[stage - 1];
+                if (stage == 2 || slot == null || !validModule(stage, slot.getStack())) {
+                    continue;
+                }
+                IntegratedModuleSpec spec = ((IntegratedModuleItem) slot.getStack().getItem()).spec();
+                minProcesses = Math.min(minProcesses, spec.processes());
+            }
+        }
+        return minProcesses == Integer.MAX_VALUE ? 1 : minProcesses;
+    }
+
+    /**
+     * 全局模块安装数 N_min：当前已安装模块中（排除阶段 2）最低的槽内数量；
+     * 不受模块等级影响。没有可用模块时退回 1。
+     */
+    public int getMinimumModuleCount() {
+        int minCount = Integer.MAX_VALUE;
+        if (moduleSlots != null) {
+            for (int stage = 1; stage <= STAGE_COUNT; stage++) {
+                IntegratedSlot slot = moduleSlots[stage - 1];
+                if (stage == 2 || slot == null || !validModule(stage, slot.getStack())) {
+                    continue;
+                }
+                minCount = Math.min(minCount, Math.max(1, slot.getCount()));
+            }
+        }
+        return minCount == Integer.MAX_VALUE ? 1 : minCount;
+    }
+
+    /** 伪多线程逻辑线程数 L = P_min × N_min；不是真实并行数。 */
+    public long getLogicalThreadCount() {
+        return (long) getStandardProcesses() * getMinimumModuleCount();
+    }
+
+    /**
+     * 面向单阶段并行计算的基础并行数：
+     * 阶段 2 仍按反质子合成模块自身的 processes × 数量；其余阶段统一取全局 N_min。
+     */
     private int baseParallel(int stage) {
         if (moduleSlots == null || stage < 1 || stage > STAGE_COUNT) {
             return 1;
         }
-        return baseParallelForModule(stage, moduleSlots[stage - 1].getStack());
+        if (stage == 2) {
+            return baseParallelForModule(stage, moduleSlots[stage - 1].getStack());
+        }
+        return Math.max(1, getMinimumModuleCount());
     }
 
     /**
-     * 某个处理模块能给某阶段贡献多少基础并行：模块规格的 processes × 槽内数量。
-     * 非本阶段模块或非模块物品返回 1。模块没有自己的升级、能量或存储，也不读取任何工厂等级。
+     * 某个处理模块自身规格的 processes × 槽内数量。
+     * 模块没有自己的升级、能量或存储，也不读取任何工厂等级；阶段 2 以及模块验收仍使用该口径。
      */
     public static int baseParallelForModule(int stage, ItemStack stack) {
         if (stage < 1 || stage > STAGE_COUNT || stack == null || stack.isEmpty()
@@ -1171,8 +1325,45 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
     }
 
     /**
+     * 一次操作的物品输入量。入口矿石与外部物品试剂（氟石粉）按逻辑线程数 L 放大；
+     * 中间产物输入不放大。
+     */
+    private long itemInputNeed(IntegratedOrePlan.StagePlan stagePlan) {
+        long base = stagePlan.itemInputAmount();
+        if (base <= 0L) {
+            return 0L;
+        }
+        if (stagePlan.itemSource() == IntegratedOrePlan.ItemSource.ENTRY
+                || stagePlan.itemSource() == IntegratedOrePlan.ItemSource.FLUORITE) {
+            return saturatingMultiply(base, getLogicalThreadCount());
+        }
+        return base;
+    }
+
+    /** 一次操作的流体输入量：本链的流体输入全部是外部试剂，按 L 放大。 */
+    private long fluidInputNeed(IntegratedOrePlan.StagePlan stagePlan) {
+        long base = stagePlan.fluidInputAmount();
+        return base <= 0L ? 0L : saturatingMultiply(base, getLogicalThreadCount());
+    }
+
+    /**
+     * 一次操作的物品产出量。中间阶段不放大；仅链末端（第 10 步）的最终产物按 L 放大。
+     * 化学品产出（中间体）不放大。
+     */
+    private long itemOutputPerOperation(IntegratedOrePlan.StagePlan stagePlan) {
+        ItemStack output = stagePlan.itemOutput();
+        if (output.isEmpty()) {
+            return 0L;
+        }
+        long base = output.getCount();
+        return stagePlan.stage() == STAGE_COUNT
+                ? saturatingMultiply(base, getLogicalThreadCount()) : base;
+    }
+
+    /**
      * 一次操作实际消耗的化学品数量。链条内部的等离子体、污浊浆液、纯净浆液是
-     * 严格按比例传递的中间体，必须按配方原量传递；速度/化学品升级只缩放外部试剂。
+     * 严格按比例传递的中间体，必须按配方原量传递；速度/化学品升级只缩放外部试剂，
+     * 外部试剂再按逻辑线程数 L 放大（伪多线程化的入口/试剂消耗缩放）。
      */
     private long chemicalInputNeed(IntegratedOrePlan.StagePlan stagePlan) {
         long base = stagePlan.chemicalInputAmount();
@@ -1182,7 +1373,8 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         if (stagePlan.chemicalSource() == IntegratedOrePlan.ChemicalSource.PREVIOUS_CHEMICAL) {
             return base;
         }
-        return MPPLUpgradeHelper.chemicalUsagePerOperation(this, base);
+        long upgraded = MPPLUpgradeHelper.chemicalUsagePerOperation(this, base);
+        return saturatingMultiply(upgraded, getLogicalThreadCount());
     }
 
     private int chooseBatch(int stage, IntegratedOrePlan.StagePlan stagePlan) {
@@ -1196,7 +1388,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         // item input
         if (stagePlan.itemSource() != IntegratedOrePlan.ItemSource.NONE) {
             Item input = stagePlan.itemInput().getItem();
-            long need = stagePlan.itemInputAmount();
+            long need = itemInputNeed(stagePlan);
             if (need <= 0) {
                 return 0;
             }
@@ -1231,16 +1423,16 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
             if (tank == null || tank.getFluid().getFluid() != stagePlan.fluidInput().getFluid()) {
                 return 0;
             }
-            long need = stagePlan.fluidInputAmount();
+            long need = fluidInputNeed(stagePlan);
             if (need <= 0) {
                 return 0;
             }
             ops = Math.min(ops, tank.getFluidAmount() / need);
         }
 
-        // item output capacity
+        // item output capacity（最终产物按 L 放大，中间产物不放大）
         if (!stagePlan.itemOutput().isEmpty()) {
-            long perOp = stagePlan.itemOutput().getCount();
+            long perOp = itemOutputPerOperation(stagePlan);
             if (perOp <= 0) {
                 return 0;
             }
@@ -1402,7 +1594,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         if (stagePlan.itemSource() == IntegratedOrePlan.ItemSource.NONE) {
             return;
         }
-        long amount = Math.multiplyExact(stagePlan.itemInputAmount(), batch);
+        long amount = Math.multiplyExact(itemInputNeed(stagePlan), batch);
         if (amount <= 0) {
             return;
         }
@@ -1441,7 +1633,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         if (tank == null) {
             return;
         }
-        long amount = Math.multiplyExact(stagePlan.fluidInputAmount(), batch);
+        long amount = Math.multiplyExact(fluidInputNeed(stagePlan), batch);
         if (amount > 0) {
             tank.extract((int) Math.min(Integer.MAX_VALUE, amount), Action.EXECUTE, AutomationType.INTERNAL);
         }
@@ -1451,7 +1643,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         if (stagePlan.itemOutput().isEmpty()) {
             return;
         }
-        long total = Math.multiplyExact((long) stagePlan.itemOutput().getCount(), batch);
+        long total = Math.multiplyExact(itemOutputPerOperation(stagePlan), batch);
         if (total <= 0) {
             return;
         }

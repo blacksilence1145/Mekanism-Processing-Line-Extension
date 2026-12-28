@@ -274,8 +274,8 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
             public int getScaledLevel() {
                 int scaled = super.getScaledLevel();
                 IChemicalTank tank = tile.getInternalChemicalTank(tankIndex);
-                // 内部罐容量 3,240,000 mB；像 650 mB 等离子体只占 0.02%，原版会画成 0px，
-                // 看起来像空罐。只要非空至少显示 1px，精确数值仍由悬浮提示给出。
+                // 内部罐容量随 P_min 动态变化；像 650 mB 等离子体可能只占极小比例，原版会画成
+                // 0px，看起来像空罐。只要非空至少显示 1px，精确数值仍由悬浮提示给出。
                 return scaled == 0 && tank != null && !tank.getStack().isEmpty() ? 1 : scaled;
             }
         }));
@@ -453,6 +453,17 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
             drawInactiveProductCaches(graphics, start);
         }
         drawOutputBuffer(graphics, mouseX, mouseY);
+        drawThreadCount(graphics);
+    }
+
+    /** 9×n 输出缓存右侧空白区的“当前线程：Lx”提示；L=P_min×N_min，仅为伪多线程显示值。 */
+    private void drawThreadCount(GuiGraphics graphics) {
+        int x = TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_X
+                + TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_COLUMNS * 18 + 14;
+        int y = TileEntityIntegratedOreProcessor.OUTPUT_BUFFER_Y + 16;
+        graphics.drawString(font, Component.translatable("gui." + MPPLRegistration.MODID
+                + ".integrated.threads"), x, y, 0x404040, false);
+        graphics.drawString(font, tile.getLogicalThreadCount() + "x", x, y + 11, 0x404040, false);
     }
 
     private void drawEmptyModulePlus(GuiGraphics graphics) {

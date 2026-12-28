@@ -9,8 +9,6 @@ import com.mppl.registration.MPPLRegistration;
  * 工厂方块或任何外部模组的等级枚举。阶段编号与一体机流水线的 1..10 保持一致。</p>
  */
 public enum IntegratedModuleStage {
-    /** 管理员级操作协议专用：不对应具体阶段，可在 1..10 任意一个模块槽使用。 */
-    ALL_STAGES(0, "all_stages", "全部阶段", "All Stages"),
     PLASMA_IONIZING(1, "plasma_ionizing", "等离子化", "Plasma Ionizing"),
     ANTIPROTON_SYNTHESIS(2, "antiproton_synthesis", "反质子合成", "Antiproton Synthesis"),
     CRACKING(3, "cracking", "高能反应", "Cracking"),
@@ -55,9 +53,9 @@ public enum IntegratedModuleStage {
         return "module." + MPPLRegistration.MODID + ".stage." + number;
     }
 
-    /** 第 2 阶段由 4 个反质子合成模块独占；管理员协议没有阶段专属工厂模块。 */
+    /** 第 2 阶段由 4 个反质子合成模块独占。 */
     public boolean hasFactoryModules() {
-        return this != ANTIPROTON_SYNTHESIS && this != ALL_STAGES;
+        return this != ANTIPROTON_SYNTHESIS;
     }
 
     public static IntegratedModuleStage byNumber(int number) {

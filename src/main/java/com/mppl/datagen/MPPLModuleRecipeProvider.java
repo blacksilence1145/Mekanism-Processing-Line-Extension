@@ -28,7 +28,7 @@ import java.util.concurrent.CompletableFuture;
  * EME 四条使用 {@code ACT/PXQ/TCA} 的两台模块二合一链路。</p>
  *
  * <p>所有配方都是 {@code minecraft:crafting_shaped}，不参与 NBT 合成；外部来源的配方按
- * 引用到的模组自动加 {@code neoforge:mod_loaded} 条件。管理员协议没有配方。</p>
+ * 引用到的模组自动加 {@code neoforge:mod_loaded} 条件。</p>
  */
 public final class MPPLModuleRecipeProvider implements DataProvider {
 
@@ -49,8 +49,7 @@ public final class MPPLModuleRecipeProvider implements DataProvider {
         int recipesB = 0;
 
         for (IntegratedModuleStage stage : IntegratedModuleStage.values()) {
-            if (stage == IntegratedModuleStage.ALL_STAGES
-                    || stage == IntegratedModuleStage.ANTIPROTON_SYNTHESIS) {
+            if (stage == IntegratedModuleStage.ANTIPROTON_SYNTHESIS) {
                 continue;
             }
             IntegratedModuleSpec single = IntegratedModules.forStage(stage.number()).stream()

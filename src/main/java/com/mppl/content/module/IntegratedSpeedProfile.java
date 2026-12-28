@@ -10,8 +10,8 @@ import com.mppl.registration.MPPLRegistration;
  *       速度升级缩短周期，不改变每个批次的并行数；</li>
  *   <li>{@link #WASHING_2N}：洗涤阶段使用 Mekanism 化学洗涤机的原生模型，
  *       周期固定 1 tick，每 tick 操作数乘 {@code 2^速度升级数}；</li>
- *   <li>{@link #ADAPTIVE}：跨全部阶段通用的管理员协议，按实际阶段解析为
- *       第 6 步 {@link #WASHING_2N}，其余阶段 {@link #GENERIC}。</li>
+ *   <li>{@link #ADAPTIVE}：跨阶段通用模块按实际阶段解析为第 6 步
+ *       {@link #WASHING_2N}，其余阶段 {@link #GENERIC}（供后续通用模块使用）。</li>
  * </ul>
  */
 public enum IntegratedSpeedProfile {

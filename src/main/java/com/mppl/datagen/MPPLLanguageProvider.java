@@ -31,11 +31,11 @@ public class MPPLLanguageProvider extends LanguageProvider {
         add("itemGroup." + MPPLRegistration.MODID + ".modules",
                 chinese ? "处理模块" : "Processing Modules");
 
-        // 一体机处理模块：全部模块共享阶段/并行/速度档案提示；模块名由独立规格提供。
+        // 一体机处理模块：全部模块共享阶段/基础线程/速度档案提示；模块名由独立规格提供。
         add("module." + MPPLRegistration.MODID + ".tooltip.stage",
                 chinese ? "适用阶段: %s" : "Stage: %s");
         add("module." + MPPLRegistration.MODID + ".tooltip.parallel",
-                chinese ? "基础并行: %s" : "Base parallel: %s");
+                chinese ? "基础线程: %s" : "Base threads: %s");
         add("module." + MPPLRegistration.MODID + ".tooltip.speed",
                 chinese ? "速度档案: %s" : "Speed profile: %s");
         add("module." + MPPLRegistration.MODID + ".speed.generic",
@@ -239,7 +239,7 @@ public class MPPLLanguageProvider extends LanguageProvider {
         add("gui." + MPPLRegistration.MODID + ".chemical_async.search_variant",
                 chinese ? "搜索目标/停点" : "Search targets/stops");
         add("gui." + MPPLRegistration.MODID + ".chemical_async.processes",
-                chinese ? "进程" : "Processes");
+                chinese ? "线程" : "Threads");
         add("gui." + MPPLRegistration.MODID + ".chemical_async.back",
                 chinese ? "返回" : "Back");
         add("gui." + MPPLRegistration.MODID + ".chemical_async.worker_idle",
@@ -247,13 +247,15 @@ public class MPPLLanguageProvider extends LanguageProvider {
         add("gui." + MPPLRegistration.MODID + ".chemical_async.worker_waiting",
                 chinese ? "等待" : "Waiting");
         add("gui." + MPPLRegistration.MODID + ".chemical_async.process_summary",
-                chinese ? "进程 %s/%s" : "Processes %s/%s");
+                chinese ? "线程 %s/%s" : "Threads %s/%s");
         add("gui." + MPPLRegistration.MODID + ".chemical_async.process_batch",
                 chinese ? "批量×%s" : "Batch x%s");
         add("gui." + MPPLRegistration.MODID + ".integrated.machines",
                 chinese ? "模块" : "Modules");
         add("gui." + MPPLRegistration.MODID + ".integrated.back",
                 chinese ? "返回" : "Back");
+        add("gui." + MPPLRegistration.MODID + ".integrated.threads",
+                chinese ? "当前线程:" : "Threads:");
 
         // 游戏内「模组配置」界面（NeoForge ConfigurationScreen）
         add(MPPLRegistration.MODID + ".configuration.title", chinese ? "通用机械：倍矿产线 配置" : "Mekanism: Processing Line Extension Config");

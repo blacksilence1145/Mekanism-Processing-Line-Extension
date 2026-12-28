@@ -10,9 +10,9 @@ import org.jetbrains.annotations.Nullable;
 /**
  * 处理模块的完整目录。
  *
- * <p>这里显式列出 17 个工厂等级、9 个普通阶段、4 个反质子合成等级与 1 个管理员协议；
+ * <p>这里显式列出 17 个工厂等级、9 个普通阶段与 4 个反质子合成等级；
  * 这是完整规格目录，注册阶段会按 {@link IntegratedModuleSpec#isAvailable()} 过滤来源模组缺失的
- * EM / MEKE / EME 工厂模块。顺序就是“处理模块”创造栏的展示顺序：管理员协议最前，之后阶段 1..10，
+ * EM / MEKE / EME 工厂模块。顺序就是“处理模块”创造栏的展示顺序：阶段 1..10，
  * 每阶段单机模块在前、工厂模块按等级展示顺序在后；第 2 阶段显示 1..4 级反质子合成模块。</p>
  */
 public final class IntegratedModules {
@@ -25,20 +25,7 @@ public final class IntegratedModules {
 
     static {
         List<IntegratedModuleSpec> specs = new ArrayList<>();
-        // 管理员协议放在处理模块创造栏最前面，可在全部十个阶段通用。
-        specs.add(new IntegratedModuleSpec(
-                "endministrator_operation_protocol",
-                IntegratedModuleStage.ALL_STAGES,
-                33_554_431,
-                IntegratedSpeedProfile.ADAPTIVE,
-                IntegratedModuleKind.ADMIN,
-                null,
-                "管理员级操作协议",
-                "Endministrator Operation Protocol"));
         for (IntegratedModuleStage stage : IntegratedModuleStage.values()) {
-            if (stage == IntegratedModuleStage.ALL_STAGES) {
-                continue;
-            }
             if (stage == IntegratedModuleStage.ANTIPROTON_SYNTHESIS) {
                 addAntiprotonModules(specs, stage);
                 continue;

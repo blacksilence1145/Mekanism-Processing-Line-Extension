@@ -83,6 +83,8 @@ public final class MPPLConfig {
     public static final ModConfigSpec.DoubleValue LARGE_CHEMICAL_ASYNC_SPEED_MULTIPLIER;
     /** Integrated machine output buffer rows n (9×n plus the final output slot). */
     public static final ModConfigSpec.IntValue INTEGRATED_ORE_OUTPUT_ROWS;
+    /** Base capacity (mB) of every integrated-machine tank; internal = base × P_min², external reagent = that × N_min. */
+    public static final ModConfigSpec.LongValue INTEGRATED_ORE_TANK_BASE_CAPACITY;
     public static final ModConfigSpec.LongValue INTEGRATED_ORE_USAGE;
     public static final ModConfigSpec.LongValue INTEGRATED_ORE_STORAGE;
     /** Base ticks per equivalent infusing operation. */
@@ -202,6 +204,8 @@ public final class MPPLConfig {
                 .defineInRange("largeChemicalAsyncSpeedMultiplier", 4.0D, 0.1D, 64.0D);
         INTEGRATED_ORE_OUTPUT_ROWS = builder.comment("Number of rows n in the integrated machine's 9×n output buffer (min 6, default 6, max 1024; the GUI shows two rows and scrolls). Re-enter the world/server after changing this; reducing n discards items in removed slots.")
                 .defineInRange("integratedOreOutputRows", 6, 6, 1024);
+        INTEGRATED_ORE_TANK_BASE_CAPACITY = builder.comment("Base capacity (mB) of every integrated-machine tank (external reagent and internal intermediate); internal = base × P_min², external reagent = base × P_min² × N_min. Default 10000.")
+                .defineInRange("integratedOreTankBaseCapacity", 10_000L, 1L, Long.MAX_VALUE);
         INTEGRATED_ORE_USAGE = builder.comment("Integrated ore processing system fixed base energy usage (J/t; the machine's own upgrades apply per Mekanism's standard rules).")
                 .defineInRange("integratedOreProcessingUsage", 15_000L, 0L, Long.MAX_VALUE);
         INTEGRATED_ORE_STORAGE = builder.comment("Integrated ore processing system fixed base energy storage (J; the machine's own energy upgrades are allowed).")
@@ -432,6 +436,15 @@ public final class MPPLConfig {
             return Math.max(6, Math.min(1024, INTEGRATED_ORE_OUTPUT_ROWS.get()));
         } catch (Throwable ignored) {
             return 6;
+        }
+    }
+
+    /** Base capacity (mB) of each integrated-machine tank; defaults to the documented 10000. */
+    public static long integratedOreTankBaseCapacity() {
+        try {
+            return Math.max(1L, INTEGRATED_ORE_TANK_BASE_CAPACITY.get());
+        } catch (Throwable ignored) {
+            return 10_000L;
         }
     }
 

@@ -299,8 +299,9 @@ public final class MPPLCommonEvents {
     }
 
     /**
-     * 机器槽回归：基础/单机/反质子/管理员模块始终注册，EM/MEKE/EME 模块按来源模组门控；
-     * 只接受本阶段模块（管理员协议任意阶段）、可堆叠到 64。模块并行按 processes × 数量 计算。
+     * 机器槽回归：基础/单机/反质子模块始终注册，EM/MEKE/EME 模块按来源模组门控；
+     * 只接受本阶段模块、可堆叠到 64。模块规格的 processes × 数量由模块验收验证；
+     * 一体机实际基础并行另按全局最低模块数量 N_min 计算。
      */
     private static void verifyIntegratedModuleAcceptance(
             com.mppl.content.tile.TileEntityIntegratedOreProcessor tile) {
@@ -319,9 +320,6 @@ public final class MPPLCommonEvents {
             int factoryCount = 0;
             int singleCount = 0;
             int antiprotonCount = 0;
-            int adminCount = 0;
-            int adminStages = 0;
-            int adminParallelStages = 0;
             boolean profilesOk = true;
             boolean colorsOk = true;
 
@@ -330,7 +328,7 @@ public final class MPPLCommonEvents {
             boolean emeLoaded = net.neoforged.fml.ModList.get().isLoaded("emextras");
             int expectedFactory = 4 * 9 + (emLoaded ? 5 * 9 : 0) + (mekeLoaded ? 4 * 9 : 0)
                     + (emeLoaded ? 4 * 9 : 0);
-            int expectedTotal = expectedFactory + 9 + 4 + 1;
+            int expectedTotal = expectedFactory + 9 + 4;
 
             for (IntegratedModuleSpec spec : IntegratedModules.all()) {
                 var itemEntry = MPPLRegistration.MODULE_ITEMS.get(spec.id());
@@ -345,7 +343,6 @@ public final class MPPLCommonEvents {
                     case FACTORY -> factoryCount++;
                     case SINGLE -> singleCount++;
                     case ANTIPROTON -> antiprotonCount++;
-                    case ADMIN -> adminCount++;
                 }
                 if (itemEntry == null) {
                     pass = false;
@@ -360,37 +357,19 @@ public final class MPPLCommonEvents {
                     unplaceableOk++;
                 }
                 long expected = Math.min(Integer.MAX_VALUE, (long) spec.processes() * 4L);
-                if (spec.isAllStages()) {
-                    for (int stage = 1; stage <= 10; stage++) {
-                        if (moduleSlots[stage - 1].insertItem(stack, Action.SIMULATE,
-                                AutomationType.MANUAL).isEmpty()) {
-                            adminStages++;
-                        }
-                        if (com.mppl.content.tile.TileEntityIntegratedOreProcessor
-                                .baseParallelForModule(stage, stack) == (int) expected) {
-                            adminParallelStages++;
-                        }
-                    }
-                    if (spec.speedProfile() != IntegratedSpeedProfile.ADAPTIVE
-                            || spec.speedProfile().resolveForStage(5) != IntegratedSpeedProfile.GENERIC
-                            || spec.speedProfile().resolveForStage(6) != IntegratedSpeedProfile.WASHING_2N) {
-                        profilesOk = false;
-                    }
-                } else {
-                    int stage = spec.stageNumber();
-                    if (moduleSlots[stage - 1].insertItem(stack, Action.SIMULATE,
-                            AutomationType.MANUAL).isEmpty()) {
-                        accepted++;
-                    }
-                    if (com.mppl.content.tile.TileEntityIntegratedOreProcessor
-                            .baseParallelForModule(stage, stack) == (int) expected) {
-                        parallelOk++;
-                    }
-                    boolean shouldWash = stage == 6;
-                    if (spec.speedProfile() != (shouldWash ? IntegratedSpeedProfile.WASHING_2N
-                            : IntegratedSpeedProfile.GENERIC)) {
-                        profilesOk = false;
-                    }
+                int stage = spec.stageNumber();
+                if (moduleSlots[stage - 1].insertItem(stack, Action.SIMULATE,
+                        AutomationType.MANUAL).isEmpty()) {
+                    accepted++;
+                }
+                if (com.mppl.content.tile.TileEntityIntegratedOreProcessor
+                        .baseParallelForModule(stage, stack) == (int) expected) {
+                    parallelOk++;
+                }
+                boolean shouldWash = stage == 6;
+                if (spec.speedProfile() != (shouldWash ? IntegratedSpeedProfile.WASHING_2N
+                        : IntegratedSpeedProfile.GENERIC)) {
+                    profilesOk = false;
                 }
                 if (spec.kind() == IntegratedModuleKind.FACTORY ? spec.nameColor() == null
                         : spec.nameColor() != null) {
@@ -398,16 +377,6 @@ public final class MPPLCommonEvents {
                 }
             }
 
-            IntegratedModuleSpec adminSpec = IntegratedModules.byId(
-                    "endministrator_operation_protocol");
-            boolean adminConfigOk = adminSpec != null
-                    && adminSpec.kind() == IntegratedModuleKind.ADMIN
-                    && adminSpec.isAllStages()
-                    && adminSpec.processes() == 33_554_431
-                    && adminSpec.speedProfile() == IntegratedSpeedProfile.ADAPTIVE
-                    && adminSpec.nameColor() == null;
-            boolean adminFirst = !IntegratedModules.all().isEmpty()
-                    && "endministrator_operation_protocol".equals(IntegratedModules.all().get(0).id());
             boolean registered = MPPLRegistration.MODULE_ITEMS.size() == total;
             int stage2Levels = 0;
             boolean stage2Ok = true;
@@ -475,22 +444,19 @@ public final class MPPLCommonEvents {
                 }
             }
 
-            pass &= total == expectedTotal && accepted == expectedTotal - 1
-                    && parallelOk == expectedTotal - 1
+            pass &= total == expectedTotal && accepted == expectedTotal
+                    && parallelOk == expectedTotal
                     && maxStackOk == total && unplaceableOk == total
-                    && adminCount == 1 && adminStages == 10 && adminParallelStages == 10
-                    && adminConfigOk && adminFirst
                     && profilesOk && colorsOk && registered
                     && factoryCount == expectedFactory && singleCount == 9 && antiprotonCount == 4
                     && stage2Ok && stage2Levels == 4
                     && slotLimit64 && accept64 && noMix
                     && legacyRejected == legacyBlocks.size();
             MPPLMod.LOGGER.info(
-                    "[selftest] integrated module acceptance PASS={} modules={}/{} factory={}/{} singles={} antiproton={} admin={} accepted={}/{} parallel4x={}/{} em={} meke={} eme={} adminStages={}/10 adminParallel={}/10 adminConfig={} adminFirst={} maxStack={} unplaceable={} profiles={} colors={} registered={} stage2={}/4 slotLimit={} accept64={} noMix={} legacyRejected={}/{}",
+                    "[selftest] integrated module acceptance PASS={} modules={}/{} factory={}/{} singles={} antiproton={} accepted={}/{} parallel4x={}/{} em={} meke={} eme={} maxStack={} unplaceable={} profiles={} colors={} registered={} stage2={}/4 slotLimit={} accept64={} noMix={} legacyRejected={}/{}",
                     pass, total, expectedTotal, factoryCount, expectedFactory, singleCount,
-                    antiprotonCount, adminCount, accepted, expectedTotal - 1, parallelOk,
-                    expectedTotal - 1, emLoaded, mekeLoaded, emeLoaded, adminStages,
-                    adminParallelStages, adminConfigOk, adminFirst, maxStackOk, unplaceableOk,
+                    antiprotonCount, accepted, expectedTotal, parallelOk,
+                    expectedTotal, emLoaded, mekeLoaded, emeLoaded, maxStackOk, unplaceableOk,
                     profilesOk, colorsOk, registered, stage2Levels, slotLimit64, accept64, noMix,
                     legacyRejected, legacyBlocks.size());
         } catch (Throwable error) {
@@ -540,7 +506,7 @@ public final class MPPLCommonEvents {
 
     /**
      * 模块配方与粒资源回归：按已加载的可选模组计算模块 a/b 应有数量，
-     * 并检查管理员协议无配方、粒物品/标签/六条无序转换配方存在。
+     * 并检查粒物品/标签/六条无序转换配方存在。
      */
     private static void verifyModuleRecipesAndNuggets() {
         try {
@@ -565,8 +531,6 @@ public final class MPPLCommonEvents {
                     && present(manager, "module/a/basic_washing_module")
                     && present(manager, "module/b/basic_washing_module")
                     && present(manager, "module/a/antiproton_synthesis_module_4");
-            boolean adminRecipeFree = !present(manager, "module/a/endministrator_operation_protocol")
-                    && !present(manager, "module/b/endministrator_operation_protocol");
             boolean emRecipes = !em
                     || (present(manager, "module/a/overclocked_washing_module")
                     && present(manager, "module/b/overclocked_washing_module"));
@@ -608,12 +572,12 @@ public final class MPPLCommonEvents {
                     || (present(manager, "tungsten_ingot_from_nuggets")
                     && present(manager, "tungsten_nugget_from_ingot")));
             boolean pass = countA == expectedA && countB == expectedB
-                    && baseRecipes && adminRecipeFree && emRecipes && mekeRecipes && emeRecipes
+                    && baseRecipes && emRecipes && mekeRecipes && emeRecipes
                     && tungstenNugget && cargoNugget && tags && nuggetRecipes;
             MPPLMod.LOGGER.info(
-                    "[selftest] module recipes and nuggets PASS={} a={}/{} b={}/{} em={} meke={} eme={} baseRecipes={} adminRecipeFree={} nuggetItems={} tags={} nuggetRecipes={}",
+                    "[selftest] module recipes and nuggets PASS={} a={}/{} b={}/{} em={} meke={} eme={} baseRecipes={} nuggetItems={} tags={} nuggetRecipes={}",
                     pass, countA, expectedA, countB, expectedB, em, meke, eme, baseRecipes,
-                    adminRecipeFree, tungstenNugget && cargoNugget, tags, nuggetRecipes);
+                    tungstenNugget && cargoNugget, tags, nuggetRecipes);
         } catch (Throwable error) {
             MPPLMod.LOGGER.warn("[selftest] module recipes and nuggets failed: {}", error.toString());
         }
@@ -665,18 +629,16 @@ public final class MPPLCommonEvents {
                 water.setStack(new FluidStack(net.minecraft.world.level.material.Fluids.WATER,
                         water.getCapacity()));
                 for (String id : new String[]{"chemical_washer_module",
-                        "infinite_multiversal_washing_module",
-                        "endministrator_operation_protocol"}) {
+                        "infinite_multiversal_washing_module"}) {
                     var entry = MPPLRegistration.MODULE_ITEMS.get(id);
                     if (entry == null) {
-                        // Optional source-mod tier may be intentionally absent; the remaining
-                        // base and admin profiles still cover the washing speed formula.
+                        // Optional source-mod tier may be intentionally absent; the base
+                        // single-module profile still covers the washing speed formula.
                         continue;
                     }
                     slot.setStack(new ItemStack(entry.get()));
                     IntegratedModuleSpec spec = entry.get().spec();
-                    int expected = expectedWashingBatch(tile, stage6, spec.processes(),
-                            stackFactor, speedFactor);
+                    int expected = expectedWashingBatch(tile, stage6, stackFactor, speedFactor);
                     int batch = invokeIntegratedChooseBatch(tile, 6, stage6);
                     int ticks = invokeIntegratedRequiredTicks(tile, stage6);
                     boolean ok = batch == expected && ticks == 1;
@@ -702,8 +664,11 @@ public final class MPPLCommonEvents {
     private static int expectedWashingBatch(
             com.mppl.content.tile.TileEntityIntegratedOreProcessor tile,
             com.mppl.recipe.integrated.IntegratedOrePlan.StagePlan stage6,
-            int processes, long stackFactor, long speedFactor) {
-        long parallel = (long) processes * Math.max(1L, stackFactor);
+            long stackFactor, long speedFactor) {
+        // 阶段 6 属于非阶段 2：实际基础并行取全局 N_min，不再使用当前模块的 processes。
+        // 逻辑线程数 L=P_min×N_min 只会放大外部水消耗和最终产物，内部污浊/纯净浆液按原量。
+        long parallel = (long) Math.max(1, tile.getMinimumModuleCount())
+                * Math.max(1L, stackFactor);
         if (speedFactor > 0L && parallel > Long.MAX_VALUE / speedFactor) {
             parallel = Long.MAX_VALUE;
         } else {
@@ -711,7 +676,8 @@ public final class MPPLCommonEvents {
         }
         long chemicalNeed = Math.max(1L, stage6.chemicalInputAmount());
         long dirtyLimit = tile.getDirtySlurryTank().getStack().getAmount() / chemicalNeed;
-        long waterNeed = Math.max(1L, stage6.fluidInputAmount());
+        long logicalThreads = Math.max(1L, tile.getLogicalThreadCount());
+        long waterNeed = Math.max(1L, stage6.fluidInputAmount()) * logicalThreads;
         long waterLimit = tile.getExternalFluidTank(1).getFluidAmount() / waterNeed;
         long cleanLimit = Long.MAX_VALUE;
         if (!stage6.chemicalOutput().isEmpty()) {

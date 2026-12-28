@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the 167 integrated-machine processing-module item textures.
+"""Generate the 166 integrated-machine processing-module item textures.
 
 The two 16x16 body templates under tools/module_sources are reference upgrade
 icons supplied for this project.  The generator clears their central green
@@ -15,9 +15,6 @@ Layout conventions (16x16):
     LED, levels 2/3/4 use the three custom LED colours below; stage numeral II
   * EME four tiers + MEKE COSMIC/INFINITE: animated 16xN module textures with
     the same animation metadata as the factory LED strip
-  * administrator protocol: same dark body as the other dark modules, white
-    6x2 LED, purple Ω with a dark drop shadow (all stages, first item in the
-    module creative tab; no recipe)
 
 Note: EMExtras' own ABSOLUTE_OVERCLOCKED factory LED is a static 16x16 texture
 at 1.2.2.  Per user request that tier is included in the six animated module
@@ -326,7 +323,6 @@ def animation_data(tier):
 
 def module_specs():
     """Return (module id, stage, kind, factory tier tuple or None, custom level or None)."""
-    specs = [("endministrator_operation_protocol", 0, "admin", None, None)]
     for stage, type_id, _, _ in FACTORY_STAGES:
         specs.append((SINGLES[stage], stage, "single", None, None))
         for tier in TIERS:
@@ -350,10 +346,6 @@ def build_base(stage, kind):
 
 def build_texture(stage, kind, tier, antiproton_level):
     """Return (frames, mcmeta text or None). Each frame is 16x16."""
-    if kind == "admin":
-        frame = build_admin_base()
-        set_top_leds(frame, custom_led_strip((255, 255, 255)))
-        return [frame], None
     base = build_base(stage, kind)
 
     if kind == "factory":
@@ -460,9 +452,9 @@ def main():
         built.append((module_id, image))
         by_id[module_id] = image
 
-    # Expected: administrator protocol + 9 stages x (1 single + 17 factory) + stage-2 4 levels.
-    if len(built) != 167:
-        raise ValueError(f"Expected 167 module textures, got {len(built)}")
+    # Expected: 9 stages x (1 single + 17 factory) + stage-2 4 levels.
+    if len(built) != 166:
+        raise ValueError(f"Expected 166 module textures, got {len(built)}")
     if animated != 54:
         raise ValueError(f"Expected 54 animated module textures (6 tiers x 9 stages), got {animated}")
     ids = [module_id for module_id, _ in built]

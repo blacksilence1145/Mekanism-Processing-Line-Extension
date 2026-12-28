@@ -683,7 +683,7 @@ public final class MPPLRegistration {
                 TileEntityIntegratedOreProcessor.class,
                 (id, inv, tile) -> new com.mppl.inventory.IntegratedOreProcessorContainer(id, inv, tile));
 
-        // 处理模块：基础等级 / 单机 / 反质子 / 管理员始终注册；EM、MEKE、EME 工厂模块按
+        // 处理模块：基础等级 / 单机 / 反质子始终注册；EM、MEKE、EME 工厂模块按
         // 来源模组存在性门控（与对应工厂方块一致）。
         for (IntegratedModuleSpec spec : IntegratedModules.all()) {
             if (!spec.isAvailable()) {
