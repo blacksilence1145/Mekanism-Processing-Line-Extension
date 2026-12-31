@@ -60,6 +60,8 @@ public final class TagOutputResolver {
             case "purifying", "purification" -> MPPLConfig.purifyingMultiplier();
             case "injecting", "injection" -> MPPLConfig.injectingMultiplier();
             case "dissolving", "dissolution" -> MPPLConfig.dissolvingMultiplier();
+            case "oleum_dissolving", "oleumDissolving" -> MPPLConfig.oleumDissolvingMultiplier();
+            case "oleum_ratio", "oleumRatio" -> MPPLConfig.oleumDissolvingRatio();
             default -> 1L;
         };
     }

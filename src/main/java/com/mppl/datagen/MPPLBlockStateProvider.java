@@ -42,8 +42,8 @@ public class MPPLBlockStateProvider extends BlockStateProvider {
             Block block = MPPLRegistration.MACHINES.get(tier).get();
             machine(block, tier.blockModel(false), tier.blockModel(true));
         }
-        // 新工厂系列：几何参考 mekmm（氧化/复制/加压反应工厂），模型与贴图均为本模组自建
-        for (FactorySeries series : new FactorySeries[]{FactorySeries.STELLARATOR, FactorySeries.TOKAMAK, FactorySeries.REPROCESSING, FactorySeries.GRINDING}) {
+        // 新工厂系列：几何参考 mekmm（氧化/复制/加压反应工厂），模型与贴图均为本模组自建；
+        for (FactorySeries series : new FactorySeries[]{FactorySeries.STELLARATOR, FactorySeries.TOKAMAK, FactorySeries.REPROCESSING, FactorySeries.GRINDING, FactorySeries.ADSORPTION}) {
             java.util.Map<ExtractingTier, net.neoforged.neoforge.registries.DeferredBlock<Block>> blocks =
                     MPPLRegistration.FACTORY_MACHINES.get(series);
             if (blocks == null) {
@@ -58,10 +58,21 @@ public class MPPLBlockStateProvider extends BlockStateProvider {
             };
             for (var entry : blocks.entrySet()) {
                 ExtractingTier tier = entry.getKey();
-                ResourceLocation inactive = ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID,
-                        "block/factory/" + folder + "/" + tier.id());
-                ResourceLocation active = ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID,
-                        "block/factory/" + folder + "/active/" + tier.id());
+                ResourceLocation inactive;
+                ResourceLocation active;
+                if (series == FactorySeries.ADSORPTION) {
+                    // 吸附工厂与其它工厂共用机身：正面警戒条 + 顶部等级 LED 灯条。
+                    // 不使用单一占位贴图，保持“通用工厂外观”。
+                    inactive = ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID,
+                            "block/factory/" + tier.id());
+                    active = ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID,
+                            "block/factory/active/" + tier.id());
+                } else {
+                    inactive = ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID,
+                            "block/factory/" + folder + "/" + tier.id());
+                    active = ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID,
+                            "block/factory/" + folder + "/active/" + tier.id());
+                }
                 machine(entry.getValue().get(), inactive, active);
             }
         }
@@ -94,6 +105,40 @@ public class MPPLBlockStateProvider extends BlockStateProvider {
         ResourceLocation integratedModel = ResourceLocation.fromNamespaceAndPath(
                 MPPLRegistration.MODID, "block/integrated_ore_placeholder");
         machine(MPPLRegistration.INTEGRATED_ORE_PROCESSING_SYSTEM.get(), integratedModel, integratedModel);
+
+        // 1.2.0 第二批机器：先进海水泵复用 MekanismElements 海泵模型；暗物质探测器占位完整方块；
+        // 同位素热电机使用本项目简单占位方块（machine_top_simple）+ 下层四个 LED 端口。
+        ResourceLocation soupPumpModel = ResourceLocation.fromNamespaceAndPath(
+                "mekanismelements", "block/seawater_pump");
+        machine(MPPLRegistration.ADVANCED_SEAWATER_PUMP.get(), soupPumpModel, soupPumpModel);
+        models().cubeAll("dark_matter_detector", modLoc("block/machine_top_simple"));
+        ResourceLocation darkMatterModel = ResourceLocation.fromNamespaceAndPath(
+                MPPLRegistration.MODID, "block/dark_matter_detector");
+        machine(MPPLRegistration.DARK_MATTER_DETECTOR.get(), darkMatterModel, darkMatterModel);
+        ResourceLocation generatorModel = modLoc("block/radioisotope_thermoelectric_generator");
+        machine(MPPLRegistration.RADIOISOTOPE_THERMOELECTRIC_GENERATOR.get(), generatorModel, generatorModel);
+        models().cubeAll("black_hole_horizon_compressor", modLoc("block/machine_top_simple"));
+        ResourceLocation blackHoleModel = modLoc("block/black_hole_horizon_compressor");
+        machine(MPPLRegistration.BLACK_HOLE_HORIZON_COMPRESSOR.get(), blackHoleModel, blackHoleModel);
+        models().cubeAll("white_hole_horizon_decompressor", modLoc("block/machine_top_simple"));
+        ResourceLocation whiteHoleModel = modLoc("block/white_hole_horizon_decompressor");
+        machine(MPPLRegistration.WHITE_HOLE_HORIZON_DECOMPRESSOR.get(), whiteHoleModel, whiteHoleModel);
+        ResourceLocation casualityFactoryInactive = modLoc("block/casuality_enriching_factory");
+        ResourceLocation casualityFactoryActive = modLoc("block/casuality_enriching_factory_active");
+        machine(MPPLRegistration.CASUALITY_ENRICHING_FACTORY.get(), casualityFactoryInactive, casualityFactoryActive);
+        machine(MPPLRegistration.CASUALITY_SMELTING_FACTORY.get(), casualityFactoryInactive, casualityFactoryActive);
+        machine(MPPLRegistration.CASUALITY_GRINDING_FACTORY.get(), casualityFactoryInactive, casualityFactoryActive);
+        machine(MPPLRegistration.CASUALITY_REPROCESSING_FACTORY.get(), casualityFactoryInactive, casualityFactoryActive);
+        machine(MPPLRegistration.CASUALITY_CRACKING_FACTORY.get(), casualityFactoryInactive, casualityFactoryActive);
+        machine(MPPLRegistration.CASUALITY_CRASHING_FACTORY.get(), casualityFactoryInactive, casualityFactoryActive);
+        machine(MPPLRegistration.CASUALITY_PURIFYING_FACTORY.get(), casualityFactoryInactive, casualityFactoryActive);
+        machine(MPPLRegistration.CASUALITY_INJECTING_FACTORY.get(), casualityFactoryInactive, casualityFactoryActive);
+        machine(MPPLRegistration.CASUALITY_LEACHING_FACTORY.get(), casualityFactoryInactive, casualityFactoryActive);
+        machine(MPPLRegistration.CASUALITY_DISSOLVING_FACTORY.get(), casualityFactoryInactive, casualityFactoryActive);
+        machine(MPPLRegistration.CASUALITY_WASHING_FACTORY.get(), casualityFactoryInactive, casualityFactoryActive);
+        machine(MPPLRegistration.CASUALITY_CRYSTALLIZING_FACTORY.get(), casualityFactoryInactive, casualityFactoryActive);
+        simpleBlock(MPPLRegistration.COMPRESSED_DENSE_DUST_BLOCK.get(),
+                models().cubeAll("compressed_dense_dust", modLoc("block/compressed_dense_dust")));
 
         // 单体研磨机：几何与工厂共用压模工厂 body；单机用独立正面贴图与 machine_top_simple 顶面，研磨工厂顶面用 factory_top_simple。
         ResourceLocation grinderModel = ResourceLocation.fromNamespaceAndPath(

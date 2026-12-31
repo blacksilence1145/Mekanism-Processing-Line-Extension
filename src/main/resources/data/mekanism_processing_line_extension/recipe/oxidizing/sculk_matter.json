@@ -1,0 +1,11 @@
+{
+  "type": "mekanism:oxidizing",
+  "input": {
+    "count": 1,
+    "item": "mekanism_processing_line_extension:enriched_sculk_cluster"
+  },
+  "output": {
+    "amount": 200,
+    "id": "mekanism_processing_line_extension:sculk_matter"
+  }
+}

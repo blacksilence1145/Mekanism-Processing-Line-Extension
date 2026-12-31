@@ -142,7 +142,7 @@ def generate_intermediate_outputs(ramp: list[tuple[int, int, int]], tungsten: bo
         out = recolor(src, ramp)
         if file_suffix == "dirty_dust":
             out = apply_dirty_dust_gray_base(out)
-        save(f"textures/item/{out_name}.png", out)
+        save(f"textures/item/intermediate/{file_suffix}/{out_name}.png", out)
 
 
 def main() -> None:
@@ -163,10 +163,12 @@ def main() -> None:
     # Intermediate item textures: tungsten and cobalt from the saved pink sources.
     generate_intermediate_outputs(TUNGSTEN_RAMP, tungsten=True)
     generate_intermediate_outputs(COBALT_RAMP, tungsten=False)
+    fragment_dir = ITEM / "intermediate" / "fragment"
+    fragment_dir.mkdir(parents=True, exist_ok=True)
     for name in ("tungsten_fragment", "cobalt_fragment"):
         shutil.copyfile(SOURCES / "tungsten_fragment.png.mcmeta",
-                        ITEM / f"{name}.png.mcmeta")
-        print(f"[tex] {ITEM / (name + '.png.mcmeta')}")
+                        fragment_dir / f"{name}.png.mcmeta")
+        print(f"[tex] {fragment_dir / (name + '.png.mcmeta')}")
 
 
 if __name__ == "__main__":

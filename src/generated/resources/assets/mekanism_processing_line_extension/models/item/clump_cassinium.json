@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "mekanism_processing_line_extension:item/clump_cassinium"
+    "layer0": "mekanism_processing_line_extension:item/intermediate/clump/clump_cassinium"
   }
 }

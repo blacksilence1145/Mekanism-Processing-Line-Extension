@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "mekanism_processing_line_extension:item/froststeel_pellet"
+    "layer0": "mekanism_processing_line_extension:item/intermediate/pellet/froststeel_pellet"
   }
 }

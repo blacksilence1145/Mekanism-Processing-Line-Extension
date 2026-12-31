@@ -1,0 +1,27 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "iron"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "oleum_dissolving"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_dissolution",
+  "chemical_input": {
+    "amount": 2,
+    "chemical": "mekanism_processing_line_extension:oleum"
+  },
+  "item_input": {
+    "count": 1,
+    "tag": "c:storage_blocks/raw_iron"
+  },
+  "output": {
+    "amount": 1200,
+    "id": "mekanism:dirty_iron"
+  },
+  "per_tick_usage": true,
+  "scale": "oleum_dissolving"
+}

@@ -21,6 +21,7 @@ import mekanism.common.capabilities.holder.energy.IEnergyContainerHolder;
 import mekanism.common.capabilities.holder.slot.IInventorySlotHolder;
 import mekanism.common.capabilities.holder.slot.InventorySlotHelper;
 import mekanism.common.inventory.container.MekanismContainer;
+import mekanism.common.inventory.container.sync.SyncableBoolean;
 import mekanism.common.inventory.container.sync.SyncableInt;
 import mekanism.common.inventory.container.sync.SyncableLong;
 import mekanism.common.inventory.slot.EnergyInventorySlot;
@@ -53,6 +54,7 @@ public class TileEntityPlasmaIonizer extends TileEntityConfigurableMachine imple
 
     private int progress;
     private long clientEnergyUsed;
+    private boolean workReadyNoPower;
 
     public TileEntityPlasmaIonizer(BlockPos pos, BlockState state) {
         this(state.getBlock(), pos, state);
@@ -124,6 +126,7 @@ public class TileEntityPlasmaIonizer extends TileEntityConfigurableMachine imple
             return false;
         }
         clientEnergyUsed = 0L;
+        workReadyNoPower = false;
         energySlot.fillContainerOrConvert();
 
         ItemStack input = itemInputSlot.getStack();
@@ -146,6 +149,12 @@ public class TileEntityPlasmaIonizer extends TileEntityConfigurableMachine imple
         }
 
         long usage = energyContainer.getEnergyPerTick();
+        if (energyContainer.getEnergy() < usage) {
+            // A complete recipe/input/output is ready, but the buffer cannot pay for this tick.
+            workReadyNoPower = true;
+            progress = 0;
+            return false;
+        }
         if (energyContainer.extract(usage, Action.EXECUTE, AutomationType.INTERNAL) < usage) {
             progress = 0;
             return false;
@@ -172,6 +181,7 @@ public class TileEntityPlasmaIonizer extends TileEntityConfigurableMachine imple
         super.addContainerTrackers(container);
         container.track(SyncableInt.create(this::getProgress, value -> this.progress = value));
         container.track(SyncableLong.create(this::getEnergyUsed, value -> clientEnergyUsed = value));
+        container.track(SyncableBoolean.create(this::isEnergyShortForWarning, value -> workReadyNoPower = value));
     }
 
     public int getProgress() {
@@ -192,6 +202,10 @@ public class TileEntityPlasmaIonizer extends TileEntityConfigurableMachine imple
 
     public long getEnergyUsed() {
         return clientEnergyUsed;
+    }
+
+    public boolean isEnergyShortForWarning() {
+        return workReadyNoPower;
     }
 
     public MachineEnergyContainer<TileEntityPlasmaIonizer> getEnergyContainer() {

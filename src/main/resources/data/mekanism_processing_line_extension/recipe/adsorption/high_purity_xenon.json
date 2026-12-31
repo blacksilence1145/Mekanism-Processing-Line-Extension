@@ -1,0 +1,1 @@
+{"type":"mekanismelements:adsorption","fluid_input":{"amount":50,"fluid":"mekanismelements:xenon"},"item_input":{"count":1,"item":"mekanism_processing_line_extension:cryogenic_adsorbent"},"output":{"amount":100,"id":"mekanism_processing_line_extension:high_purity_xenon"}}

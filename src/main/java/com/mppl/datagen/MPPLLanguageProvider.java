@@ -2,6 +2,7 @@ package com.mppl.datagen;
 
 import com.mppl.content.ExtractingTier;
 import com.mppl.content.OreKind;
+import com.mppl.content.compression.CompressionType;
 import com.mppl.content.FactorySeries;
 import com.mppl.content.module.IntegratedModuleSpec;
 import com.mppl.content.module.IntegratedModuleStage;
@@ -27,6 +28,8 @@ public class MPPLLanguageProvider extends LanguageProvider {
                 ? "通用机械：倍矿产线接管并拓展 Mekanism 的倍矿产线（灵感来自 1.20.1 Forge 模组 Astral Mekanism & Energistics 及其 1.21.1 NeoForge 移植 Mekanism: Incomparable），整合包作者可以自由配置矿物产出倍率。模组还提供用于制造复杂化工产品的化学品异步处理阵列（含大型阵列），以及可用处理模块搭建紧凑产线的集成矿物处理系统。"
                 : "Mekanism: Processing Line Extension takes over and expands Mekanism's ore processing line (inspired by the 1.20.1 Forge mod Astral Mekanism & Energistics and its 1.21.1 NeoForge port, Mekanism: Incomparable), letting modpack authors freely configure ore output multipliers. It also provides chemical asynchronous processing arrays (including large arrays) for complex chemical products and an integrated ore processing system with matching processing modules for compact ore processing lines.");
         add("itemGroup." + MPPLRegistration.MODID + ".more_intermediates",
+                chinese ? "更多中间产物（原版）" : "More Intermediates (Vanilla)");
+        add("itemGroup." + MPPLRegistration.MODID + ".ore_intermediates",
                 chinese ? "更多中间产物" : "More Intermediates");
         add("itemGroup." + MPPLRegistration.MODID + ".modules",
                 chinese ? "处理模块" : "Processing Modules");
@@ -80,7 +83,7 @@ public class MPPLLanguageProvider extends LanguageProvider {
         for (ExtractingTier tier : ExtractingTier.values()) {
             add("description." + MPPLRegistration.MODID + "." + tier.blockName(), description(tier));
         }
-        for (FactorySeries series : new FactorySeries[]{FactorySeries.STELLARATOR, FactorySeries.TOKAMAK, FactorySeries.REPROCESSING, FactorySeries.GRINDING}) {
+        for (FactorySeries series : new FactorySeries[]{FactorySeries.STELLARATOR, FactorySeries.TOKAMAK, FactorySeries.REPROCESSING, FactorySeries.GRINDING, FactorySeries.ADSORPTION}) {
             for (ExtractingTier tier : ExtractingTier.factoryTiersInDisplayOrder()) {
                 if (!tier.isAvailable()) {
                     continue;
@@ -92,9 +95,68 @@ public class MPPLLanguageProvider extends LanguageProvider {
 
 
         // 新化学品
-        add("chemical." + MPPLRegistration.MODID + ".plasma", chinese ? "等离子体" : "Plasma");
+        add("chemical." + MPPLRegistration.MODID + ".oleum", chinese ? "发烟硫酸" : "Oleum");
+        add("chemical." + MPPLRegistration.MODID + ".high_purity_xenon", chinese ? "高纯氙" : "High-Purity Xenon");
+        add("chemical." + MPPLRegistration.MODID + ".weakly_interacting_massive_particle", chinese ? "暗物质" : "Dark Matter");
+        add("chemical." + MPPLRegistration.MODID + ".strontium_90", chinese ? "锶-90" : "Strontium-90");
+        add("chemical." + MPPLRegistration.MODID + ".americium_241", chinese ? "镅-241" : "Americium-241");
+        add("chemical." + MPPLRegistration.MODID + ".sculk_matter", chinese ? "幽匿物质" : "Sculk Matter");
+        add("fluid_type." + MPPLRegistration.MODID + ".high_purity_liquid_xenon",
+                chinese ? "高纯液态氙" : "High-Purity Liquid Xenon");
+        add("block." + MPPLRegistration.MODID + ".high_purity_liquid_xenon",
+                chinese ? "高纯液态氙" : "High-Purity Liquid Xenon");
+        add("item." + MPPLRegistration.MODID + ".high_purity_liquid_xenon_bucket",
+                chinese ? "高纯液态氙桶" : "High-Purity Liquid Xenon Bucket");
+        // 1.2.0 第二批/第三批物品
+        add("item." + MPPLRegistration.MODID + ".cryogenic_adsorbent",
+                chinese ? "低温吸附剂" : "Cryogenic Adsorbent");
+        add("item." + MPPLRegistration.MODID + ".gravity_alloy",
+                chinese ? "引力合金" : "Gravity Alloy");
+        add("item." + MPPLRegistration.MODID + ".event_horizon_control_circuit",
+                chinese ? "事件视界控制电路" : "Event Horizon Control Circuit");
+        add("item." + MPPLRegistration.MODID + ".enriched_sculk_cluster",
+                chinese ? "富集幽匿团块" : "Enriched Sculk Cluster");
+        add("item." + MPPLRegistration.MODID + ".refined_sculk_ingot",
+                chinese ? "强化幽匿锭" : "Refined Sculk Ingot");
+        for (CompressionType type : CompressionType.values()) {
+            String zh = switch (type) {
+                case PELLET -> "压缩矿球";
+                case FRAGMENT -> "压缩残片";
+                case DIRTY_CRYSTAL -> "压缩污浊晶体";
+                case CRYSTAL -> "压缩晶体";
+                case SHARD -> "压缩碎片";
+                case CLUMP -> "压缩碎块";
+                case DIRTY_DUST -> "压缩污浊粉";
+                case DUST -> "压缩粉";
+                case HALOGEN_REMAINING_DUST -> "压缩含卤粉";
+                case DENSE_DUST -> "压缩致密粉";
+                case INGOT -> "压缩锭";
+            };
+            String en = switch (type) {
+                case PELLET -> "Compressed Pellet";
+                case FRAGMENT -> "Compressed Fragment";
+                case DIRTY_CRYSTAL -> "Compressed Dirty Crystal";
+                case CRYSTAL -> "Compressed Crystal";
+                case SHARD -> "Compressed Shard";
+                case CLUMP -> "Compressed Clump";
+                case DIRTY_DUST -> "Compressed Dirty Dust";
+                case DUST -> "Compressed Dust";
+                case HALOGEN_REMAINING_DUST -> "Compressed Halogen-Containing Dust";
+                case DENSE_DUST -> "Compressed Dense Dust";
+                case INGOT -> "Compressed Ingot";
+            };
+            add("item." + MPPLRegistration.MODID + "." + type.itemId(), chinese ? zh : en);
+        }
+        add("block." + MPPLRegistration.MODID + ".compressed_dense_dust",
+                chinese ? "压缩致密粉" : "Compressed Dense Dust");
+        add("tooltip." + MPPLRegistration.MODID + ".compressed_ore",
+                chinese ? "矿辞: %s" : "Ore: %s");
+        add("tooltip." + MPPLRegistration.MODID + ".compressed_item.invalid",
+                chinese ? "无效的压缩数据" : "Invalid compressed data");
         // 每种矿物的中间产物
         for (OreKind ore : OreKind.values()) {
+            add("item." + MPPLRegistration.MODID + ".adsorbent_" + ore.id(),
+                    chinese ? ore.zhName() + "吸附剂" : ore.enName() + " Adsorbent");
             add("item." + MPPLRegistration.MODID + "." + ore.pelletName(),
                     chinese ? ore.zhName() + "球" : ore.enName() + " Pellet");
             add("item." + MPPLRegistration.MODID + "." + ore.fragmentName(),
@@ -133,8 +195,103 @@ public class MPPLLanguageProvider extends LanguageProvider {
         add("block." + MPPLRegistration.MODID + ".large_chemical_washer",
                 chinese ? "大型化学清洗机" : "Large Chemical Washer");
         add("description." + MPPLRegistration.MODID + ".large_chemical_washer", chinese
-                ? "3×3×3 大型化学清洗机，用 5M 水与 5M 污浊浆液产出 10M 纯净浆液，带液体/化学品容器与能量物品槽"
-                : "A 3×3×3 large chemical washer that turns water and dirty slurry into clean slurry; it has fluid and chemical container slots and an energy item slot.");
+                ? "一台能够处理未经处理的浆液，为结晶作准备的终极机器。"
+                : "An ultimate machine that cleans unprocessed slurry and prepares it for crystallization.");
+        add("block." + MPPLRegistration.MODID + ".advanced_seawater_pump",
+                chinese ? "先进海水泵" : "Advanced Seawater Pump");
+        add("description." + MPPLRegistration.MODID + ".advanced_seawater_pump", chinese
+                ? "一台拥有 50,000,000 mB 海水储罐的高效海水泵。"
+                : "A high-throughput seawater pump with a 50,000,000 mB seawater tank.");
+        add("block." + MPPLRegistration.MODID + ".dark_matter_detector",
+                chinese ? "暗物质探测器" : "Dark Matter Detector");
+        add("description." + MPPLRegistration.MODID + ".dark_matter_detector", chinese
+                ? "在 y≤-50 的深处将高纯液态氙转化为暗物质；末地产量三倍。"
+                : "Converts high-purity liquid xenon into dark matter at y≤-50; the End triples the output.");
+        add("block." + MPPLRegistration.MODID + ".radioisotope_thermoelectric_generator",
+                chinese ? "同位素热电机" : "Radioisotope Thermoelectric Generator");
+        add("description." + MPPLRegistration.MODID + ".radioisotope_thermoelectric_generator", chinese
+                ? "一台两格高的发电机，将放射性化学品的放射性转化为能量，并排出用尽核废料。"
+                : "A two-block-tall generator that turns chemical radioactivity into energy and outputs spent nuclear waste.");
+        add("block." + MPPLRegistration.MODID + ".black_hole_horizon_compressor",
+                chinese ? "黑洞视界压缩机" : "Black Hole Horizon Compressor");
+        add("description." + MPPLRegistration.MODID + ".black_hole_horizon_compressor", chinese
+                ? "将达到全局压缩数量的同种中间产物压成一个压缩物品；处理时间固定，能耗占位。"
+                : "Compresses the configured global batch size of one intermediate into one compressed item; fixed process time, placeholder energy.");
+        add("block." + MPPLRegistration.MODID + ".white_hole_horizon_decompressor",
+                chinese ? "白洞视界解压机" : "White Hole Horizon Decompressor");
+        add("description." + MPPLRegistration.MODID + ".white_hole_horizon_decompressor", chinese
+                ? "将一个压缩物品还原为其数据组件记录数量的基础中间产物。"
+                : "Restores one compressed item to the number of base intermediates recorded in its data component.");
+        add("block." + MPPLRegistration.MODID + ".casuality_enriching_factory",
+                chinese ? "因果律富集工厂" : "Casuality Enriching Factory");
+        add("description." + MPPLRegistration.MODID + ".casuality_enriching_factory", chinese
+                ? "首个因果律工厂原型：只处理压缩中间产物，将压缩污浊粉/压缩致密粉转为同数量的压缩粉。"
+                : "First casuality-factory prototype: processes only compressed intermediates, turning compressed dirty/dense dust into compressed dust with the same count.");
+        add("block." + MPPLRegistration.MODID + ".casuality_smelting_factory",
+                chinese ? "因果律熔炼工厂" : "Casuality Smelting Factory");
+        add("description." + MPPLRegistration.MODID + ".casuality_smelting_factory", chinese
+                ? "只接受压缩粉尘，熔炼为一个 count 不变的压缩锭；对应单体机为 Mekanism 轻型熔炼机。"
+                : "Accepts compressed dust and smelts it into one count-preserving compressed ingot; mirrors the Mekanism energized smelter.");
+        add("block." + MPPLRegistration.MODID + ".casuality_grinding_factory",
+                chinese ? "因果律研磨工厂" : "Casuality Grinding Factory");
+        add("description." + MPPLRegistration.MODID + ".casuality_grinding_factory", chinese
+                ? "只接受压缩含卤粉与砂叶粉，按研磨系数 R 产出 R 个 count 不变的压缩致密粉；对应本模组单体研磨机。"
+                : "Accepts compressed halogen dust plus sandleaf dust and emits R count-preserving compressed dense-dust items, where R is the grinding ratio; mirrors this mod's single grinder.");
+        add("block." + MPPLRegistration.MODID + ".casuality_reprocessing_factory",
+                chinese ? "因果律再处理工厂" : "Casuality Reprocessing Factory");
+        add("description." + MPPLRegistration.MODID + ".casuality_reprocessing_factory", chinese
+                ? "B 方案：消耗压缩污浊粉和真实数量的化学品，按再处理配方产出 R 个 count 不变的压缩含卤粉。"
+                : "B scheme: consumes compressed dirty dust and the real chemical amount, then emits R count-preserving compressed halogen-dust items.");
+        add("block." + MPPLRegistration.MODID + ".casuality_cracking_factory",
+                chinese ? "因果律高能反应工厂" : "Casuality Cracking Factory");
+        add("description." + MPPLRegistration.MODID + ".casuality_cracking_factory", chinese
+                ? "消耗压缩矿球与真实数量的高能反应燃料，按高能反应系数 R 产出 R 个 count 不变的压缩残片。"
+                : "Consumes compressed pellets and the real high-energy reaction fuel, then emits R count-preserving compressed fragments.");
+        add("block." + MPPLRegistration.MODID + ".casuality_crashing_factory",
+                chinese ? "因果律粉碎工厂" : "Casuality Crashing Factory");
+        add("description." + MPPLRegistration.MODID + ".casuality_crashing_factory", chinese
+                ? "将压缩碎块粉碎为同 count 的压缩污浊粉；对应单体机为 Mekanism 粉碎机。"
+                : "Crushes compressed clumps into compressed dirty dust with the same count; mirrors the Mekanism crusher.");
+        add("block." + MPPLRegistration.MODID + ".casuality_purifying_factory",
+                chinese ? "因果律提纯工厂" : "Casuality Purifying Factory");
+        add("description." + MPPLRegistration.MODID + ".casuality_purifying_factory", chinese
+                ? "消耗压缩碎片与真实氧气，提纯为同 count 的压缩碎块；对应单体机为 Mekanism 提纯仓。"
+                : "Consumes compressed shards and real oxygen, producing count-preserving compressed clumps; mirrors the Mekanism purification chamber.");
+        add("block." + MPPLRegistration.MODID + ".casuality_injecting_factory",
+                chinese ? "因果律压射工厂" : "Casuality Injecting Factory");
+        add("description." + MPPLRegistration.MODID + ".casuality_injecting_factory", chinese
+                ? "消耗压缩晶体与真实氯化氢，压射为同 count 的压缩碎片；对应单体机为 Mekanism 化学压射室。"
+                : "Consumes compressed crystals and real hydrogen chloride, producing count-preserving compressed shards; mirrors the Mekanism chemical injection chamber.");
+        add("block." + MPPLRegistration.MODID + ".casuality_leaching_factory",
+                chinese ? "因果律浸出工厂" : "Casuality Leaching Factory");
+        add("description." + MPPLRegistration.MODID + ".casuality_leaching_factory", chinese
+                ? "消耗压缩残片、真实化学品与真实液体，产出同 count 的压缩污浊晶体；对应本模组单体浸出室。"
+                : "Consumes compressed fragments plus real chemical and fluid, producing count-preserving compressed dirty crystals; mirrors this mod's single leaching chamber.");
+        add("block." + MPPLRegistration.MODID + ".casuality_dissolving_factory",
+                chinese ? "因果律溶解工厂" : "Casuality Dissolving Factory");
+        add("description." + MPPLRegistration.MODID + ".casuality_dissolving_factory", chinese
+                ? "消耗压缩污浊晶体与真实硫酸，产出真实数量的污浊浆液；对应单体机为 Mekanism 化学溶解室。"
+                : "Consumes compressed dirty crystals and real sulfuric acid, outputting the real dirty-slurry amount; mirrors the Mekanism chemical dissolution chamber.");
+        add("block." + MPPLRegistration.MODID + ".casuality_washing_factory",
+                chinese ? "因果律清洗工厂" : "Casuality Washing Factory");
+        add("description." + MPPLRegistration.MODID + ".casuality_washing_factory", chinese
+                ? "B 方案：以真实污浊浆液和真实水为输入，按等量产出真实纯净浆液；对应单体机为 Mekanism 化学清洗机。"
+                : "B scheme: consumes real dirty slurry and real water, producing the same real amount of clean slurry; mirrors the Mekanism chemical washer.");
+        add("block." + MPPLRegistration.MODID + ".casuality_crystallizing_factory",
+                chinese ? "因果律结晶工厂" : "Casuality Crystallizing Factory");
+        add("description." + MPPLRegistration.MODID + ".casuality_crystallizing_factory", chinese
+                ? "B 方案：以真实纯净浆液为输入，按压缩数量产出一个 count 不变的压缩晶体；对应单体机为 Mekanism 化学结晶器。"
+                : "B scheme: consumes real clean slurry and emits one count-preserving compressed crystal per compression batch; mirrors the Mekanism chemical crystallizer.");
+        add("gui.mppl.detector.energy_usage", chinese ? "能耗: %s" : "Energy: %s");
+        add("gui.mppl.detector.low_y", chinese ? "位于 y≤-50: %s" : "At y≤-50: %s");
+        add("gui.mppl.detector.end_bonus", chinese ? "末地产量: ×3" : "The End output: ×3");
+        add("gui.mppl.yes", chinese ? "是" : "Yes");
+        add("gui.mppl.no", chinese ? "否" : "No");
+        add("gui.mppl.generator.production", chinese ? "产能: %s" : "Output: %s");
+        add("gui.mppl.generator.output", chinese ? "产出: %s" : "Output: %s");
+        add("gui.mppl.generator.max_output", chinese ? "最大输出: %s" : "Max Output: %s");
+        add("gui.mppl.generator.energy_stored", chinese ? "储能: %s" : "Stored: %s");
+        add("gui.mppl.generator.fuel_rate", chinese ? "消耗速度: %s" : "Burn Rate: %s mB/t");
         add("block." + MPPLRegistration.MODID + ".integrated_ore_processing_system",
                 chinese ? "集成矿物处理系统" : "Integrated Ore Processing System");
         add("description." + MPPLRegistration.MODID + ".integrated_ore_processing_system", chinese
@@ -145,6 +302,16 @@ public class MPPLLanguageProvider extends LanguageProvider {
                 ? "一台将矿物粉与砂叶粉一起研磨，对矿物进一步富集的机器"
                 : "A machine that grinds mineral dust together with sandleaf dust to further enrich the mineral.");
         add("jei." + MPPLRegistration.MODID + ".grinding", chinese ? "研磨" : "Grinding");
+        add("jei." + MPPLRegistration.MODID + ".dark_matter_detector",
+                chinese ? "暗物质探测" : "Dark Matter Detection");
+        add("jei." + MPPLRegistration.MODID + ".dark_matter_detector.ticks",
+                chinese ? "基础: %s tick" : "Base: %s ticks");
+        add("jei." + MPPLRegistration.MODID + ".dark_matter_detector.speed",
+                chinese ? "速度: 可缩至1/10" : "Speed: to 1/10");
+        add("jei." + MPPLRegistration.MODID + ".dark_matter_detector.depth",
+                chinese ? "深度: y≤-50" : "Depth: y≤-50");
+        add("jei." + MPPLRegistration.MODID + ".dark_matter_detector.end",
+                chinese ? "末地: 产出 ×3" : "The End: ×3");
 
         // 1.2.0 钨 / 富集钨 / 钨钢 / 砂叶
         add("block." + MPPLRegistration.MODID + ".cobalt_ore", chinese ? "钴矿" : "Cobalt Ore");
@@ -159,7 +326,7 @@ public class MPPLLanguageProvider extends LanguageProvider {
         add("item." + MPPLRegistration.MODID + ".cobalt_nugget", chinese ? "钴粒" : "Cobalt Nugget");
         add("item." + MPPLRegistration.MODID + ".enriched_cobalt",
                 chinese ? "富集钴" : "Enriched Cobalt");
-        add("chemical." + MPPLRegistration.MODID + ".enriched_cobalt",
+        add("chemical." + MPPLRegistration.MODID + ".cobalt",
                 chinese ? "钴" : "Cobalt");
         add("block." + MPPLRegistration.MODID + ".tungsten_ore", chinese ? "钨矿" : "Tungsten Ore");
         add("block." + MPPLRegistration.MODID + ".deepslate_tungsten_ore",
@@ -174,7 +341,7 @@ public class MPPLLanguageProvider extends LanguageProvider {
         add("item." + MPPLRegistration.MODID + ".tungsten_nugget", chinese ? "钨粒" : "Tungsten Nugget");
         add("item." + MPPLRegistration.MODID + ".enriched_tungsten",
                 chinese ? "富集钨" : "Enriched Tungsten");
-        add("chemical." + MPPLRegistration.MODID + ".enriched_tungsten",
+        add("chemical." + MPPLRegistration.MODID + ".tungsten",
                 chinese ? "钨" : "Tungsten");
         add("item." + MPPLRegistration.MODID + ".tungstensteel_dust",
                 chinese ? "钨钢粉" : "Tungstensteel Dust");
@@ -268,6 +435,8 @@ public class MPPLLanguageProvider extends LanguageProvider {
                 chinese ? "线程 %s/%s" : "Threads %s/%s");
         add("gui." + MPPLRegistration.MODID + ".chemical_async.process_batch",
                 chinese ? "批量×%s" : "Batch x%s");
+        add("gui." + MPPLRegistration.MODID + ".chemical_async.worker_active",
+                chinese ? "已启用 worker: %s" : "Active workers: %s");
         add("gui." + MPPLRegistration.MODID + ".chemical_async.throttled",
                 chinese ? "限流" : "Throttled");
         add("gui." + MPPLRegistration.MODID + ".integrated.machines",
@@ -351,7 +520,7 @@ public class MPPLLanguageProvider extends LanguageProvider {
         // 游戏内「模组配置」界面（NeoForge ConfigurationScreen）
         add(MPPLRegistration.MODID + ".configuration.title", chinese ? "通用机械：倍矿产线 配置" : "Mekanism: Processing Line Extension Config");
         add(MPPLRegistration.MODID + ".configuration.general", chinese ? "通用设置" : "General");
-        add(MPPLRegistration.MODID + ".configuration.general.tooltip", chinese ? "矿物辞典与标签输出优先级" : "Ore dictionary and tagged output priority");
+        add(MPPLRegistration.MODID + ".configuration.general.tooltip", chinese ? "矿物黑名单、模组黑名单与标签输出优先级" : "Ore/mod blacklists and tagged output priority");
         add(MPPLRegistration.MODID + ".configuration.machines", chinese ? "机器数值" : "Machine Values");
         add(MPPLRegistration.MODID + ".configuration.machines.tooltip", chinese ? "机器能耗、储能与基础处理 tick" : "Machine energy, storage and base tick");
         add(MPPLRegistration.MODID + ".configuration.generalOreLine", chinese ? "一般倍矿线" : "General Ore Line");
@@ -362,14 +531,26 @@ public class MPPLLanguageProvider extends LanguageProvider {
         add(MPPLRegistration.MODID + ".configuration.extraOreLine.tooltip", chinese
                 ? "污浊粉→含卤粉→致密粉→粉的额外倍矿线；两个 Ratio 互为 0 联动；任一为 0 时整条线（含致密粉→粉 1:1 富集）关闭，中间产物仍注册但隐藏。修改后需重启游戏"
                 : "Dirty dust -> halogen dust -> dense dust -> dust extra line; the two ratios are linked at 0; if either is 0 the whole line (including dense dust -> dust 1:1 enrichment) is disabled, intermediates remain registered but hidden. A game restart is required after changing them");
+        addConfig("machines.chemicalAsyncWorkerCapacity",
+                chinese ? "化学品异步阵列 worker 容量" : "Chemical Async Worker Capacity",
+                chinese ? "默认 64；实际启用数由目标最小配平决定，王水通常 51。修改后重载/重启生效"
+                        : "Default 64; the enabled count is determined by the target's minimal-balance plan (aqua regia usually 51). Reload/restart after changing");
+        addConfig("general.oreBlacklist",
+                chinese ? "矿物黑名单" : "Ore Blacklist",
+                chinese ? "直接写进这里的矿种 id 不注册本模组配方/中间产物；默认空。修改后需重启游戏"
+                        : "Ore ids listed here do not register this mod's recipes/intermediates; default empty. Restart required");
+        addConfig("general.modOreBlacklist",
+                chinese ? "模组黑名单" : "Mod Ore Blacklist",
+                chinese ? "当某个矿的所有来源模组都在这里时，该矿不启用；默认 adastraplanets。修改后需重启游戏"
+                        : "An ore is disabled when every source mod of that ore is listed here; default adastraplanets. Restart required");
         addConfig("generalOreLine.plasmaIonizingMultiplier",
-                chinese ? "等离子化倍矿系数 (x)" : "Plasma Ionizing Multiplier (x)",
-                chinese ? "一般线最终倍率（1 原矿最终得到多少锭）。必须是 crackingRatio 的整数倍，非整数倍会自动向下取整并回写；设 0 时不注册原矿/粗矿/粗矿块→等离子配方，等离子→矿球不受影响。与 crackingRatio 任一为 0 时两者都按 0 并回写"
-                        : "Final multiplier on the general line (ingots per ore). Must be a multiple of crackingRatio; non-multiples are rounded down and written back. 0 disables ore/raw-ore/raw-block -> plasma recipes; the plasma-to-pellet step is unaffected. If either this or crackingRatio is 0, both are treated as 0 and written back");
+                chinese ? "等离子化基础倍率 (x)" : "Plasma Ionizing Base Multiplier (x)",
+                chinese ? "等离子入口的基础倍率（默认 325）。最终矿物产出 = 本值 × 产线上出现的所有 R 值；等离子线还必须乘 crackingRatio。不再要求是 crackingRatio 的整数倍，也不自动取整；设 0 时不注册原矿/粗矿/粗矿块→等离子配方，等离子体在 JEI 隐藏。与 crackingRatio 任一为 0 时两者都按 0 并回写；已有配置值不会自动迁移"
+                        : "Base multiplier for the plasma entry (default 325). Final ore output = this value × every R factor on the line; the plasma line also multiplies by crackingRatio. It no longer has to be a multiple of crackingRatio and is not rounded. 0 disables ore/raw-ore/raw-block -> plasma recipes and hides per-ore plasma from JEI. If either this or crackingRatio is 0, both are treated as 0 and written back; existing config values are not auto-migrated");
         addConfig("generalOreLine.crackingRatio",
                 chinese ? "高能反应系数 (残片/矿球)" : "Cracking Ratio (fragments/pellet)",
-                chinese ? "1 矿球→多少残片。设 0 时不注册矿球→残片配方，残片在 JEI/创造栏隐藏；矿球与等离子→矿球不受影响。与 plasmaIonizingMultiplier 任一为 0 时两者都按 0 并回写"
-                        : "Fragments per pellet. 0 disables pellet -> fragment recipes and hides fragments from JEI and the creative tabs; pellets and plasma -> pellet are unaffected. If either this or plasmaIonizingMultiplier is 0, both are treated as 0 and written back");
+                chinese ? "1 矿球→多少残片。设 0 时禁用矿球→残片、等离子体→矿球和残片→污浊晶体配方，并在 JEI/创造栏隐藏残片、矿球和矿种等离子体（污浊晶体不隐藏）。与 plasmaIonizingMultiplier 任一为 0 时两者都按 0 并回写"
+                        : "Fragments per pellet. 0 also disables cracking, plasma -> pellet and fragment -> dirty crystal recipes, and hides fragments, pellets and per-ore plasma from JEI and the creative tabs (dirty crystals remain visible). If either this or plasmaIonizingMultiplier is 0, both are treated as 0 and written back");
         addConfig("generalOreLine.leachingMultiplier",
                 chinese ? "浸出倍矿系数 (x)" : "Leaching Multiplier (x)",
                 chinese ? "1 原矿→多少污浊晶体；设 0 时只关闭该机器的原矿/粗矿/粗矿块配方，残片→晶体等中间产物配方仍保留"
@@ -398,6 +579,18 @@ public class MPPLLanguageProvider extends LanguageProvider {
                 chinese ? "研磨系数 (致密粉/含卤粉)" : "Grinding Ratio (dense dust/halogen dust)",
                 chinese ? "1 含卤矿物粉 + 1 砂叶粉→多少致密粉。设 0 时与 reprocessingRatio 联动，两者都按 0 并回写；整条额外线（含致密粉→粉 1:1 富集）关闭；含卤粉、致密粉方块/物品仍注册但 JEI/创造栏隐藏；污浊粉直接 1:1 富集保留"
                         : "Dense dust per halogen-containing dust + sandleaf dust. 0 links with reprocessingRatio: both become 0 and are written back; the whole extra line (including dense dust -> dust 1:1 enrichment) is disabled; halogen dust and dense dust block/item remain registered but hidden from JEI and creative tabs; direct dirty dust -> dust 1:1 enrichment remains");
+        addConfig("extraOreLine.adsorptionMultiplier",
+                chinese ? "海水吸附系数 (M_s)" : "Adsorption Multiplier (M_s)",
+                chinese ? "每次海水吸附产出的污浊浆液份数（每份 200 mB，默认 4）。设 0 只取消海水→污浊浆液配方；吸附剂仍注册且不隐藏；与其他系数独立"
+                        : "Dirty slurry units per seawater adsorption operation (200 mB each, default 4). 0 disables only seawater -> dirty slurry recipes; adsorbents remain registered and visible; independent from all other ratios");
+        addConfig("extraOreLine.oleumDissolvingMultiplier",
+                chinese ? "发烟硫酸原矿系数 (M_o)" : "Oleum Entry Multiplier (M_o)",
+                chinese ? "用发烟硫酸溶解原矿/粗矿/粗矿块产出的污浊浆液份数（每份 200 mB，默认 10）。设 0 只取消该路线；发烟硫酸仍注册且不隐藏"
+                        : "Dirty slurry units per ore/raw ore/raw block dissolved with oleum (200 mB each, default 10). 0 disables only that route; oleum remains registered and visible");
+        addConfig("extraOreLine.oleumDissolvingRatio",
+                chinese ? "发烟硫酸晶体系数 (R_o)" : "Oleum Dirty-Crystal Ratio (R_o)",
+                chinese ? "用发烟硫酸溶解污浊晶体产出的污浊浆液份数（每份 200 mB，默认 2）。设 0 只取消该配方；发烟硫酸仍注册且不隐藏"
+                        : "Dirty slurry units per dirty crystal dissolved with oleum (200 mB each, default 2). 0 disables only that recipe; oleum remains registered and visible");
     }
 
     private void addConfig(String path, String name, String tooltip) {

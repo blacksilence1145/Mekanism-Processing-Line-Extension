@@ -1,0 +1,48 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mekanismgenerators"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ABC",
+    "DEF",
+    "GHI"
+  ],
+  "key": {
+    "A": {
+      "item": "mekanismgenerators:fission_reactor_casing"
+    },
+    "B": {
+      "item": "mekanism:ultimate_control_circuit"
+    },
+    "C": {
+      "item": "mekanismgenerators:fission_reactor_casing"
+    },
+    "D": {
+      "item": "mekanism:radioactive_waste_barrel"
+    },
+    "E": {
+      "item": "mekanism_processing_line_extension:tungstensteel_casing"
+    },
+    "F": {
+      "item": "mekanism:radioactive_waste_barrel"
+    },
+    "G": {
+      "item": "mekanismgenerators:fission_reactor_casing"
+    },
+    "H": {
+      "item": "mekanism:pellet_polonium"
+    },
+    "I": {
+      "item": "mekanismgenerators:fission_reactor_casing"
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:radioisotope_thermoelectric_generator"
+  }
+}

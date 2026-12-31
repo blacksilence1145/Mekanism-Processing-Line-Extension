@@ -56,11 +56,12 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * 化学品异步处理工厂（v0.5 真异步）。
+ * 化学品异步处理工厂（1.2.0 固定 worker 最小配平产线）。
  *
- * <p>9→10 个输入罐 + 5 个内部中间体罐 + 1 个输出罐。选定目标是“目标 + 停点组”的
- * {@link AsyncVariant}；实际执行时从该变体的子方案中选一个，在内部按配方节点运行 K 个并行
- * 虚拟灌注进程。中间体写入内部中间体罐，下游进程从输入罐/中间体罐取料；不再是一个整批单进度。</p>
+ * <p>10 个输入罐 + 10 个内部中间体罐 + 1 个输出罐。选定目标是“目标 + 停点组”的
+ * {@link AsyncVariant}；实际执行时从该变体的子方案中选一个，把最小整数配平批展开为固定
+ * worker：每个最小配平操作固定一个 worker（王水完整展开为 51 个）。worker 容量由
+ * {@code chemicalAsyncWorkerCapacity} 控制（默认 64），中间罐数量上限 10。</p>
  */
 public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMachine implements IHasDumpButton {
 
@@ -68,8 +69,10 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
     public static final int INPUT_TANKS = AsyncProcessingConstants.INPUT_TANKS;
     /** 内部中间体罐数量。 */
     public static final int INTERMEDIATE_TANKS = AsyncProcessingConstants.INTERMEDIATE_TANKS;
-    /** 并行虚拟灌注机进程数量（K）。 */
+    /** 默认 worker 容量；实际容量由配置 chemicalAsyncWorkerCapacity 决定，当前最高 1024。 */
     public static final int WORKER_COUNT = AsyncProcessingConstants.VIRTUAL_PROCESSES;
+    /** worker 数组的最大容量，实际启用数量受配置和配方最小配平限制。 */
+    public static final int MAX_WORKER_CAPACITY = 1024;
     /** 界面高度与玩家物品栏起点；容器和 GUI 共用。 */
     public static final int GUI_WIDTH = 176;
     public static final int GUI_HEIGHT = 186;
@@ -114,6 +117,10 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
 
     private int[] workerNodes;
     private double[] workerProgress;
+    /** 当前最小配平产线实际启用的 worker 数（界面只显示这个数量）。 */
+    private int activeWorkerCount;
+    /** 客户端同步的启用 worker 数。 */
+    private int syncedWorkerCount;
     private long[] intermediateReserved;
     private long targetReserved;
     /** 当前作业合并的基准批次数；客户端通过容器同步用于进程面板显示。 */
@@ -149,12 +156,14 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
     public TileEntityChemicalAsyncProcessor(Block block, BlockPos pos, BlockState state) {
         super(Holder.direct(block), pos, state);
 
-        this.workerNodes = new int[WORKER_COUNT];
-        this.workerProgress = new double[WORKER_COUNT];
+        this.workerNodes = new int[MAX_WORKER_CAPACITY];
+        this.workerProgress = new double[MAX_WORKER_CAPACITY];
         this.intermediateReserved = new long[INTERMEDIATE_TANKS];
-        this.syncedWorkerState = new int[WORKER_COUNT];
-        this.syncedWorkerProgress = new int[WORKER_COUNT];
-        this.syncedWorkerOutput = new Chemical[WORKER_COUNT];
+        this.syncedWorkerState = new int[MAX_WORKER_CAPACITY];
+        this.syncedWorkerProgress = new int[MAX_WORKER_CAPACITY];
+        this.syncedWorkerOutput = new Chemical[MAX_WORKER_CAPACITY];
+        this.activeWorkerCount = 0;
+        this.syncedWorkerCount = 0;
         Arrays.fill(workerNodes, -1);
 
         this.ejectorComponent = new TileComponentEjector(this);
@@ -313,21 +322,24 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         }
         drainChemicalTankSlot();
 
+        AsyncPlan activePlan = activePlanId == null ? null : AsyncPlanCache.planById(activePlanId);
         if (activePlanId != null) {
-            AsyncPlan plan = AsyncPlanCache.planById(activePlanId);
-            if (plan == null || plan.target() != variant.target() || remainingOperations == null
-                    || remainingOperations.length != plan.steps().size()) {
-                // 配方缓存变化或读档后 plan 失效：暂停并保留罐内化学品。
+            if (activePlan == null || activePlan.target() != variant.target()
+                    || activePlan.totalOperations() > getWorkerCapacity()) {
+                // 配方缓存变化、读档后 plan 失效或 worker 容量变小：停止产线并保留罐内化学品。
                 resetActiveJob();
+            } else if (activeWorkerCount == 0) {
+                // 读档后由计划重新推导固定 worker 分配，不保存旧的 worker 选择状态。
+                beginLine(activePlan);
             }
         }
         if (activePlanId == null) {
-            tryStartNewJob(variant);
+            tryStartNewLine(variant);
         }
         if (activePlanId == null) {
             return false;
         }
-        return tickWorkers(variant);
+        return tickLineWorkers(variant);
     }
 
     /** 自动把额外槽内储罐中“当前变体允许且带对应输入罐”的化学品抽入机器。 */
@@ -388,6 +400,7 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         remainingOperations = null;
         batchCopies = 1L;
         lastBatchCopies = 1L;
+        activeWorkerCount = 0;
         Arrays.fill(workerNodes, -1);
         Arrays.fill(workerProgress, 0.0);
         Arrays.fill(intermediateReserved, 0L);
@@ -877,6 +890,318 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         setChanged();
     }
 
+    /** 当前配置允许的最大 worker 数（数组保留最大容量，实际启用数由计划决定）。 */
+    public int getWorkerCapacity() {
+        return Math.min(MAX_WORKER_CAPACITY, Math.max(1, MPPLConfig.chemicalAsyncWorkerCapacity()));
+    }
+
+    private boolean tryStartNewLine(AsyncVariant variant) {
+        if (activePlanId != null || variant == null) {
+            return false;
+        }
+        for (AsyncPlan plan : variant.plans()) {
+            if (canStartLinePlan(variant, plan)) {
+                beginLine(plan);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 新产线只做最简配平：worker 数为计划的最小整数批操作数（每个最小配平操作固定一个 worker）。
+     * 仍要求至少一批叶子原料和一批目标产物空间，避免在完全无输入/无空间时无意义地点亮产线。
+     */
+    private boolean canStartLinePlan(AsyncVariant variant, AsyncPlan plan) {
+        if (plan == null || plan.steps().isEmpty() || plan.batchOutput() <= 0L) {
+            return false;
+        }
+        if (plan.totalOperations() < 1L || plan.totalOperations() > getWorkerCapacity()) {
+            return false;
+        }
+        if (variant.intermediateChemicals().size() > intermediateTanks.length) {
+            return false;
+        }
+        if (outputTank == null || (!outputTank.getStack().isEmpty()
+                && outputTank.getStack().getChemical() != plan.target())) {
+            return false;
+        }
+        long freeOutput = outputTank.getCapacity() - outputTank.getStack().getAmount();
+        if (freeOutput < plan.batchOutput()) {
+            return false;
+        }
+        for (AsyncStep step : plan.steps()) {
+            if (tankForInput(variant, step.left()) == null || tankForInput(variant, step.right()) == null) {
+                return false;
+            }
+            if (step.output() == plan.target()) {
+                if (step.outputAmount() > outputTank.getCapacity()) {
+                    return false;
+                }
+            } else {
+                int index = variant.intermediateChemicals().indexOf(step.output());
+                if (index < 0 || index >= intermediateTanks.length || intermediateTanks[index] == null
+                        || step.outputAmount() > intermediateTanks[index].getCapacity()) {
+                    return false;
+                }
+            }
+        }
+        for (var entry : plan.leaves().entrySet()) {
+            IChemicalTank tank = inputTankFor(variant, entry.getKey());
+            if (tank == null || availableChemical(variant, tank, entry.getKey()) < entry.getValue()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** 把计划的最小整数批展开成固定 worker：每个操作一个 worker，操作数超过容量则计划不可用。 */
+    private void beginLine(AsyncPlan plan) {
+        long total = plan.totalOperations();
+        if (total < 1L || total > getWorkerCapacity()) {
+            resetActiveJob();
+            return;
+        }
+        activePlanId = plan.planId();
+        workingLineResetArrays();
+        int slot = 0;
+        for (int stepIndex = 0; stepIndex < plan.steps().size(); stepIndex++) {
+            long operations = plan.steps().get(stepIndex).operations();
+            for (long i = 0L; i < operations; i++) {
+                workerNodes[slot++] = stepIndex;
+            }
+        }
+        activeWorkerCount = slot;
+        batchCopies = 1L;
+        lastBatchCopies = 1L;
+        setChanged();
+    }
+
+    private void workingLineResetArrays() {
+        remainingOperations = null;
+        activeWorkerCount = 0;
+        Arrays.fill(workerNodes, -1);
+        Arrays.fill(workerProgress, 0.0);
+        Arrays.fill(intermediateReserved, 0L);
+        targetReserved = 0L;
+        clearThrottleFlags();
+    }
+
+    /**
+     * 每个启用的固定配方 worker 独立执行自己的最小配平节点。只有需要中间体输入的配方受
+     * 储罐启动阈值约束：其每个已启用中间产物输入罐必须严格超过容量的 1/5；只吃叶子原料的
+     * 上游配方不需要等待中间罐，因此不会在初始空罐时死锁。
+     */
+    private boolean tickLineWorkers(AsyncVariant variant) {
+        AsyncPlan plan = AsyncPlanCache.planById(activePlanId);
+        if (plan == null) {
+            resetActiveJob();
+            return false;
+        }
+        throttledByMachineBudget = false;
+        throttledByServerBudget = false;
+        clientEnergyUsed = 0L;
+        int active = activeWorkerCount;
+        if (active <= 0) {
+            return false;
+        }
+
+        int readyCount = 0;
+        for (int worker = 0; worker < active; worker++) {
+            int node = workerNodes[worker];
+            if (node >= 0 && node < plan.steps().size()
+                    && canExecuteLineStep(variant, plan, plan.steps().get(node))) {
+                readyCount++;
+            }
+        }
+        if (readyCount <= 0) {
+            return false;
+        }
+
+        int requestedBudget = MPPLConfig.chemicalAsyncMaxOperationsPerTick();
+        int grantedBudget = ChemicalAsyncTickBudget.grant(level.getServer(), requestedBudget);
+        if (grantedBudget <= 0) {
+            throttledByServerBudget = true;
+            return false;
+        }
+        long usage = energyContainer.getEnergyPerTick();
+        long need = 0L;
+        if (usage > 0L) {
+            try {
+                need = Math.multiplyExact(usage, readyCount);
+            } catch (ArithmeticException overflow) {
+                need = Long.MAX_VALUE;
+            }
+            if (energyContainer.getEnergy() < need) {
+                ChemicalAsyncTickBudget.refund(level.getServer(), grantedBudget);
+                return false;
+            }
+            energyContainer.extract(need, Action.EXECUTE, AutomationType.INTERNAL);
+            clientEnergyUsed = need;
+        }
+
+        int baseShare = grantedBudget / readyCount;
+        int remainder = grantedBudget % readyCount;
+        int extraLeft = remainder;
+        int usedBudget = 0;
+        boolean changed = false;
+        double speed = operationSpeed();
+        for (int offset = 0; offset < active; offset++) {
+            int worker = (workerRotation + offset) % active;
+            int node = workerNodes[worker];
+            if (node < 0 || node >= plan.steps().size()) {
+                continue;
+            }
+            AsyncStep step = plan.steps().get(node);
+            if (!canExecuteLineStep(variant, plan, step)) {
+                continue;
+            }
+            int cap = baseShare + (extraLeft > 0 ? 1 : 0);
+            if (extraLeft > 0) {
+                extraLeft--;
+            }
+            if (cap <= 0) {
+                continue;
+            }
+            workerBudgetScratch[0] = cap;
+            double before = workerProgress[worker];
+            int completed = advanceLineWorker(worker, step, variant, plan, speed, workerBudgetScratch);
+            usedBudget += cap - workerBudgetScratch[0];
+            if (completed > 0 || Double.compare(before, workerProgress[worker]) != 0) {
+                changed = true;
+            }
+        }
+        workerRotation = (workerRotation + 1) % active;
+        int unusedBudget = Math.max(0, grantedBudget - usedBudget);
+        if (unusedBudget > 0) {
+            ChemicalAsyncTickBudget.refund(level.getServer(), unusedBudget);
+        }
+        throttledByMachineBudget = grantedBudget == requestedBudget && usedBudget >= grantedBudget;
+        throttledByServerBudget = grantedBudget < requestedBudget;
+        if (changed) {
+            setChanged();
+        }
+        return changed;
+    }
+
+    private int advanceLineWorker(int worker, AsyncStep step, AsyncVariant variant, AsyncPlan plan,
+                                  double speed, int[] budget) {
+        double progress = workerProgress[worker] + speed;
+        int completed = 0;
+        while (progress >= 1.0D && budget[0] > 0) {
+            if (!executeLineStep(variant, plan, step)) {
+                break;
+            }
+            budget[0]--;
+            completed++;
+            progress -= 1.0D;
+        }
+        workerProgress[worker] = progress < 1.0D ? Math.max(0.0D, progress) : Math.min(progress, 0.999999D);
+        return completed;
+    }
+
+    private boolean canExecuteLineStep(AsyncVariant variant, AsyncPlan plan, AsyncStep step) {
+        return canConsumeLineStep(variant, step) && canProduceLineStep(variant, plan, step);
+    }
+
+    private boolean canConsumeLineStep(AsyncVariant variant, AsyncStep step) {
+        IChemicalTank leftTank = tankForInput(variant, step.left());
+        IChemicalTank rightTank = tankForInput(variant, step.right());
+        if (leftTank == null || rightTank == null) {
+            return false;
+        }
+        if (step.left() == step.right()) {
+            if (isLineIntermediate(variant, step.left()) && !aboveIntermediateThreshold(leftTank)) {
+                return false;
+            }
+            long total;
+            try {
+                total = Math.addExact(step.leftAmount(), step.rightAmount());
+            } catch (ArithmeticException overflow) {
+                return false;
+            }
+            return hasChemical(variant, leftTank, step.left(), total);
+        }
+        if (isLineIntermediate(variant, step.left()) && !aboveIntermediateThreshold(leftTank)) {
+            return false;
+        }
+        if (isLineIntermediate(variant, step.right()) && !aboveIntermediateThreshold(rightTank)) {
+            return false;
+        }
+        return hasChemical(variant, leftTank, step.left(), step.leftAmount())
+                && hasChemical(variant, rightTank, step.right(), step.rightAmount());
+    }
+
+    private boolean canProduceLineStep(AsyncVariant variant, AsyncPlan plan, AsyncStep step) {
+        if (step.output() == plan.target()) {
+            if (outputTank == null) {
+                return false;
+            }
+            if (!outputTank.getStack().isEmpty() && outputTank.getStack().getChemical() != step.output()) {
+                return false;
+            }
+            return outputTank.getCapacity() - outputTank.getStack().getAmount() >= step.outputAmount();
+        }
+        int index = variant.intermediateChemicals().indexOf(step.output());
+        if (index < 0 || index >= intermediateTanks.length) {
+            return false;
+        }
+        IChemicalTank destination = intermediateTanks[index];
+        if (destination == null) {
+            return false;
+        }
+        if (!destination.getStack().isEmpty() && destination.getStack().getChemical() != step.output()) {
+            return false;
+        }
+        return destination.getCapacity() - destination.getStack().getAmount() >= step.outputAmount();
+    }
+
+    private boolean executeLineStep(AsyncVariant variant, AsyncPlan plan, AsyncStep step) {
+        if (!canConsumeLineStep(variant, step) || !canProduceLineStep(variant, plan, step)) {
+            return false;
+        }
+        IChemicalTank leftTank = tankForInput(variant, step.left());
+        IChemicalTank rightTank = tankForInput(variant, step.right());
+        if (leftTank == null || rightTank == null) {
+            return false;
+        }
+        if (step.left() == step.right()) {
+            leftTank.extract(step.leftAmount() + step.rightAmount(), Action.EXECUTE, AutomationType.INTERNAL);
+        } else {
+            leftTank.extract(step.leftAmount(), Action.EXECUTE, AutomationType.INTERNAL);
+            rightTank.extract(step.rightAmount(), Action.EXECUTE, AutomationType.INTERNAL);
+        }
+        ChemicalStack output = new ChemicalStack(step.output(), step.outputAmount());
+        if (step.output() == plan.target()) {
+            ChemicalStack remainder = outputTank.insert(output, Action.EXECUTE, AutomationType.INTERNAL);
+            if (!remainder.isEmpty()) {
+                MPPLMod.LOGGER.warn("[mppl] async target output insertion failed: remainder={}", remainder);
+            }
+        } else {
+            int index = variant.intermediateChemicals().indexOf(step.output());
+            if (index >= 0) {
+                ChemicalStack remainder = intermediateTanks[index].insert(output,
+                        Action.EXECUTE, AutomationType.INTERNAL);
+                if (!remainder.isEmpty()) {
+                    MPPLMod.LOGGER.warn("[mppl] async intermediate output insertion failed: {} remainder={}",
+                            AsyncPlanCache.chemicalId(step.output()), remainder);
+                }
+            }
+        }
+        return true;
+    }
+
+    private static boolean isLineIntermediate(AsyncVariant variant, Chemical chemical) {
+        return variant != null && variant.intermediateChemicals().contains(chemical);
+    }
+
+    private static boolean aboveIntermediateThreshold(IChemicalTank tank) {
+        if (tank == null || tank.getStack().isEmpty()) {
+            return false;
+        }
+        return tank.getStack().getAmount() > tank.getCapacity() / 5L;
+    }
+
     private void clearThrottleFlags() {
         throttledByMachineBudget = false;
         throttledByServerBudget = false;
@@ -943,13 +1268,10 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
                 && variant.inputCandidates(inputs.get(index)).contains(chemical);
     }
 
-    /** 由服务端/选择界面调用；运行中锁定目标/变体。 */
+    /** 由服务端/选择界面调用；切换目标会停止当前产线并等待新目标重新配平。 */
     public boolean setVariant(String variantId) {
         boolean server = level == null || !level.isClientSide;
         if (variantId == null || variantId.isEmpty()) {
-            if (activePlanId != null) {
-                return false;
-            }
             this.targetChemical = null;
             this.selectedVariantId = null;
             resetActiveJob();
@@ -960,9 +1282,6 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         }
         AsyncVariant variant = AsyncPlanCache.variantById(variantId);
         if (variant == null) {
-            return false;
-        }
-        if (activePlanId != null) {
             return false;
         }
         if (variant.target() == targetChemical && variantId.equals(selectedVariantId)) {
@@ -1011,7 +1330,15 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
     }
 
     public int getWorkerCount() {
-        return WORKER_COUNT;
+        if (level != null && level.isClientSide) {
+            return syncedWorkerCount;
+        }
+        return activeWorkerCount;
+    }
+
+    /** 由容器同步/客户端自检调用：更新当前启用的 worker 数。 */
+    public void applySyncedWorkerCount(int count) {
+        this.syncedWorkerCount = Math.max(0, Math.min(MAX_WORKER_CAPACITY, count));
     }
 
     /** 当前作业合并的基准批次数（无作业时为 1）。 */
@@ -1208,7 +1535,7 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         // 目标必须先于变体索引同步，客户端才能正确解析当前变体。
         container.track(SyncableChemicalStack.create(this::getTargetStack, this::applySyncedTarget));
         container.track(SyncableInt.create(this::getSelectedVariantIndexForSync, this::applySyncedVariantIndex));
-        container.track(SyncableLong.create(this::getBatchCopies, this::applySyncedBatchCopies));
+        container.track(SyncableInt.create(this::getWorkerCountForSync, this::applySyncedWorkerCount));
         container.track(SyncableLong.create(this::getEnergyUsed, value -> clientEnergyUsed = value));
         container.track(SyncableInt.create(this::getThrottleFlagsForSync, this::applySyncedThrottleFlags));
         for (int i = 0; i < intermediateTanks.length; i++) {
@@ -1216,15 +1543,10 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
             container.track(SyncableChemicalStack.create(() -> getIntermediateStack(index),
                     stack -> applySyncedIntermediate(index, stack)));
         }
-        for (int worker = 0; worker < WORKER_COUNT; worker++) {
-            final int index = worker;
-            container.track(SyncableInt.create(() -> getWorkerState(index),
-                    state -> applySyncedWorkerState(index, state)));
-            container.track(SyncableInt.create(() -> getWorkerProgressPercent(index),
-                    progress -> applySyncedWorkerProgress(index, progress)));
-            container.track(SyncableChemicalStack.create(() -> getWorkerOutputStack(index),
-                    stack -> applySyncedWorkerOutput(index, stack)));
-        }
+    }
+
+    private int getWorkerCountForSync() {
+        return level != null && level.isClientSide ? syncedWorkerCount : activeWorkerCount;
     }
 
     @Override
@@ -1238,14 +1560,6 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         }
         if (activePlanId != null) {
             tag.putString(NBT_ACTIVE_PLAN, activePlanId);
-            tag.putLong(NBT_BATCH_COPIES, batchCopies);
-        }
-        if (remainingOperations != null) {
-            tag.putLongArray(NBT_REMAINING, remainingOperations);
-        }
-        tag.putIntArray(NBT_WORKER_NODES, workerNodes);
-        for (int worker = 0; worker < WORKER_COUNT; worker++) {
-            tag.putDouble(NBT_WORKER_PROGRESS + worker, workerProgress[worker]);
         }
         if (intermediateTanks != null) {
             for (int i = 0; i < intermediateTanks.length; i++) {
@@ -1272,19 +1586,12 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
         String variant = tag.getString(NBT_VARIANT);
         this.selectedVariantId = variant.isEmpty() ? null : variant;
         this.activePlanId = tag.getString(NBT_ACTIVE_PLAN).isEmpty() ? null : tag.getString(NBT_ACTIVE_PLAN);
-        this.batchCopies = activePlanId == null ? 1L : Math.max(1L, tag.getLong(NBT_BATCH_COPIES));
-
-        long[] remaining = tag.getLongArray(NBT_REMAINING);
-        this.remainingOperations = remaining.length == 0 ? null : remaining;
-        int[] nodes = tag.getIntArray(NBT_WORKER_NODES);
-        if (nodes.length == WORKER_COUNT) {
-            System.arraycopy(nodes, 0, workerNodes, 0, WORKER_COUNT);
-        } else {
-            Arrays.fill(workerNodes, -1);
-        }
-        for (int worker = 0; worker < WORKER_COUNT; worker++) {
-            workerProgress[worker] = tag.getDouble(NBT_WORKER_PROGRESS + worker);
-        }
+        this.batchCopies = 1L;
+        this.lastBatchCopies = 1L;
+        this.remainingOperations = null;
+        this.activeWorkerCount = 0;
+        Arrays.fill(workerNodes, -1);
+        Arrays.fill(workerProgress, 0.0);
         Arrays.fill(intermediateReserved, 0L);
         targetReserved = 0L;
         if (intermediateTanks != null) {
@@ -1389,6 +1696,25 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
 
     public EnergyInventorySlot getEnergySlot() {
         return energySlot;
+    }
+
+    /** GUI 输电条警告用：当前启用 worker 数所需的本 tick 能量是否不足。 */
+    public boolean isEnergyShortForWarning() {
+        if (energyContainer == null) {
+            return false;
+        }
+        long usage = energyContainer.getEnergyPerTick();
+        int workers = getWorkerCount();
+        if (usage <= 0L || workers <= 0) {
+            return false;
+        }
+        long need;
+        try {
+            need = Math.multiplyExact(usage, (long) workers);
+        } catch (ArithmeticException overflow) {
+            need = Long.MAX_VALUE;
+        }
+        return energyContainer.getEnergy() < need;
     }
 
     public InputInventorySlot getChemicalTankSlot() {

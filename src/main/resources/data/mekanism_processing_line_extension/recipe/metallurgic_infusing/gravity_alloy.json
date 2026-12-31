@@ -1,0 +1,16 @@
+{
+  "type": "mekanism:metallurgic_infusing",
+  "chemical_input": {
+    "amount": 80,
+    "chemical": "mekanism_processing_line_extension:weakly_interacting_massive_particle"
+  },
+  "item_input": {
+    "count": 1,
+    "item": "mekanism:alloy_atomic"
+  },
+  "output": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:gravity_alloy"
+  },
+  "per_tick_usage": false
+}

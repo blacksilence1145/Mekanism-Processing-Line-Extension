@@ -1,0 +1,16 @@
+{
+  "type": "mekanism:compressing",
+  "chemical_input": {
+    "amount": 200,
+    "chemical": "mekanism_processing_line_extension:sculk_matter"
+  },
+  "item_input": {
+    "count": 1,
+    "item": "mekanism_processing_line_extension:tungstensteel_ingot"
+  },
+  "output": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:refined_sculk_ingot"
+  },
+  "per_tick_usage": false
+}

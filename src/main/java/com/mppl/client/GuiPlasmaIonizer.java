@@ -11,6 +11,7 @@ import mekanism.client.gui.element.gauge.GaugeType;
 import mekanism.client.gui.element.gauge.GuiChemicalGauge;
 import mekanism.client.gui.element.progress.ProgressType;
 import mekanism.common.inventory.container.tile.MekanismTileContainer;
+import mekanism.common.inventory.warning.WarningTracker.WarningType;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -57,7 +58,9 @@ public class GuiPlasmaIonizer extends GuiConfigurableTile<TileEntityPlasmaIonize
                 MPPLGuiHelper.progressHandler(tile::getProgress, tile::getTicksRequired),
                 ProgressType.RIGHT, 79, 39));
 
-        addRenderableWidget(new GuiVerticalPowerBar(this, tile.getEnergyContainer(), 160, 18, 50));
+        GuiVerticalPowerBar powerBar = new GuiVerticalPowerBar(this, tile.getEnergyContainer(), 160, 18, 50);
+        powerBar.warning(WarningType.NOT_ENOUGH_ENERGY, tile::isEnergyShortForWarning);
+        addRenderableWidget(powerBar);
         addRenderableWidget(new GuiEnergyTab(this, tile.getEnergyContainer(), tile::getEnergyUsed));
 
         addSlots();

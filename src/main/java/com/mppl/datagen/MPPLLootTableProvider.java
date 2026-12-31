@@ -39,7 +39,7 @@ public class MPPLLootTableProvider extends LootTableProvider {
                     dropSelf(machine.get());
                 }
             }
-            for (FactorySeries series : new FactorySeries[]{FactorySeries.STELLARATOR, FactorySeries.TOKAMAK, FactorySeries.REPROCESSING, FactorySeries.GRINDING}) {
+            for (FactorySeries series : new FactorySeries[]{FactorySeries.STELLARATOR, FactorySeries.TOKAMAK, FactorySeries.REPROCESSING, FactorySeries.GRINDING, FactorySeries.ADSORPTION}) {
                 java.util.Map<ExtractingTier, net.neoforged.neoforge.registries.DeferredBlock<Block>> blocks =
                         MPPLRegistration.FACTORY_MACHINES.get(series);
                 if (blocks != null) {
@@ -49,6 +49,24 @@ public class MPPLLootTableProvider extends LootTableProvider {
             dropSelf(MPPLRegistration.CHEMICAL_ASYNC.get());
             dropSelf(MPPLRegistration.LARGE_CHEMICAL_ASYNC.get());
             dropSelf(MPPLRegistration.LARGE_CHEMICAL_WASHER.get());
+            dropSelf(MPPLRegistration.ADVANCED_SEAWATER_PUMP.get());
+            dropSelf(MPPLRegistration.DARK_MATTER_DETECTOR.get());
+            dropSelf(MPPLRegistration.RADIOISOTOPE_THERMOELECTRIC_GENERATOR.get());
+            dropSelf(MPPLRegistration.BLACK_HOLE_HORIZON_COMPRESSOR.get());
+            dropSelf(MPPLRegistration.WHITE_HOLE_HORIZON_DECOMPRESSOR.get());
+            dropSelf(MPPLRegistration.CASUALITY_ENRICHING_FACTORY.get());
+            dropSelf(MPPLRegistration.CASUALITY_SMELTING_FACTORY.get());
+            dropSelf(MPPLRegistration.CASUALITY_GRINDING_FACTORY.get());
+            dropSelf(MPPLRegistration.CASUALITY_REPROCESSING_FACTORY.get());
+            dropSelf(MPPLRegistration.COMPRESSED_DENSE_DUST_BLOCK.get());
+            dropSelf(MPPLRegistration.CASUALITY_CRACKING_FACTORY.get());
+            dropSelf(MPPLRegistration.CASUALITY_CRASHING_FACTORY.get());
+            dropSelf(MPPLRegistration.CASUALITY_PURIFYING_FACTORY.get());
+            dropSelf(MPPLRegistration.CASUALITY_INJECTING_FACTORY.get());
+            dropSelf(MPPLRegistration.CASUALITY_LEACHING_FACTORY.get());
+            dropSelf(MPPLRegistration.CASUALITY_DISSOLVING_FACTORY.get());
+            dropSelf(MPPLRegistration.CASUALITY_WASHING_FACTORY.get());
+            dropSelf(MPPLRegistration.CASUALITY_CRYSTALLIZING_FACTORY.get());
             dropSelf(MPPLRegistration.INTEGRATED_ORE_PROCESSING_SYSTEM.get());
             dropSelf(MPPLRegistration.GRINDER.get());
             dropSelf(MPPLRegistration.TUNGSTEN_STEEL_BLOCK.get());
@@ -73,7 +91,7 @@ public class MPPLLootTableProvider extends LootTableProvider {
                     blocks.add(machine.get());
                 }
             }
-            for (FactorySeries series : new FactorySeries[]{FactorySeries.STELLARATOR, FactorySeries.TOKAMAK, FactorySeries.REPROCESSING, FactorySeries.GRINDING}) {
+            for (FactorySeries series : new FactorySeries[]{FactorySeries.STELLARATOR, FactorySeries.TOKAMAK, FactorySeries.REPROCESSING, FactorySeries.GRINDING, FactorySeries.ADSORPTION}) {
                 java.util.Map<ExtractingTier, net.neoforged.neoforge.registries.DeferredBlock<Block>> seriesBlocks =
                         MPPLRegistration.FACTORY_MACHINES.get(series);
                 if (seriesBlocks != null) {
@@ -83,6 +101,24 @@ public class MPPLLootTableProvider extends LootTableProvider {
             blocks.add(MPPLRegistration.CHEMICAL_ASYNC.get());
             blocks.add(MPPLRegistration.LARGE_CHEMICAL_ASYNC.get());
             blocks.add(MPPLRegistration.LARGE_CHEMICAL_WASHER.get());
+            blocks.add(MPPLRegistration.ADVANCED_SEAWATER_PUMP.get());
+            blocks.add(MPPLRegistration.DARK_MATTER_DETECTOR.get());
+            blocks.add(MPPLRegistration.RADIOISOTOPE_THERMOELECTRIC_GENERATOR.get());
+            blocks.add(MPPLRegistration.BLACK_HOLE_HORIZON_COMPRESSOR.get());
+            blocks.add(MPPLRegistration.WHITE_HOLE_HORIZON_DECOMPRESSOR.get());
+            blocks.add(MPPLRegistration.CASUALITY_ENRICHING_FACTORY.get());
+            blocks.add(MPPLRegistration.CASUALITY_SMELTING_FACTORY.get());
+            blocks.add(MPPLRegistration.CASUALITY_GRINDING_FACTORY.get());
+            blocks.add(MPPLRegistration.CASUALITY_REPROCESSING_FACTORY.get());
+            blocks.add(MPPLRegistration.COMPRESSED_DENSE_DUST_BLOCK.get());
+            blocks.add(MPPLRegistration.CASUALITY_CRACKING_FACTORY.get());
+            blocks.add(MPPLRegistration.CASUALITY_CRASHING_FACTORY.get());
+            blocks.add(MPPLRegistration.CASUALITY_PURIFYING_FACTORY.get());
+            blocks.add(MPPLRegistration.CASUALITY_INJECTING_FACTORY.get());
+            blocks.add(MPPLRegistration.CASUALITY_LEACHING_FACTORY.get());
+            blocks.add(MPPLRegistration.CASUALITY_DISSOLVING_FACTORY.get());
+            blocks.add(MPPLRegistration.CASUALITY_WASHING_FACTORY.get());
+            blocks.add(MPPLRegistration.CASUALITY_CRYSTALLIZING_FACTORY.get());
             blocks.add(MPPLRegistration.INTEGRATED_ORE_PROCESSING_SYSTEM.get());
             blocks.add(MPPLRegistration.GRINDER.get());
             blocks.add(MPPLRegistration.TUNGSTEN_STEEL_BLOCK.get());

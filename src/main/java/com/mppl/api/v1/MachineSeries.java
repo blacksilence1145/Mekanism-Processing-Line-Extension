@@ -6,7 +6,8 @@ public enum MachineSeries {
     STELLARATOR("stellarator"),
     TOKAMAK("tokamak"),
     REPROCESSING("reprocessing"),
-    GRINDING("grinding");
+    GRINDING("grinding"),
+    ADSORPTION("adsorption");
 
     private final String id;
 

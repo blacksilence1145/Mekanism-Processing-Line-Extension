@@ -2,7 +2,7 @@
   "type": "mekanism:metallurgic_infusing",
   "chemical_input": {
     "amount": 10,
-    "chemical": "mekanism_processing_line_extension:enriched_tungsten"
+    "chemical": "mekanism_processing_line_extension:tungsten"
   },
   "item_input": {
     "count": 1,

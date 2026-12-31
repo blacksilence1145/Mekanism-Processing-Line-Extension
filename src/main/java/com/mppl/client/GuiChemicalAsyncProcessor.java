@@ -16,6 +16,7 @@ import mekanism.client.gui.element.gauge.GaugeInfo;
 import mekanism.client.gui.element.gauge.GaugeOverlay;
 import mekanism.client.gui.element.gauge.GaugeType;
 import mekanism.client.gui.element.gauge.GuiChemicalGauge;
+import mekanism.common.inventory.warning.WarningTracker.WarningType;
 import mekanism.client.gui.element.tab.window.GuiSideConfigurationTab;
 import mekanism.client.gui.element.tab.window.GuiTransporterConfigTab;
 import net.minecraft.client.Minecraft;
@@ -96,14 +97,15 @@ public class GuiChemicalAsyncProcessor extends GuiConfigurableTile<TileEntityChe
                 tile::getOutputTank, () -> List.of(tile.getOutputTank()),
                 GaugeType.get(GaugeInfo.BLUE, GaugeOverlay.STANDARD), this, 128, 14)));
 
-        // 被选中的中间体 gauge：只在进程视图中显示，隐藏输入/输出/目标/Dump 后不重叠。
+        // 中间体 gauge（最多 10 个，两行五列）：只在进程视图中显示，隐藏输入/输出/目标/Dump 后不重叠。
         for (int i = 0; i < TileEntityChemicalAsyncProcessor.INTERMEDIATE_TANKS; i++) {
             final int index = i;
-            int x = 28 + index * 18;
+            int x = 28 + (index % 5) * 18;
+            int y = 14 + (index / 5) * 30;
             GuiChemicalGauge gauge = new GuiChemicalGauge(
                     () -> tile.getIntermediateTank(index),
                     () -> List.of(tile.getIntermediateTank(index)),
-                    GaugeType.get(GaugeInfo.YELLOW, GaugeOverlay.SMALL), this, x, 14) {
+                    GaugeType.get(GaugeInfo.YELLOW, GaugeOverlay.SMALL), this, x, y) {
                 @Override
                 public Component getLabel() {
                     Chemical assigned = tile.getAssignedIntermediate(index);
@@ -119,7 +121,9 @@ public class GuiChemicalAsyncProcessor extends GuiConfigurableTile<TileEntityChe
         }
 
         // 电量条在两种视图都保留。
-        addRenderableWidget(new GuiVerticalPowerBar(this, tile.getEnergyContainer(), 160, 18, 50));
+        GuiVerticalPowerBar powerBar = new GuiVerticalPowerBar(this, tile.getEnergyContainer(), 160, 18, 50);
+        powerBar.warning(WarningType.NOT_ENOUGH_ENERGY, tile::isEnergyShortForWarning);
+        addRenderableWidget(powerBar);
         addRenderableWidget(new GuiEnergyTab(this, tile.getEnergyContainer(), tile::getEnergyUsed));
 
         baseElements.add(addRenderableWidget(new GuiDumpButton<>(this, tile, 152, 80)));
@@ -171,49 +175,15 @@ public class GuiChemicalAsyncProcessor extends GuiConfigurableTile<TileEntityChe
     }
 
     private void drawProcessPanel(GuiGraphics graphics) {
-        int running = 0;
-        for (int i = 0; i < TileEntityChemicalAsyncProcessor.WORKER_COUNT; i++) {
-            int state = tile.getWorkerState(i);
-            if (state == TileEntityChemicalAsyncProcessor.WORKER_STATE_RUNNING) {
-                running++;
-            }
-            int y = 44 + i * 9;
-            String label;
-            if (state == TileEntityChemicalAsyncProcessor.WORKER_STATE_RUNNING) {
-                Chemical output = tile.getWorkerOutput(i);
-                label = output == null ? "..." : output.getTextComponent().getString();
-            } else if (state == TileEntityChemicalAsyncProcessor.WORKER_STATE_WAITING) {
-                label = Component.translatable("gui." + MPPLRegistration.MODID
-                        + ".chemical_async.worker_waiting").getString();
-            } else {
-                label = Component.translatable("gui." + MPPLRegistration.MODID
-                        + ".chemical_async.worker_idle").getString();
-            }
-            // x=28：避开左下角 (7,55) 的额外化学品储罐槽，防止进程标签被槽框盖住。
-            String shown = font.plainSubstrByWidth("P" + (i + 1) + " " + label, 70);
-            graphics.drawString(font, shown, 28, y, 0x404040, false);
-
-            int percent = tile.getWorkerProgressPercent(i);
-            int barX = 100;
-            int barY = y + 1;
-            int barW = 48;
-            graphics.fill(barX, barY, barX + barW, barY + 5, 0xFF303030);
-            int fill = Math.max(0, Math.min(barW, barW * percent / 100));
-            if (fill > 0) {
-                graphics.fill(barX, barY, barX + fill, barY + 5,
-                        state == TileEntityChemicalAsyncProcessor.WORKER_STATE_RUNNING ? 0xFF3C8C3C : 0xFF777777);
-            }
+        Component summary = Component.translatable("gui." + MPPLRegistration.MODID
+                + ".chemical_async.worker_active", tile.getWorkerCount());
+        if (tile.isThrottled()) {
+            summary = summary.copy().append(" ")
+                    .append(Component.translatable("gui." + MPPLRegistration.MODID
+                            + ".chemical_async.throttled"));
         }
-        Component summary = tile.isThrottled()
-                ? Component.translatable("gui." + MPPLRegistration.MODID + ".chemical_async.throttled")
-                : Component.translatable("gui." + MPPLRegistration.MODID
-                        + ".chemical_async.process_summary", running, TileEntityChemicalAsyncProcessor.WORKER_COUNT);
-        String shownSummary = font.plainSubstrByWidth(summary.getString(), 70);
+        String shownSummary = font.plainSubstrByWidth(summary.getString(), 140);
         graphics.drawString(font, shownSummary, 8, 82, titleTextColor(), false);
-        Component batch = Component.translatable("gui." + MPPLRegistration.MODID
-                + ".chemical_async.process_batch", tile.getBatchCopies());
-        String shownBatch = font.plainSubstrByWidth(batch.getString(), 70);
-        graphics.drawString(font, shownBatch, 8, 92, titleTextColor(), false);
     }
 
     @EventBusSubscriber(modid = MPPLRegistration.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)

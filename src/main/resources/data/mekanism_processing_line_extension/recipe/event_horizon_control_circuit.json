@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": {
+      "item": "mekanism_processing_line_extension:gravity_alloy"
+    },
+    "U": {
+      "item": "mekanism:ultimate_control_circuit"
+    }
+  },
+  "pattern": [
+    "   ",
+    "GUG",
+    "   "
+  ],
+  "result": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:event_horizon_control_circuit"
+  }
+}

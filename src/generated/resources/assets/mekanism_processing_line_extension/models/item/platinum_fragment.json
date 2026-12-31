@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "mekanism_processing_line_extension:item/platinum_fragment"
+    "layer0": "mekanism_processing_line_extension:item/intermediate/fragment/platinum_fragment"
   }
 }

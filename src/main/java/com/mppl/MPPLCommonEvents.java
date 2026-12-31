@@ -1342,6 +1342,7 @@ public final class MPPLCommonEvents {
         ExtractingRecipeCache.rebuild(event.getServer().getRecipeManager());
         com.mppl.recipe.ReprocessingRecipeCache.rebuild(event.getServer().getRecipeManager());
         com.mppl.recipe.GrindingRecipeCache.rebuild(event.getServer().getRecipeManager());
+        com.mppl.recipe.AdsorptionRecipeCache.rebuild(event.getServer().getRecipeManager());
         com.mppl.recipe.async.AsyncPlanCache.rebuild(event.getServer().getRecipeManager());
         // 初始资源重载（开服前）可能已经触发过 AddReloadListenerEvent；避免下一 tick 再重复重建一次。
         ASYNC_RELOAD_PENDING.set(false);
@@ -2366,6 +2367,7 @@ public final class MPPLCommonEvents {
     public static void onServerTick(ServerTickEvent.Post event) {
         if (ASYNC_RELOAD_PENDING.compareAndSet(true, false) && serverInstance != null) {
             com.mppl.recipe.GrindingRecipeCache.rebuild(serverInstance.getRecipeManager());
+            com.mppl.recipe.AdsorptionRecipeCache.rebuild(serverInstance.getRecipeManager());
             com.mppl.recipe.async.AsyncPlanCache.rebuild(serverInstance.getRecipeManager());
             asyncReloadGeneration++;
         }

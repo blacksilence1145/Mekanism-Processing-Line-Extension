@@ -1,0 +1,29 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "desh"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ad_astra"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "adsorption"
+    }
+  ],
+  "type": "mekanismelements:adsorption",
+  "fluid_input": {
+    "amount": 50,
+    "fluid": "mekanismelements:seawater"
+  },
+  "item_input": {
+    "count": 1,
+    "tag": "mekanism_processing_line_extension:adsorbents/desh"
+  },
+  "output": {
+    "amount": 200,
+    "id": "mekanism_processing_line_extension:dirty_desh"
+  }
+}

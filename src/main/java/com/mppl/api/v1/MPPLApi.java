@@ -139,6 +139,7 @@ public final class MPPLApi {
             case TOKAMAK -> MachineSeries.TOKAMAK;
             case REPROCESSING -> MachineSeries.REPROCESSING;
             case GRINDING -> MachineSeries.GRINDING;
+            case ADSORPTION -> MachineSeries.ADSORPTION;
         };
     }
 

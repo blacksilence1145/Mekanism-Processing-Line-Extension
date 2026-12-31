@@ -1,0 +1,31 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mekanism_processing_line_extension:ore_enabled",
+      "ore": "nickel"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "alltheores"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "oleum_dissolving"
+    }
+  ],
+  "type": "mekanism_processing_line_extension:tag_dissolution",
+  "chemical_input": {
+    "amount": 1,
+    "chemical": "mekanism_processing_line_extension:oleum"
+  },
+  "item_input": {
+    "count": 3,
+    "tag": "c:raw_materials/nickel"
+  },
+  "output": {
+    "amount": 400,
+    "id": "alltheores:dirty_nickel"
+  },
+  "per_tick_usage": true,
+  "scale": "oleum_dissolving"
+}

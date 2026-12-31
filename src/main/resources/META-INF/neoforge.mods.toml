@@ -5,7 +5,7 @@ issueTrackerURL = "https://github.com/blacksilence1145/Mekanism-Processing-Line-
 
 [[mods]]
 modId="mekanism_processing_line_extension"
-version = "1.1.0-fix"
+version = "1.2.0-fix"
 displayName="Mekanism: Processing Line Extension"
 logoFile="logo.png"
 authors = "WSQ"

@@ -23,6 +23,8 @@ ROOT = Path(__file__).resolve().parent.parent
 MODID = "mekanism_processing_line_extension"
 ASSETS = ROOT / "src/main/resources/assets" / MODID
 TEXTURES = ASSETS / "textures/item"
+DIRTY_DUST_DIR = TEXTURES / "intermediate" / "dirty_dust"
+HALOGEN_DIR = TEXTURES / "intermediate" / "halogen_dust"
 SOURCES = ROOT / "tools/halogen_dust_sources"
 MEKANISM = ROOT / "libs/Mekanism-1.21.1-10.7.19.85.jar"
 
@@ -51,9 +53,10 @@ def main() -> None:
     if len(ids) != 56:
         raise SystemExit(f"expected 56 ores, got {len(ids)}")
 
-    TEXTURES.mkdir(parents=True, exist_ok=True)
+    DIRTY_DUST_DIR.mkdir(parents=True, exist_ok=True)
+    HALOGEN_DIR.mkdir(parents=True, exist_ok=True)
     for ore in ids:
-        local = TEXTURES / f"dirty_dust_{ore}.png"
+        local = DIRTY_DUST_DIR / f"dirty_dust_{ore}.png"
         source = local if local.exists() else SOURCES / f"{ore}.png"
         if not source.exists():
             raise SystemExit(f"missing dirty dust source for {ore}: {source}")
@@ -80,7 +83,7 @@ def main() -> None:
             for x in range(16)
             if pixels[x, y][3] > 0 and pixels[x, y][:3] == (255, 255, 255)
         )
-        out_path = TEXTURES / f"halogen_remaining_{ore}_dust.png"
+        out_path = HALOGEN_DIR / f"halogen_remaining_{ore}_dust.png"
         image.save(out_path)
         print(f"[tex] {out_path.relative_to(ROOT)} gray_before={gray_before} white_after={white_after}")
 

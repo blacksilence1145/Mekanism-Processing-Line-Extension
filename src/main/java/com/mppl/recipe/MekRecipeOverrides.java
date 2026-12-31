@@ -121,6 +121,7 @@ public final class MekRecipeOverrides {
             }
         }
         int reprocessed = overrideReprocessing(result);
+        int adsorptionChanged = overrideAdsorption(result);
         if (changed > 0) {
             lastSummary = summary.toString().trim();
             MPPLMod.LOGGER.info("[mppl] 已覆写 {} 条 Mekanism 倍矿配方并移除 {} 条重复配方（来源改为 {}；enrich={} purify={} inject={} dissolve={}）",
@@ -128,6 +129,46 @@ public final class MekRecipeOverrides {
                     MPPLConfig.purifyingMultiplier(), MPPLConfig.injectingMultiplier(), MPPLConfig.dissolvingMultiplier());
         }
         return result;
+    }
+
+    /**
+     * Adsorption integration: remove MekanismElements' legacy dirty seawater recipes (the seven
+     * ore-specific dirty recipes; non-ore beryllium/iodine/nitrogen recipes stay), and apply the
+     * configured M_s to our own seawater recipes. The latter are generated with a base 200 mB so
+     * recipe reloads/config changes scale the catalyst output without rerunning datagen.
+     */
+    private static int overrideAdsorption(Map<ResourceLocation, JsonElement> result) {
+        int changed = 0;
+        long multiplier = MPPLConfig.adsorptionMultiplier();
+        for (Map.Entry<ResourceLocation, JsonElement> entry : new ArrayList<>(result.entrySet())) {
+            ResourceLocation id = entry.getKey();
+            if ("mekanismelements".equals(id.getNamespace())
+                    && id.getPath().startsWith("adsorption/dirty_")) {
+                result.remove(id);
+                changed++;
+                continue;
+            }
+            if (!OUR_NAMESPACE.equals(id.getNamespace())
+                    || !id.getPath().startsWith("adsorption/seawater/")
+                    || !entry.getValue().isJsonObject()) {
+                continue;
+            }
+            if (multiplier <= 0L) {
+                result.remove(id);
+                changed++;
+                continue;
+            }
+            JsonObject json = entry.getValue().getAsJsonObject().deepCopy();
+            if (json.has("output") && json.get("output").isJsonObject()) {
+                JsonObject output = json.getAsJsonObject("output");
+                if (output.has("amount")) {
+                    output.addProperty("amount", 200L * multiplier);
+                    result.put(id, json);
+                    changed++;
+                }
+            }
+        }
+        return changed;
     }
 
 

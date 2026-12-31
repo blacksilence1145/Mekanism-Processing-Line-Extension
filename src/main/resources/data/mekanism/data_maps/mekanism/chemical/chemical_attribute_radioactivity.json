@@ -1,0 +1,10 @@
+{
+  "values": {
+    "mekanism_processing_line_extension:strontium_90": {
+      "radioactivity": 0.03
+    },
+    "mekanism_processing_line_extension:americium_241": {
+      "radioactivity": 0.2
+    }
+  }
+}

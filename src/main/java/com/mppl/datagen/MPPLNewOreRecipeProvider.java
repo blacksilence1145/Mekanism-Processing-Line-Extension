@@ -42,8 +42,9 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
                     leaching(ore, "c:raw_materials/" + id, 3, 200, 50, "leaching")));
             futures.add(write(cache, recipePath, "processing/crystal_raw_block/" + id,
                     leaching(ore, "c:storage_blocks/raw_" + id, 1, 400, 150, "leaching")));
-            futures.add(write(cache, recipePath, "processing/crystal_from_fragment/" + id,
-                    leaching(ore, MPPLRegistration.MODID + ":fragments/" + id, 1, 200, 1, null)));
+            JsonObject fragmentCrystal = leaching(ore, MPPLRegistration.MODID + ":fragments/" + id, 1, 200, 1, null);
+            addScaleCondition(fragmentCrystal, "cracking");
+            futures.add(write(cache, recipePath, "processing/crystal_from_fragment/" + id, fragmentCrystal));
             futures.add(write(cache, recipePath, "processing/pellet/" + id, pellet(ore)));
             futures.add(write(cache, recipePath, "processing/fragment/" + id,
                     cracking(ore, "c:pellets/" + id, 1, "mekanismgenerators:fusion_fuel", 300,
@@ -58,6 +59,20 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
                     plasmaIonizing(ore, "c:storage_blocks/raw_" + id, 1, "mekanism:antimatter", 10,
                             ore.plasmaName(), 1950, "plasma_ionizing")));
             futures.add(write(cache, recipePath, "processing/slurry/" + id, ourSlurry(ore)));
+
+            // ---- Oleum (smoking sulfuric acid) routes ----
+            futures.add(write(cache, recipePath, "processing_oleum/" + id + "/from_ore",
+                    oleumDissolution(ore, ore.sourceTag(), 1, 1, 200, true)));
+            futures.add(write(cache, recipePath, "processing_oleum/" + id + "/from_raw_ore",
+                    oleumDissolution(ore, "c:raw_materials/" + id, 3, 1, 400, true)));
+            futures.add(write(cache, recipePath, "processing_oleum/" + id + "/from_raw_block",
+                    oleumDissolution(ore, "c:storage_blocks/raw_" + id, 1, 2, 1200, true)));
+            futures.add(write(cache, recipePath, "processing_oleum/" + id + "/from_dirty_crystal",
+                    oleumDissolution(ore, "c:dirty_crystals/" + id, 1, 200, 200, false)));
+
+            // ---- Seawater adsorption and adsorbent construction ----
+            futures.add(write(cache, recipePath, "adsorbent/" + id, adsorbentCombining(ore)));
+            futures.add(write(cache, recipePath, "adsorption/seawater/" + id, seawaterAdsorption(ore)));
 
             if (ore.definesNativeIntermediates()) {
                 // ---- Mek 原生管线 ----
@@ -226,6 +241,53 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
         json.addProperty("duration", 200);
         json.add("output", itemOutput(MPPLRegistration.MODID, ore.pelletName(), 1));
         json.addProperty("per_tick_usage", false);
+        addScaleCondition(json, "cracking");
+        return json;
+    }
+
+    private static JsonObject oleumDissolution(OreKind ore, String inputTag, int inputCount,
+                                               int oleumAmount, int baseOutput, boolean perTick) {
+        JsonObject json = condition(ore, "mekanism_processing_line_extension:tag_dissolution");
+        json.add("item_input", tagIngredient(inputTag, inputCount));
+        json.add("chemical_input", chemicalInput(MPPLRegistration.MODID + ":oleum", oleumAmount));
+        json.add("output", chemicalOutputById(ore.dirtySlurryId(), baseOutput));
+        json.addProperty("per_tick_usage", perTick);
+        String scale = perTick ? "oleum_dissolving" : "oleum_ratio";
+        json.addProperty("scale", scale);
+        addScaleCondition(json, scale);
+        return json;
+    }
+
+    private static JsonObject adsorbentCombining(OreKind ore) {
+        JsonObject json = condition(ore, "mekanism:combining");
+        json.add("main_input", itemIngredient("mekanismelements:high_performance_adsorbent", 1));
+        json.add("extra_input", tagIngredient("c:halogen_remaining_dusts/" + ore.id(), 64));
+        json.add("output", itemOutput(MPPLRegistration.MODID, "adsorbent_" + ore.id(), 1));
+        return json;
+    }
+
+    private static JsonObject seawaterAdsorption(OreKind ore) {
+        JsonObject json = condition(ore, "mekanismelements:adsorption");
+        // MekanismElements consumes adsorption fluid per tick; the 20-tick separator
+        // operation therefore uses 50 mB/t x 20 = 1000 mB per completed operation.
+        json.add("fluid_input", fluidIngredient("mekanismelements:seawater", 50));
+        json.add("item_input", tagIngredient(MPPLRegistration.MODID + ":adsorbents/" + ore.id(), 1));
+        json.add("output", chemicalOutputById(ore.dirtySlurryId(), 200));
+        addScaleCondition(json, "adsorption");
+        return json;
+    }
+
+    private static JsonObject fluidIngredient(String fluid, int amount) {
+        JsonObject json = new JsonObject();
+        json.addProperty("amount", amount);
+        json.addProperty("fluid", fluid);
+        return json;
+    }
+
+    private static JsonObject itemIngredient(String item, int count) {
+        JsonObject json = new JsonObject();
+        json.addProperty("count", count);
+        json.addProperty("item", item);
         return json;
     }
 

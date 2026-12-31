@@ -1,0 +1,12 @@
+{
+  "values": [
+    {
+      "id": "mekanism_processing_line_extension:adsorbent_osmium",
+      "required": false
+    },
+    {
+      "id": "mekanismelements:high_performance_adsorbent_osmium",
+      "required": false
+    }
+  ]
+}

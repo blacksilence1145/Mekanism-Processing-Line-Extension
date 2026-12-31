@@ -1,0 +1,42 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ABC",
+    "DEF",
+    "GHI"
+  ],
+  "key": {
+    "A": {
+      "item": "mekanism:alloy_atomic"
+    },
+    "B": {
+      "item": "mekanism_processing_line_extension:refined_sculk_ingot"
+    },
+    "C": {
+      "item": "mekanism:alloy_atomic"
+    },
+    "D": {
+      "item": "mekanism:pellet_antimatter"
+    },
+    "E": {
+      "item": "mekanism_processing_line_extension:tungstensteel_casing"
+    },
+    "F": {
+      "item": "mekanism:pellet_antimatter"
+    },
+    "G": {
+      "item": "mekanism:alloy_atomic"
+    },
+    "H": {
+      "item": "mekanism:ultimate_fluid_tank"
+    },
+    "I": {
+      "item": "mekanism:alloy_atomic"
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:dark_matter_detector"
+  }
+}

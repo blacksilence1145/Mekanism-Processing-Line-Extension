@@ -43,6 +43,8 @@ public final class MPPLConfig {
 
     /** Base ticks per operation (speed upgrades reduce this). */
     public static final ModConfigSpec.LongValue BASE_TICKS;
+    /** Global compressed-item batch size (§3-2). */
+    public static final ModConfigSpec.LongValue COMPRESSION_AMOUNT;
     /** Leaching factory energy usage per tick (all tiers). */
     public static final ModConfigSpec.LongValue FACTORY_USAGE;
     /** Single leaching chamber energy usage. */
@@ -67,6 +69,10 @@ public final class MPPLConfig {
     public static final ModConfigSpec.LongValue REPROCESSING_STORAGE;
     /** Reprocessing factory tank capacity base (mB). */
     public static final ModConfigSpec.LongValue REPROCESSING_TANK_CAPACITY;
+    /** Adsorption factory baseline (MekanismElements adsorption separator). */
+    public static final ModConfigSpec.LongValue ADSORPTION_FACTORY_USAGE;
+    public static final ModConfigSpec.LongValue ADSORPTION_FACTORY_STORAGE;
+    public static final ModConfigSpec.LongValue ADSORPTION_FACTORY_TANK_CAPACITY;
 
     // ---- Chemical async processing arrays (expand chemical_infusing at runtime) ----
     /** Energy per active virtual infusing process per tick (J/t). */
@@ -81,7 +87,7 @@ public final class MPPLConfig {
     public static final ModConfigSpec.LongValue LARGE_CHEMICAL_ASYNC_OUTPUT_TANK_CAPACITY;
     /** Base operations constant for the large async factory. */
     public static final ModConfigSpec.DoubleValue LARGE_CHEMICAL_ASYNC_SPEED_MULTIPLIER;
-    /** Large chemical washer: usage/storage and 5M/5M/10M tanks, copied from MekMM's Large Chemical Infuser. */
+    /** Large chemical washer: usage/storage and 10M/10M/10M tanks, based on MekMM's Large Chemical Infuser. */
     public static final ModConfigSpec.LongValue LARGE_CHEMICAL_WASHER_USAGE;
     public static final ModConfigSpec.LongValue LARGE_CHEMICAL_WASHER_STORAGE;
     public static final ModConfigSpec.LongValue LARGE_CHEMICAL_WASHER_FLUID_TANK_CAPACITY;
@@ -100,13 +106,15 @@ public final class MPPLConfig {
     public static final ModConfigSpec.IntValue CHEMICAL_ASYNC_MAX_INPUT_CHEMICALS;
     public static final ModConfigSpec.IntValue CHEMICAL_ASYNC_VARIANT_LIMIT;
     public static final ModConfigSpec.IntValue CHEMICAL_ASYNC_MAX_NODES_PER_PLAN;
+    /** Worker capacity of each chemical async array (same-node fixed-worker line). */
+    public static final ModConfigSpec.IntValue CHEMICAL_ASYNC_WORKER_CAPACITY;
     /** Per-machine operation budget shared by all workers per tick. */
     public static final ModConfigSpec.IntValue CHEMICAL_ASYNC_MAX_OPERATIONS_PER_TICK;
     /** Server-wide operation budget shared by all chemical async arrays per tick. */
     public static final ModConfigSpec.IntValue CHEMICAL_ASYNC_SERVER_MAX_OPERATIONS_PER_TICK;
 
     // ---- General ore line ----
-    /** Final ore multiplier on the plasma line; must be an integer multiple of crackingRatio. */
+    /** Base plasma multiplier on the plasma entry; final ore output = this × all R factors in the line. */
     public static final ModConfigSpec.LongValue PLASMA_IONIZING_MULTIPLIER;
     /** Fragments produced per pellet. */
     public static final ModConfigSpec.LongValue CRACKING_RATIO;
@@ -126,17 +134,26 @@ public final class MPPLConfig {
     public static final ModConfigSpec.LongValue REPROCESSING_RATIO;
     /** Dense dust produced per halogen-containing dust + sandleaf dust. */
     public static final ModConfigSpec.LongValue GRINDING_RATIO;
+    /** Seawater adsorption multiplier: dirty slurry units per catalyst operation (200 mB each). */
+    public static final ModConfigSpec.LongValue ADSORPTION_MULTIPLIER;
+    /** Oleum entry multiplier: dirty slurry units per ore/raw ore/raw block. */
+    public static final ModConfigSpec.LongValue OLEUM_DISSOLVING_MULTIPLIER;
+    /** Oleum ratio: dirty slurry units per dirty crystal. */
+    public static final ModConfigSpec.LongValue OLEUM_DISSOLVING_RATIO;
 
-    /** Ore dictionary: only listed ore ids register this mod's full processing line. */
-    public static final ModConfigSpec.ConfigValue<List<? extends String>> ORE_DICTIONARY;
+    /** Ore ids disabled from this mod's processing lines. */
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> ORE_BLACKLIST;
+    /** Mod ids whose ores are disabled when all of an ore's source mods are blacklisted. */
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> MOD_ORE_BLACKLIST;
     /** Namespace priority when resolving tagged recipe outputs. */
     public static final ModConfigSpec.ConfigValue<List<? extends String>> RECIPE_OUTPUT_PRIORITY;
 
-    /** Ore whitelist used before the common config is loaded. */
+    /** All known ore ids. */
     private static final List<String> ALL_ORE_IDS = java.util.Arrays.stream(OreKind.values())
             .map(OreKind::id).toList();
+    private static final List<String> DEFAULT_MOD_ORE_BLACKLIST = List.of("adastraplanets");
     private static volatile Set<String> enabledOres = Set.copyOf(ALL_ORE_IDS);
-    private static volatile String oreWhitelistSource = "(default: all ores)";
+    private static volatile String oreConfigSource = "(default: oreBlacklist=[], modOreBlacklist=[adastraplanets])";
     /** Early fallback values, read before the common config is loaded. */
     private static volatile long grindingRatioEarly = 2L;
     private static volatile long reprocessingRatioEarly = 10L;
@@ -162,14 +179,19 @@ public final class MPPLConfig {
         RECIPE_OUTPUT_PRIORITY = builder
                 .comment("Priority list of item namespaces when resolving tagged recipe outputs: earlier entries win; unlisted namespaces come later; this mod is always the final fallback.")
                 .defineList("recipeOutputPriority", List.of("minecraft", "kubejs", "alltheores", "neoecoae", "modern_industrialization"), s -> s instanceof String);
-        ORE_DICTIONARY = builder
-                .comment("Ore dictionary: only ore ids in this list register this mod's processing recipes and intermediate products; removing an ore removes all of this mod's recipes and intermediates for that ore. Use this mod's internal ids (for example iron, copper, desh). Restart required. All 56 ores are listed by default.")
-                .defineList("oreDictionary", ALL_ORE_IDS, o -> o instanceof String);
+        ORE_BLACKLIST = builder
+                .comment("Ore blacklist: ore ids in this list do not register this mod's processing recipes and intermediate products. An ore is also disabled when every source mod in its source-mod set is listed in modOreBlacklist. Use this mod's internal ids (for example iron, copper, desh). Restart required. Default empty.")
+                .defineList("oreBlacklist", List.of(), o -> o instanceof String);
+        MOD_ORE_BLACKLIST = builder
+                .comment("Mod ore blacklist: mod ids whose ores are disabled when all source mods of an ore are listed here. Default includes adastraplanets (its 23 ores are disabled by default); the 3 ad_astra ores are unaffected. Restart required.")
+                .defineList("modOreBlacklist", DEFAULT_MOD_ORE_BLACKLIST, o -> o instanceof String);
         builder.pop();
 
         builder.comment("Machine values (energy is in J; Mekanism displays FE = J × 4/10, so 320000 J = 128000 FE).").push("machines");
         BASE_TICKS = builder.comment("Base ticks per operation (speed upgrades shorten this; configured values are capped for tick scheduling at the int limit).")
                 .defineInRange("baseTicks", 200L, 1L, Long.MAX_VALUE);
+        COMPRESSION_AMOUNT = builder.comment("Global compressed-item batch size: this many matching intermediate items become one compressed item, and one compressed item decompresses into this many items. Max int.")
+                .defineInRange("compressionAmount", 10_000L, 1L, Integer.MAX_VALUE);
         FACTORY_USAGE = builder.comment("Leaching factory energy usage per tick (same for all tiers).")
                 .defineInRange("factoryUsage", 800L, 0L, Long.MAX_VALUE);
         SINGLE_CHAMBER_USAGE = builder.comment("Single leaching chamber energy usage per tick.")
@@ -196,6 +218,12 @@ public final class MPPLConfig {
                 .defineInRange("reprocessingStorage", 40_000L, 0L, Long.MAX_VALUE);
         REPROCESSING_TANK_CAPACITY = builder.comment("Infinite ore reprocessing factory tank capacity base (mB): factories = this value × processes (squared for MEKE/EME tiers).")
                 .defineInRange("reprocessingTankCapacity", 10_000L, 1L, Long.MAX_VALUE);
+        ADSORPTION_FACTORY_USAGE = builder.comment("Adsorption factory energy usage per active operation per tick (J; the MekanismElements single separator baseline is 500 J/t).")
+                .defineInRange("adsorptionFactoryUsage", 500L, 0L, Long.MAX_VALUE);
+        ADSORPTION_FACTORY_STORAGE = builder.comment("Adsorption factory energy storage base (J): factories = processes × this value.")
+                .defineInRange("adsorptionFactoryStorage", 40_000L, 0L, Long.MAX_VALUE);
+        ADSORPTION_FACTORY_TANK_CAPACITY = builder.comment("Adsorption factory fluid/chemical tank capacity base (mB): factories = this value × processes (squared for MEKE/EME tiers).")
+                .defineInRange("adsorptionFactoryTankCapacity", 10_000L, 1L, Long.MAX_VALUE);
         CHEMICAL_ASYNC_USAGE = builder.comment("Chemical async processing array energy usage per active virtual infusing process per tick (J; speed upgrades increase power draw).")
                 .defineInRange("chemicalAsyncUsage", 800L, 0L, Long.MAX_VALUE);
         CHEMICAL_ASYNC_STORAGE = builder.comment("Chemical async processing array energy storage (J; 4 FE = 10 J).")
@@ -216,10 +244,10 @@ public final class MPPLConfig {
                 .defineInRange("largeChemicalWasherUsage", 100L, 0L, Long.MAX_VALUE);
         LARGE_CHEMICAL_WASHER_STORAGE = builder.comment("Large chemical washer energy storage (matches MekMM's Large Chemical Infuser; default 4096000 J).")
                 .defineInRange("largeChemicalWasherStorage", 4_096_000L, 0L, Long.MAX_VALUE);
-        LARGE_CHEMICAL_WASHER_FLUID_TANK_CAPACITY = builder.comment("Large chemical washer fluid input tank capacity (default 5000000 mB).")
-                .defineInRange("largeChemicalWasherFluidTankCapacity", 5_000_000L, 1L, Integer.MAX_VALUE);
-        LARGE_CHEMICAL_WASHER_CHEMICAL_INPUT_TANK_CAPACITY = builder.comment("Large chemical washer chemical input (dirty slurry) tank capacity (default 5000000 mB).")
-                .defineInRange("largeChemicalWasherChemicalInputTankCapacity", 5_000_000L, 1L, Long.MAX_VALUE);
+        LARGE_CHEMICAL_WASHER_FLUID_TANK_CAPACITY = builder.comment("Large chemical washer fluid input tank capacity (default 10000000 mB; existing configs are not auto-migrated).")
+                .defineInRange("largeChemicalWasherFluidTankCapacity", 10_000_000L, 1L, Integer.MAX_VALUE);
+        LARGE_CHEMICAL_WASHER_CHEMICAL_INPUT_TANK_CAPACITY = builder.comment("Large chemical washer chemical input (dirty slurry) tank capacity (default 10000000 mB; existing configs are not auto-migrated).")
+                .defineInRange("largeChemicalWasherChemicalInputTankCapacity", 10_000_000L, 1L, Long.MAX_VALUE);
         LARGE_CHEMICAL_WASHER_OUTPUT_TANK_CAPACITY = builder.comment("Large chemical washer chemical output (clean slurry) tank capacity (default 10000000 mB).")
                 .defineInRange("largeChemicalWasherOutputTankCapacity", 10_000_000L, 1L, Long.MAX_VALUE);
         INTEGRATED_ORE_OUTPUT_ROWS = builder.comment("Number of rows n in the integrated machine's 9×n output buffer (min 6, default 6, max 1024; the GUI shows two rows and scrolls). Re-enter the world/server after changing this; reducing n discards items in removed slots.")
@@ -242,6 +270,8 @@ public final class MPPLConfig {
                 .defineInRange("chemicalAsyncVariantLimit", 16, 1, 256);
         CHEMICAL_ASYNC_MAX_NODES_PER_PLAN = builder.comment("Maximum number of recipe nodes in one plan.")
                 .defineInRange("chemicalAsyncMaxNodesPerPlan", 128, 1, 1024);
+        CHEMICAL_ASYNC_WORKER_CAPACITY = builder.comment("Worker capacity of each chemical async processing array (default 64). The machine enables only the workers required by the current minimal-balance plan; the default can cover aqua regia's 51 operations with headroom. Restart the game/tile reload after changing this value.")
+                .defineInRange("chemicalAsyncWorkerCapacity", 64, 1, 1024);
         CHEMICAL_ASYNC_MAX_OPERATIONS_PER_TICK = builder.comment("Per-machine operation budget per tick shared by all workers of a chemical async processing array (default 1024). Completed operations above this budget are throttled; speed upgrades beyond the budget do not increase throughput.")
                 .defineInRange("chemicalAsyncMaxOperationsPerTick", 1_024, 1, 1_048_576);
         CHEMICAL_ASYNC_SERVER_MAX_OPERATIONS_PER_TICK = builder.comment("Server-wide operation budget per tick shared by all chemical async processing arrays (default 4096). The budget is divided fairly between active arrays; arrays that cannot run are throttled instead of freezing the server. Tune after profiling.")
@@ -250,9 +280,9 @@ public final class MPPLConfig {
 
         builder.comment("General ore line (ore -> plasma -> pellet -> dirty crystal -> dirty slurry -> clean slurry -> crystal -> shard -> clump -> dirty dust). A Multiplier key set to 0 disables only recipes that consume ore/raw ore/raw ore blocks; intermediate products and their processing recipes remain. Plasma Ionizing Multiplier and Cracking Ratio are linked: if either is 0, both are treated as 0. Corrected values are written back to this file. Restart the game to rebuild recipes and JEI/creative visibility after changing multipliers.")
                 .push(GENERAL_ORE_LINE);
-        PLASMA_IONIZING_MULTIPLIER = builder.comment("Plasma ionizing multiplier: final ore multiplier on the plasma line (1 ore -> N ingots). It must be an integer multiple of crackingRatio; non-multiples are rounded down (nonzero values keep at least 1× crackingRatio). Set to 0 to disable the ore/raw-ore/raw-block recipes leading to plasma; the plasma-to-pellet step is unaffected. Setting this or crackingRatio to 0 forces both to 0 and writes the result back.")
-                .defineInRange("plasmaIonizingMultiplier", 3250L, 0L, Long.MAX_VALUE);
-        CRACKING_RATIO = builder.comment("Cracking ratio: fragments per pellet. Set to 0 to disable cracking recipes and hide fragments from JEI and the creative tabs; fragments remain registered. The plasma-to-pellet step is unaffected. Setting this or plasmaIonizingMultiplier to 0 forces both to 0 and writes the result back.")
+        PLASMA_IONIZING_MULTIPLIER = builder.comment("Plasma ionizing multiplier: base multiplier on the plasma line (default 325). Final ore output = this × every R value appearing on the line (the plasma line always includes crackingRatio). It no longer needs to be a multiple of crackingRatio and is not rounded. Set to 0 to disable the ore/raw-ore/raw-block recipes leading to plasma; plasma chemicals remain registered but are hidden from JEI. Setting this or crackingRatio to 0 forces both to 0 and writes the result back. Existing config values are not migrated automatically.")
+                .defineInRange("plasmaIonizingMultiplier", 325L, 0L, Long.MAX_VALUE);
+        CRACKING_RATIO = builder.comment("Cracking ratio: fragments per pellet. Set to 0 to also disable cracking, plasma -> pellet and fragment -> dirty crystal recipes, and hide fragments, pellets and per-ore plasma chemicals from JEI and the creative tabs; dirty crystals remain visible. Setting this or plasmaIonizingMultiplier to 0 forces both to 0 and writes the result back.")
                 .defineInRange("crackingRatio", 10L, 0L, Long.MAX_VALUE);
         LEACHING_MULTIPLIER = builder.comment("Leaching multiplier: dirty crystals per ore (including the direct ore/raw-ore/raw-block route). Set to 0 to disable only the ore/raw-ore/raw-block recipes; intermediate recipes such as fragment -> crystal remain.")
                 .defineInRange("leachingMultiplier", 25L, 0L, Long.MAX_VALUE);
@@ -272,6 +302,12 @@ public final class MPPLConfig {
                 .defineInRange("reprocessingRatio", 10L, 0L, Long.MAX_VALUE);
         GRINDING_RATIO = builder.comment("Grinding ratio: dense dust per halogen-containing dust + sandleaf dust. Set to 0 to disable the whole extra line, including dense dust -> dust 1:1 enrichment (linked with reprocessingRatio); dense dust block/item remain registered but hidden.")
                 .defineInRange("grindingRatio", 2L, 0L, Long.MAX_VALUE);
+        ADSORPTION_MULTIPLIER = builder.comment("Seawater adsorption multiplier (M_s): dirty slurry units per seawater adsorption operation (200 mB each). Default 4. 0 disables only the seawater -> dirty slurry recipes; adsorbents remain registered and visible. Independent from all other ratios.")
+                .defineInRange("adsorptionMultiplier", 4L, 0L, Long.MAX_VALUE);
+        OLEUM_DISSOLVING_MULTIPLIER = builder.comment("Oleum entry multiplier (M_o): dirty slurry units per ore/raw ore/raw block dissolved with oleum (200 mB each). Default 10. 0 disables only the oleum ore/raw/raw-block recipes; oleum remains registered and visible.")
+                .defineInRange("oleumDissolvingMultiplier", 10L, 0L, Long.MAX_VALUE);
+        OLEUM_DISSOLVING_RATIO = builder.comment("Oleum ratio (R_o): dirty slurry units per dirty crystal dissolved with oleum (200 mB each). Default 2. 0 disables only the oleum dirty-crystal recipe; oleum remains registered and visible.")
+                .defineInRange("oleumDissolvingRatio", 2L, 0L, Long.MAX_VALUE);
         builder.pop();
         SPEC = builder.build();
     }
@@ -305,6 +341,10 @@ public final class MPPLConfig {
     /** baseTicks used by tick scheduling; saturates at the int limit. */
     public static int baseTicks() {
         return (int) Math.max(1L, Math.min(Integer.MAX_VALUE, get(BASE_TICKS, 200L)));
+    }
+
+    public static int compressionAmount() {
+        return (int) Math.max(1L, Math.min(Integer.MAX_VALUE, get(COMPRESSION_AMOUNT, 10_000L)));
     }
 
     /**
@@ -356,15 +396,41 @@ public final class MPPLConfig {
         }
     }
 
-    /** Load the ore whitelist and early ratio fallbacks before the common config is loaded. */
+    /** Load the ore/mod blacklists and early ratio fallbacks before the common config is loaded. */
     public static void loadOreDictionaryEarly() {
         migrateLegacyMultiplierKeys();
-        Set<String> loaded = null;
+        List<String> oreBlacklist = List.of();
+        List<String> modBlacklist = DEFAULT_MOD_ORE_BLACKLIST;
         Path file = FMLPaths.CONFIGDIR.get().resolve(CONFIG_FILE_NAME);
         if (Files.isRegularFile(file)) {
             try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
                 CommentedConfig config = new TomlParser().parse(reader);
-                Object raw = config.get("general.oreDictionary");
+                Object oreRaw = config.get("general.oreBlacklist");
+                Object modRaw = config.get("general.modOreBlacklist");
+                if (oreRaw instanceof List<?> list) {
+                    Set<String> known = new HashSet<>(ALL_ORE_IDS);
+                    List<String> parsed = new java.util.ArrayList<>();
+                    for (Object value : list) {
+                        if (!(value instanceof String id)) {
+                            continue;
+                        }
+                        if (!known.contains(id)) {
+                            MPPLMod.LOGGER.warn("[mppl] oreBlacklist ignored unknown ore id: {}", id);
+                            continue;
+                        }
+                        parsed.add(id);
+                    }
+                    oreBlacklist = List.copyOf(parsed);
+                }
+                if (modRaw instanceof List<?> list) {
+                    List<String> parsed = new java.util.ArrayList<>();
+                    for (Object value : list) {
+                        if (value instanceof String mod && !mod.isBlank()) {
+                            parsed.add(mod);
+                        }
+                    }
+                    modBlacklist = List.copyOf(parsed);
+                }
                 Object grindingRaw = config.get(EXTRA_ORE_LINE + ".grindingRatio");
                 if (grindingRaw instanceof Number number) {
                     grindingRatioEarly = Math.max(0L, number.longValue());
@@ -373,35 +439,38 @@ public final class MPPLConfig {
                 if (reprocessingRaw instanceof Number number) {
                     reprocessingRatioEarly = Math.max(0L, number.longValue());
                 }
-                if (raw instanceof List<?> list) {
-                    Set<String> known = new HashSet<>(ALL_ORE_IDS);
-                    Set<String> parsed = new LinkedHashSet<>();
-                    for (Object value : list) {
-                        if (!(value instanceof String id)) {
-                            continue;
-                        }
-                        if (!known.contains(id)) {
-                            MPPLMod.LOGGER.warn("[mppl] oreDictionary ignored unknown ore id: {}", id);
-                            continue;
-                        }
-                        parsed.add(id);
-                    }
-                    // Old default list without cobalt: automatically add cobalt for existing packs.
-                    Set<String> legacyDefault = new HashSet<>(ALL_ORE_IDS);
-                    legacyDefault.remove("cobalt");
-                    if (parsed.equals(legacyDefault)) {
-                        parsed.add("cobalt");
-                        MPPLMod.LOGGER.info("[mppl] oreDictionary old default list automatically added cobalt");
-                    }
-                    loaded = parsed;
-                    oreWhitelistSource = file.toString();
-                }
+                oreConfigSource = file.toString();
             } catch (Throwable throwable) {
-                MPPLMod.LOGGER.warn("[mppl] Failed to read oreDictionary; using all ores: {}", throwable.toString());
+                MPPLMod.LOGGER.warn("[mppl] Failed to read ore blacklists; using defaults: {}", throwable.toString());
             }
         }
-        enabledOres = Set.copyOf(loaded != null ? loaded : ALL_ORE_IDS);
-        MPPLMod.LOGGER.info("[mppl] Ore dictionary loaded: {} ore(s) (source: {})", enabledOres.size(), oreWhitelistSource);
+        enabledOres = computeEnabledOres(oreBlacklist, modBlacklist);
+        MPPLMod.LOGGER.info("[mppl] Ore blacklists loaded: {} ore(s) enabled (source: {})",
+                enabledOres.size(), oreConfigSource);
+    }
+
+    /** Disable explicitly blacklisted ores, and ores whose every source mod is blacklisted. */
+    private static Set<String> computeEnabledOres(List<String> oreBlacklist, List<String> modBlacklist) {
+        Set<String> disabledOres = new HashSet<>(oreBlacklist);
+        Set<String> disabledMods = new HashSet<>(modBlacklist);
+        Set<String> enabled = new LinkedHashSet<>();
+        for (OreKind ore : OreKind.values()) {
+            if (disabledOres.contains(ore.id())) {
+                continue;
+            }
+            List<String> sources = ore.sourceMods();
+            boolean allSourcesBlacklisted = !sources.isEmpty();
+            for (String source : sources) {
+                if (!disabledMods.contains(source)) {
+                    allSourcesBlacklisted = false;
+                    break;
+                }
+            }
+            if (!allSourcesBlacklisted) {
+                enabled.add(ore.id());
+            }
+        }
+        return Set.copyOf(enabled);
     }
 
     /** Whether the given ore is enabled for this mod's registration/recipe conditions. */
@@ -422,31 +491,26 @@ public final class MPPLConfig {
         if (configured <= 0L) {
             return 0L;
         }
-        long plasma = get(PLASMA_IONIZING_MULTIPLIER, 3250L);
+        long plasma = get(PLASMA_IONIZING_MULTIPLIER, 325L);
         return plasma <= 0L ? 0L : configured;
     }
 
     /** Raw plasma ionizing multiplier (the configured value, without interlock/rounding). */
     public static long configuredPlasmaIonizingMultiplier() {
-        return Math.max(0L, get(PLASMA_IONIZING_MULTIPLIER, 3250L));
+        return Math.max(0L, get(PLASMA_IONIZING_MULTIPLIER, 325L));
     }
 
-    /** Effective plasma ionizing multiplier after interlock and integer-multiple rounding. */
+    /** Effective plasma base multiplier after the zero-value interlock; no integer-multiple rounding. */
     public static long plasmaIonizingMultiplier() {
-        long ratio = crackingRatio();
-        long configured = configuredPlasmaIonizingMultiplier();
-        if (ratio <= 0L || configured <= 0L) {
+        if (crackingRatio() <= 0L) {
             return 0L;
         }
-        configured = Math.max(ratio, configured);
-        return configured - (configured % ratio);
+        return configuredPlasmaIonizingMultiplier();
     }
 
-    /** 1 ore -> how many mB of plasma (= effective multiplier / cracking ratio). */
+    /** 1 ore -> how many mB of plasma (= base M; final output is M × R_c × other R factors). */
     public static long plasmaPerOre() {
-        long ratio = crackingRatio();
-        long effective = plasmaIonizingMultiplier();
-        return ratio <= 0L || effective <= 0L ? 0L : effective / ratio;
+        return plasmaIonizingMultiplier();
     }
 
     /** Machine storage base converted to Mekanism FE (4 FE = 10 J). */
@@ -487,6 +551,9 @@ public final class MPPLConfig {
             case "enriching", "enrichment" -> enrichingMultiplier();
             case "reprocessing" -> reprocessingRatio();
             case "grinding" -> grindingRatio();
+            case "adsorption" -> adsorptionMultiplier();
+            case "oleum_dissolving", "oleumDissolving" -> oleumDissolvingMultiplier();
+            case "oleum_ratio", "oleumRatio" -> oleumDissolvingRatio();
             case "none", "" -> 1L;
             default -> 1L;
         };
@@ -541,9 +608,25 @@ public final class MPPLConfig {
         return Math.max(0L, get(DISSOLVING_MULTIPLIER, 5L));
     }
 
+    /** Seawater adsorption multiplier (M_s); independent from the other ratios. */
+    public static long adsorptionMultiplier() {
+        return Math.max(0L, get(ADSORPTION_MULTIPLIER, 4L));
+    }
+
+    /** Oleum entry multiplier (M_o); independent from the other ratios. */
+    public static long oleumDissolvingMultiplier() {
+        return Math.max(0L, get(OLEUM_DISSOLVING_MULTIPLIER, 10L));
+    }
+
+    /** Oleum dirty-crystal ratio (R_o); independent from the other ratios. */
+    public static long oleumDissolvingRatio() {
+        return Math.max(0L, get(OLEUM_DISSOLVING_RATIO, 2L));
+    }
+
     /**
-     * Normalize the interlocked multiplier pairs and the integer-multiple rule,
-     * writing corrected values into the loaded config. Returns true if anything changed.
+     * Normalize the zero-value multiplier interlocks (plasma/cracking and reprocessing/grinding),
+     * writing corrected zero values into the loaded config. Returns true if anything changed.
+     * Non-zero values are never rounded or migrated.
      */
     public static boolean normalizeLoadedConfig() {
         if (!SPEC.isLoaded()) {
@@ -551,16 +634,13 @@ public final class MPPLConfig {
         }
         boolean changed = false;
 
-        long plasmaRaw = getRaw(PLASMA_IONIZING_MULTIPLIER, 3250L);
+        long plasmaRaw = getRaw(PLASMA_IONIZING_MULTIPLIER, 325L);
         long crackingRaw = getRaw(CRACKING_RATIO, 10L);
         long plasma = plasmaRaw;
         long cracking = crackingRaw;
         if (plasmaRaw <= 0L || crackingRaw <= 0L) {
             plasma = 0L;
             cracking = 0L;
-        } else {
-            long effective = Math.max(crackingRaw, plasmaRaw);
-            plasma = effective - (effective % crackingRaw);
         }
         changed |= setIfChanged(PLASMA_IONIZING_MULTIPLIER, plasmaRaw, plasma);
         changed |= setIfChanged(CRACKING_RATIO, crackingRaw, cracking);
@@ -625,6 +705,15 @@ public final class MPPLConfig {
             return Math.max(0.1D, LARGE_CHEMICAL_ASYNC_SPEED_MULTIPLIER.get());
         } catch (Throwable ignored) {
             return 4.0D;
+        }
+    }
+
+    /** Worker capacity of a chemical async array. */
+    public static int chemicalAsyncWorkerCapacity() {
+        try {
+            return Math.min(1024, Math.max(1, CHEMICAL_ASYNC_WORKER_CAPACITY.get()));
+        } catch (Throwable ignored) {
+            return 64;
         }
     }
 

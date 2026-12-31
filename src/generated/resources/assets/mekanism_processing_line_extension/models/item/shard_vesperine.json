@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "mekanism_processing_line_extension:item/shard_vesperine"
+    "layer0": "mekanism_processing_line_extension:item/intermediate/shard/shard_vesperine"
   }
 }

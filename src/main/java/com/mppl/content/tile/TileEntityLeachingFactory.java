@@ -38,6 +38,7 @@ import mekanism.common.capabilities.holder.slot.IInventorySlotHolder;
 import mekanism.common.capabilities.holder.slot.InventorySlotHelper;
 import mekanism.common.inventory.container.MekanismContainer;
 import mekanism.common.inventory.container.sync.SyncableBoolean;
+import mekanism.common.inventory.container.sync.SyncableBoolean;
 import mekanism.common.inventory.container.sync.SyncableInt;
 import mekanism.common.inventory.container.sync.SyncableLong;
 import mekanism.common.inventory.container.slot.ContainerSlotType;
@@ -91,6 +92,11 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
     public static final int FACTORY_COLUMN_CENTER_PAD = 30;
     public static final int FACTORY_INPUT_Y = 19;
     public static final int FACTORY_OUTPUT_Y = 65;
+    /** Adsorption catalyst slots sit above the fluid input gauges. */
+    public static final int FACTORY_ADSORPTION_CATALYST_Y = 13;
+    public static final int FACTORY_ADSORPTION_FLUID_GAUGE_Y = 33;
+    public static final int FACTORY_ADSORPTION_ARROW_Y = 64;
+    public static final int FACTORY_ADSORPTION_OUTPUT_GAUGE_Y = 87;
     /** 能量槽：统一放左上角（mekmm/EME 工厂同款） */
     public static final int FACTORY_ENERGY_X = 8;
     public static final int FACTORY_ENERGY_Y = 19;
@@ -107,6 +113,8 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
     private static final String NBT_SORTING = "Sorting";
 
     public BasicFluidTank fluidTank;
+    /** Per-thread fluid inputs; only the adsorption series populates more than one. */
+    public BasicFluidTank[] fluidTanks;
     public IChemicalTank inputTank;
     public IChemicalTank[] outputTanks;
 
@@ -123,6 +131,8 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
     private int[] progresses;
     /** 上一 tick 实际扣除的能量，供能量页签显示。 */
     private long clientEnergyUsed;
+    /** Set when at least one column had a ready recipe/input but no energy for one operation. */
+    private boolean workReadyNoPower;
 
     /** 自动平分：开启后把输入物品在 N 列之间均匀分布（同 Mekanism 工厂的 sorting） */
     private boolean sorting;
@@ -145,6 +155,10 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
         if (series == FactorySeries.TOKAMAK) {
             this.ejectorComponent.setOutputData(configComponent, TransmissionType.ITEM, TransmissionType.CHEMICAL)
                     .setCanTankEject(tank -> tank != inputTank);
+        } else if (series == FactorySeries.ADSORPTION) {
+            this.ejectorComponent.setOutputData(configComponent, TransmissionType.CHEMICAL)
+                    .setCanTankEject(tank -> tank != inputTank)
+                    .setCanEject(type -> type == TransmissionType.CHEMICAL);
         } else {
             this.ejectorComponent.setOutputData(configComponent, TransmissionType.ITEM);
         }
@@ -160,7 +174,10 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
                 outputs.add(fluidOutputSlot);
             }
         }
-        var itemConfig = configComponent.setupItemIOConfig(inputs, outputs, energySlot, true);
+        // Adsorption holds catalysts per column; keep those item slots strictly input-only so
+        // automation cannot pull a catalyst out of its column.
+        var itemConfig = configComponent.setupItemIOConfig(inputs, outputs, energySlot,
+                series != FactorySeries.ADSORPTION);
         applyDefaultItemSides(itemConfig);
         if (series == FactorySeries.STELLARATOR && extraSlot != null && itemConfig != null) {
             itemConfig.addSlotInfo(mekanism.common.tile.component.config.DataType.EXTRA,
@@ -202,6 +219,23 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
                     }
                 }
             }
+            case ADSORPTION -> {
+                var fluidInfo = configComponent.setupInputConfig(TransmissionType.FLUID,
+                        fluidTanks != null && fluidTanks.length > 0 ? fluidTanks[0] : null);
+                defaultSides(fluidInfo, mekanism.common.tile.component.config.DataType.INPUT);
+                if (fluidInfo != null && fluidTanks != null) {
+                    fluidInfo.addSlotInfo(mekanism.common.tile.component.config.DataType.INPUT,
+                            mekanism.common.tile.component.TileComponentConfig.createInfo(TransmissionType.FLUID,
+                                    true, false, (Object[]) fluidTanks));
+                }
+                var chemicalInfo = configComponent.setupOutputConfig(TransmissionType.CHEMICAL, getOutputTank());
+                defaultSides(chemicalInfo, mekanism.common.tile.component.config.DataType.OUTPUT);
+                if (chemicalInfo != null && outputTanks != null) {
+                    chemicalInfo.addSlotInfo(mekanism.common.tile.component.config.DataType.OUTPUT,
+                            mekanism.common.tile.component.TileComponentConfig.createInfo(TransmissionType.CHEMICAL,
+                                    false, true, (Object[]) outputTanks));
+                }
+            }
         }
         defaultSides(configComponent.setupInputConfig(TransmissionType.ENERGY, energyContainer), mekanism.common.tile.component.config.DataType.INPUT);
     }
@@ -230,7 +264,16 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
         return inputTank;
     }
 
-    /** 等离子化工厂：每列一个输出储罐；其它系列为空数组 */
+    /** 吸附分离工厂：每线程一个液体输入储罐；其它系列为空数组 */
+    public BasicFluidTank[] getFluidTanks() {
+        return fluidTanks == null ? new BasicFluidTank[0] : fluidTanks;
+    }
+
+    public BasicFluidTank getFluidTank(int thread) {
+        return fluidTanks != null && thread >= 0 && thread < fluidTanks.length ? fluidTanks[thread] : null;
+    }
+
+    /** 等离子化工厂/吸附分离工厂：每列一个输出储罐；其它系列为空数组 */
     public IChemicalTank[] getOutputTanks() {
         return outputTanks == null ? new IChemicalTank[0] : outputTanks;
     }
@@ -310,7 +353,7 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
         return guiHeightFor(processes, FactorySeries.LEACHING);
     }
 
-    /** 等离子化工厂底部有输出 gauge/横条，界面需要更高一些 */
+    /** 等离子化工厂/吸附分离工厂的 gauge 行更高，界面需要相应加高 */
     public static int guiHeightFor(int processes, FactorySeries series) {
         int columns = Math.max(1, processes);
         if (columns <= 1) {
@@ -319,6 +362,11 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
         if (series == FactorySeries.GRINDING) {
             // 输出行在 y=65，需在输出槽与玩家物品栏之间留出空隙。
             return 184;
+        }
+        if (series == FactorySeries.ADSORPTION) {
+            // Catalyst y=13 (18), fluid gauge y=33 (28), arrow y=64 (20), output gauge y=87
+            // (28). No DUMP button; player inventory starts at 128.
+            return 210;
         }
         return series == FactorySeries.TOKAMAK ? 200 : 188;
     }
@@ -335,6 +383,9 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
         }
         if (series == FactorySeries.GRINDING) {
             return 102;
+        }
+        if (series == FactorySeries.ADSORPTION) {
+            return 128;
         }
         return series == FactorySeries.TOKAMAK ? 118 : 106;
     }
@@ -366,7 +417,12 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
         if (creativeMode()) {
             return 0;
         }
-        return mekanism.common.util.MekanismUtils.getTicks(this, com.mppl.MPPLConfig.baseTicks());
+        return mekanism.common.util.MekanismUtils.getTicks(this, baseTicksForSeries());
+    }
+
+    /** Adsorption matches the MekanismElements separator's 20-tick operation; other series use baseTicks. */
+    private int baseTicksForSeries() {
+        return factorySeries() == FactorySeries.ADSORPTION ? 20 : com.mppl.MPPLConfig.baseTicks();
     }
 
     /** MEKE 并行升级（ExtraUpgrade.STACK）：每级并行操作数 ×2，与 MEKE 工厂一致。 */
@@ -378,7 +434,7 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
         }
         int maxOperations = stack >= 30 ? 1_000_000_000 : (1 << stack);
         return Math.max(1, mekanism.common.util.MekanismUtils.getOperationsPerTick(this,
-                com.mppl.MPPLConfig.baseTicks(), maxOperations));
+                baseTicksForSeries(), maxOperations));
     }
 
     /**
@@ -467,6 +523,23 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
         if (series == FactorySeries.LEACHING) {
             this.fluidTank = BasicFluidTank.input((int) extractingTier().tankCapacity(), fluid -> ExtractingRecipeCache.isInputFluid(fluid), listener);
             builder.addTank(fluidTank);
+        } else if (series == FactorySeries.ADSORPTION) {
+            long capacity = Math.min(Integer.MAX_VALUE,
+                    extractingTier().tankCapacity(com.mppl.MPPLConfig.ADSORPTION_FACTORY_TANK_CAPACITY.get()));
+            int tankCapacity = (int) Math.max(1L, capacity);
+            int threads = Math.max(1, extractingTier().processes());
+            this.fluidTanks = new BasicFluidTank[threads];
+            // Fluid changes (external inserts and per-thread consumption) wake the fluid balancer.
+            IContentsListener fluidListener = () -> {
+                listener.onContentsChanged();
+                sortingNeeded = true;
+            };
+            for (int i = 0; i < threads; i++) {
+                fluidTanks[i] = BasicFluidTank.input(tankCapacity,
+                        com.mppl.recipe.AdsorptionRecipeCache::isInputFluid, fluidListener);
+                builder.addTank(fluidTanks[i]);
+            }
+            this.fluidTank = fluidTanks[0];
         }
         return builder.build();
     }
@@ -512,6 +585,15 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
             case GRINDING -> {
                 // 研磨系列只使用物品和能量，不注册任何化学品罐。
             }
+            case ADSORPTION -> {
+                long adsorptionCapacity = extractingTier().tankCapacity(com.mppl.MPPLConfig.ADSORPTION_FACTORY_TANK_CAPACITY.get());
+                int threads = Math.max(1, extractingTier().processes());
+                this.outputTanks = new IChemicalTank[threads];
+                for (int i = 0; i < threads; i++) {
+                    outputTanks[i] = BasicChemicalTank.output(adsorptionCapacity, listener);
+                    builder.addTank(outputTanks[i]);
+                }
+            }
         }
         return builder.build();
     }
@@ -531,7 +613,7 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
         int count = Math.max(1, extractingTier().processes());
         boolean factory = count > 1;
         this.itemInputs = new InputInventorySlot[count];
-        boolean hasOutputs = factorySeries() != FactorySeries.TOKAMAK;
+        boolean hasOutputs = factorySeries() != FactorySeries.TOKAMAK && factorySeries() != FactorySeries.ADSORPTION;
         this.itemOutputs = hasOutputs ? new mekanism.api.inventory.IInventorySlot[count] : null;
         this.progresses = new int[count];
         if (factorySeries() == FactorySeries.LEACHING) {
@@ -544,14 +626,20 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
             this.fluidSlot.setSlotType(ContainerSlotType.INPUT);
         }
 
-        // 输入槽内容变化 → 下一 tick 重新平分（自动平分关闭时该标记无害）
+        // 输入槽内容变化 → 下一 tick 重新平分（自动平分关闭时该标记无害）。
+        // 吸附工厂只平分液体输入罐，吸附剂槽保持各线程各自的配置，不参与平分。
         IContentsListener inputListener = () -> {
             listener.onContentsChanged();
-            sortingNeeded = true;
+            if (factorySeries() != FactorySeries.ADSORPTION) {
+                sortingNeeded = true;
+            }
         };
 
         if (factory) {
-            int capacityMultiplier = extractingTier().slotCapacityMultiplier();
+            // Adsorption catalysts are not consumed. Each catalyst slot is 64 × 4 = 256 items,
+            // enough for one thread to reach the full 256x STACK parallelism per tick.
+            int capacityMultiplier = factorySeries() == FactorySeries.ADSORPTION
+                    ? 4 : extractingTier().slotCapacityMultiplier();
             // 工厂：能量槽左上角，列从 FACTORY_FIRST_X 开始按 19 间距排开
             this.energySlot = EnergyInventorySlot.fillOrConvert(energyContainer, this::getLevel, listener,
                     FACTORY_ENERGY_X, FACTORY_ENERGY_Y);
@@ -560,11 +648,14 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
                 case TOKAMAK -> item -> ProcessingRecipeCache.isInputItem(MPPLRegistration.PLASMA_IONIZING_TYPE.get(), item);
                 case REPROCESSING -> ReprocessingRecipeCache::isInputItem;
                 case GRINDING -> GrindingRecipeCache::isMainInput;
+                case ADSORPTION -> com.mppl.recipe.AdsorptionRecipeCache::isInputItem;
                 default -> ExtractingRecipeCache::isInputItem;
             };
+            int catalystY = factorySeries() == FactorySeries.ADSORPTION
+                    ? FACTORY_ADSORPTION_CATALYST_Y : FACTORY_INPUT_Y;
             for (int i = 0; i < count; i++) {
                 int x = factoryStartX(count) + i * factorySpacing(count);
-                this.itemInputs[i] = CapacityInputSlot.at(capacityMultiplier, validator, inputListener, x, FACTORY_INPUT_Y);
+                this.itemInputs[i] = CapacityInputSlot.at(capacityMultiplier, validator, inputListener, x, catalystY);
                 if (hasOutputs) {
                     this.itemOutputs[i] = CapacityOutputSlot.at(capacityMultiplier, listener, x, FACTORY_OUTPUT_Y);
                 }
@@ -644,9 +735,20 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
         }
 
         boolean anyWorked = false;
-        if (sorting && sortingNeeded && itemInputs.length > 1) {
-            sortingNeeded = false;
-            sortInventory();
+        workReadyNoPower = false;
+        if (sorting && sortingNeeded) {
+            boolean fluidSort = factorySeries() == FactorySeries.ADSORPTION;
+            boolean canSort = fluidSort
+                    ? fluidTanks != null && fluidTanks.length > 1
+                    : itemInputs.length > 1;
+            if (canSort) {
+                sortingNeeded = false;
+                if (fluidSort) {
+                    sortFluidTanks();
+                } else {
+                    sortInventory();
+                }
+            }
         }
         for (int i = 0; i < itemInputs.length; i++) {
             if (processSlot(i)) {
@@ -682,6 +784,79 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
      * 单种物品时就是「总数 / 列数」平分（余数从第一列开始各 +1），
      * 多种物品时先按列区间分组再组内平分。全程不丢物品。
      */
+    /**
+     * 吸附工厂的「自动平分」：把同一种液体的总量平均分到各输入罐。
+     * 只做精确重排，不改变总量；混有多种液体时保持原样，避免破坏每列“催化剂—液体”的对应关系。
+     */
+    private void sortFluidTanks() {
+        int columns = fluidTanks == null ? 0 : fluidTanks.length;
+        if (columns <= 1) {
+            return;
+        }
+        List<FluidStack> prototypes = new ArrayList<>();
+        List<Long> totals = new ArrayList<>();
+        for (BasicFluidTank tank : fluidTanks) {
+            if (tank == null) {
+                return;
+            }
+            FluidStack stack = tank.getFluid();
+            if (stack.isEmpty()) {
+                continue;
+            }
+            int group = -1;
+            for (int i = 0; i < prototypes.size(); i++) {
+                if (FluidStack.isSameFluidSameComponents(prototypes.get(i), stack)) {
+                    group = i;
+                    break;
+                }
+            }
+            if (group < 0) {
+                prototypes.add(stack.copyWithAmount(1));
+                totals.add((long) stack.getAmount());
+            } else {
+                totals.set(group, totals.get(group) + stack.getAmount());
+            }
+        }
+        int typeCount = prototypes.size();
+        if (typeCount != 1) {
+            return;
+        }
+        FluidStack[] targets = new FluidStack[columns];
+        Arrays.fill(targets, FluidStack.EMPTY);
+        for (int t = 0; t < typeCount; t++) {
+            FluidStack prototype = prototypes.get(t);
+            long remaining = totals.get(t);
+            int start = t * columns / typeCount;
+            int end = (t + 1) * columns / typeCount;
+            int groupSize = end - start;
+            if (groupSize <= 0) {
+                return;
+            }
+            long groupCapacity = 0L;
+            for (int i = start; i < end; i++) {
+                groupCapacity += fluidTanks[i].getCapacity();
+            }
+            if (remaining > groupCapacity) {
+                return;
+            }
+            long base = remaining / groupSize;
+            int extra = (int) (remaining % groupSize);
+            for (int i = 0; i < groupSize; i++) {
+                long amount = base + (i < extra ? 1L : 0L);
+                if (amount > fluidTanks[start + i].getCapacity()) {
+                    return;
+                }
+                targets[start + i] = amount <= 0L ? FluidStack.EMPTY
+                        : prototype.copyWithAmount((int) amount);
+            }
+        }
+        for (int i = 0; i < columns; i++) {
+            if (!FluidStack.matches(fluidTanks[i].getFluid(), targets[i])) {
+                fluidTanks[i].setStack(targets[i]);
+            }
+        }
+    }
+
     private void sortInventory() {
         int columns = itemInputs.length;
         // Group by item + components so stacks with different NBT never overwrite each other.
@@ -836,6 +1011,13 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
                     }
                 }
             }
+            case ADSORPTION -> {
+                for (var recipe : com.mppl.recipe.AdsorptionRecipeCache.all()) {
+                    if (recipe.getItemInput().testType(stack)) {
+                        max = Math.max(max, recipe.getItemInput().getNeededAmount(stack));
+                    }
+                }
+            }
         }
         return (int) Math.min(Integer.MAX_VALUE, Math.max(1L, max));
     }
@@ -848,6 +1030,7 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
             case TOKAMAK -> processTokamak(i);
             case REPROCESSING -> processReprocessing(i);
             case GRINDING -> processGrinding(i);
+            case ADSORPTION -> processAdsorption(i);
         };
     }
 
@@ -871,6 +1054,11 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
     private int beginOperations(int column, int resourceLimitedOps) {
         int operations = capByEnergy(resourceLimitedOps);
         if (operations <= 0) {
+            // There is a valid recipe/input and enough resources, but not enough energy for
+            // even one operation. This is the only case where the GUI should show low power.
+            if (resourceLimitedOps > 0 && !creativeMode() && energyContainer.getEnergyPerTick() > 0L) {
+                workReadyNoPower = true;
+            }
             progresses[column] = 0;
             return 0;
         }
@@ -1161,10 +1349,88 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
         return true;
     }
 
+    /**
+     * Adsorption column. Each thread/column owns its catalyst slot, fluid input tank and chemical
+     * output tank; no column reads another column's catalyst or fluid. The catalyst is not
+     * consumed, but its stack size caps this thread's operations per tick (each slot holds 256,
+     * matching the full STACK parallelism).
+     */
+    private boolean processAdsorption(int i) {
+        if (fluidTanks == null || outputTanks == null
+                || i < 0 || i >= fluidTanks.length || i >= outputTanks.length) {
+            return false;
+        }
+        BasicFluidTank fluidTank = fluidTanks[i];
+        IChemicalTank outputTank = outputTanks[i];
+        if (fluidTank == null || outputTank == null) {
+            return false;
+        }
+        FluidStack fluid = fluidTank.getFluid();
+        ItemStack catalyst = itemInputs[i].getStack();
+        fixdol.mekanismelements.api.recipes.AdsorptionRecipe recipe =
+                com.mppl.recipe.AdsorptionRecipeCache.find(fluid, catalyst);
+        if (recipe == null) {
+            progresses[i] = 0;
+            return false;
+        }
+        long neededFluid = recipe.getFluidInput().getNeededAmount(fluid);
+        long neededItems = recipe.getItemInput().getNeededAmount(catalyst);
+        if (neededFluid <= 0 || neededItems <= 0 || catalyst.getCount() < neededItems) {
+            progresses[i] = 0;
+            return false;
+        }
+        ChemicalStack output = recipe.getOutput(catalyst, fluid);
+        if (output.isEmpty()) {
+            progresses[i] = 0;
+            return false;
+        }
+        int operations = operationsPerTick();
+        // Each column may only use the catalyst sitting in its own item slot. The catalyst is not
+        // consumed, but the count still caps how many parallel operations this thread can run.
+        operations = limitBy(operations, catalyst.getCount(), neededItems);
+        operations = limitBy(operations, fluid.getAmount(), neededFluid);
+        operations = chemicalOutputCapacity(outputTank, output, operations);
+        operations = beginOperations(i, operations);
+        if (operations <= 0) {
+            return false;
+        }
+
+        // MekanismElements' adsorption recipe input is a per-tick amount: the 50 mB/t
+        // seawater recipe on the 20-tick separator consumes 1000 mB per completed operation,
+        // and JEI shows that total. Consume fluid for every operation on each tick, not once
+        // at completion, so this factory has the same resource semantics as the reference.
+        int fluidToConsume = (int) Math.min(Integer.MAX_VALUE, neededFluid * operations);
+        if (fluidToConsume <= 0) {
+            return false;
+        }
+        fluidTank.shrinkStack(fluidToConsume, Action.EXECUTE);
+
+        progresses[i] += 1;
+        if (progresses[i] >= getTicksRequired()) {
+            progresses[i] = 0;
+            // The output tank belongs to this thread. Re-check anyway so external insertion
+            // cannot overfill it; this no longer needs cross-column reservation.
+            int actual = operations;
+            actual = chemicalOutputCapacity(outputTank, output, actual);
+            if (actual <= 0) {
+                return false;
+            }
+            outputTank.insert(output.copyWithAmount(output.getAmount() * actual),
+                    Action.EXECUTE, AutomationType.INTERNAL);
+        }
+        return true;
+    }
+
     /** Dump 按钮：清空液体与化学品储罐 */
     @Override
     public void dump() {
-        if (fluidTank != null) {
+        if (fluidTanks != null) {
+            for (BasicFluidTank tank : fluidTanks) {
+                if (tank != null) {
+                    tank.setEmpty();
+                }
+            }
+        } else if (fluidTank != null) {
             fluidTank.setEmpty();
         }
         if (inputTank != null) {
@@ -1190,6 +1456,7 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
         // 自动平分开关同步（GUI 页签显示 On/Off）
         container.track(SyncableBoolean.create(this::isSorting, value -> this.sorting = value));
         container.track(SyncableLong.create(this::getEnergyUsed, value -> clientEnergyUsed = value));
+        container.track(SyncableBoolean.create(this::isEnergyShortForWarning, value -> workReadyNoPower = value));
     }
 
     @Override
@@ -1211,6 +1478,11 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
 
     public long getEnergyUsed() {
         return clientEnergyUsed;
+    }
+
+    /** True only when a column has work to do but the buffer cannot pay for one operation. */
+    public boolean isEnergyShortForWarning() {
+        return workReadyNoPower;
     }
 
     public MachineEnergyContainer<TileEntityLeachingFactory> getEnergyContainer() {
@@ -1247,6 +1519,9 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
 
     @Override
     public List<IExtendedFluidTank> fluidInputs() {
+        if (fluidTanks != null) {
+            return new ArrayList<IExtendedFluidTank>(Arrays.asList(fluidTanks));
+        }
         return fluidTank == null ? List.of() : List.of(fluidTank);
     }
 

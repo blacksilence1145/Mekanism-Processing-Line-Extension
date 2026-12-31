@@ -39,6 +39,7 @@ import mekanism.common.capabilities.holder.slot.InventorySlotHelper;
 import mekanism.common.integration.energy.EnergyCompatUtils;
 import mekanism.common.inventory.container.MekanismContainer;
 import mekanism.common.inventory.container.slot.ContainerSlotType;
+import mekanism.common.inventory.container.sync.SyncableBoolean;
 import mekanism.common.inventory.container.sync.SyncableFluidStack;
 import mekanism.common.inventory.container.sync.SyncableInt;
 import mekanism.common.inventory.container.sync.SyncableItemStack;
@@ -212,6 +213,8 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
     private int[] stageProgress = new int[STAGE_COUNT + 1];
     private int[] stageBatch = new int[STAGE_COUNT + 1];
     private int[] stageProgressPercent = new int[STAGE_COUNT + 1];
+    /** 本 tick 实际推进过的阶段；仅用于让 1 tick 的 L 形洗涤箭头在工作时满填充。 */
+    private final boolean[] stageWorkedThisTick = new boolean[STAGE_COUNT + 1];
     private long lastSeenReloadGeneration = -1;
     /** 模块物品/数量与本机速度、堆叠、化学品、创造升级的组合签名；变化时丢弃缓存的阶段批次。 */
     private String lastModuleSignature;
@@ -227,6 +230,8 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
     private int activeOrderSlot = -1;
     /** 上一 tick 实际抽取的能量，供能量页签显示。 */
     private long clientEnergyUsed;
+    /** True when at least one stage has a ready batch but energy cannot pay for this tick. */
+    private boolean workReadyNoPower;
     /** 客户端显示用的当前订单槽下标（容器同步）。 */
     private int syncedActiveOrderSlot = -1;
 
@@ -841,12 +846,15 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
                 ? Component.translatable("gui." + modid + ".integrated.none")
                 : target.getHoverName();
         long multiplier = getCurrentOreMultiplier();
+        long expected = routeStart == 1
+                ? saturatingMultiply(multiplier, MPPLConfig.crackingRatio())
+                : multiplier;
         Component ratio = routeStart == 1
                 ? Component.literal(Long.toString(MPPLConfig.crackingRatio()))
                 : Component.translatable("gui." + modid + ".integrated.none");
         lines.add(Component.translatable("gui." + modid + ".integrated.diag.header",
                 routeStart <= 0 ? "?" : Integer.toString(routeStart), targetName,
-                Long.toString(multiplier), ratio, Long.toString(multiplier)));
+                Long.toString(multiplier), ratio, Long.toString(expected)));
         lines.add(Component.translatable("gui." + modid + ".integrated.diag.topology",
                 Long.toString(getStandardProcesses()), Long.toString(getMinimumModuleCount()),
                 Long.toString(getLogicalThreadCount()), Long.toString(baseParallel(2))));
@@ -1043,6 +1051,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         container.track(SyncableInt.create(this::getActiveOrderSlotForSync,
                 this::applySyncedActiveOrderSlot));
         container.track(SyncableLong.create(this::getEnergyUsed, value -> clientEnergyUsed = value));
+        container.track(SyncableBoolean.create(this::isEnergyShortForWarning, value -> workReadyNoPower = value));
         for (int stage = 1; stage <= STAGE_COUNT; stage++) {
             final int index = stage;
             container.track(SyncableInt.create(() -> stageProgressPercent[index],
@@ -1475,6 +1484,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         // 模块/升级变化会让动态罐容量缩水；只保留新容量以内的存量，清掉溢出部分。
         clampDynamicTankOverflow();
         clientEnergyUsed = 0L;
+        workReadyNoPower = false;
 
         int detectedRoute = currentRouteStart();
         this.routeStart = detectedRoute;
@@ -1578,6 +1588,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
 
         boolean energyOk = creativeMode() || energyChecksOut();
         if (!energyOk) {
+            workReadyNoPower = true;
             updateProgressDisplay();
             return;
         }
@@ -1593,6 +1604,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
                 continue;
             }
             int ticks = requiredTicks(stagePlan);
+            stageWorkedThisTick[stage] = true;
             stageProgress[stage]++;
             if (stageProgress[stage] >= ticks) {
                 completeBatch(stage, stagePlan, stageBatch[stage]);
@@ -1626,6 +1638,11 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         return clientEnergyUsed;
     }
 
+    /** GUI 输电条警告用：当前有批次待处理且能量不足（创造升级视为不缺电）。 */
+    public boolean isEnergyShortForWarning() {
+        return workReadyNoPower && !creativeMode();
+    }
+
     private int requiredTicks(IntegratedOrePlan.StagePlan stagePlan) {
         if (creativeMode()) {
             return 1;
@@ -1640,11 +1657,19 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
     private void resetProgressDisplay() {
         for (int stage = 1; stage <= STAGE_COUNT; stage++) {
             stageProgressPercent[stage] = 0;
+            stageWorkedThisTick[stage] = false;
         }
     }
 
     private void updateProgressDisplay() {
         for (int stage = 1; stage <= STAGE_COUNT; stage++) {
+            boolean workedThisTick = stageWorkedThisTick[stage];
+            stageWorkedThisTick[stage] = false;
+            if (stage == 6 && workedThisTick) {
+                // 洗涤阶段固定 1 tick，真实百分比总在采样前归零；按用户要求工作时显示满填充。
+                stageProgressPercent[stage] = 100;
+                continue;
+            }
             if (stageBatch[stage] <= 0) {
                 stageProgressPercent[stage] = 0;
                 continue;

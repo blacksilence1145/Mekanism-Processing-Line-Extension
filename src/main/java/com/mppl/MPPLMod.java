@@ -21,10 +21,11 @@ public class MPPLMod {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public MPPLMod(IEventBus modBus, ModContainer container) {
-        // 物品/化学品注册早于 common 配置加载：先直接从 TOML 读取 oreDictionary，
-        // 以便在注册阶段就能按矿物白名单过滤整套中间产物。
+        // 物品/化学品注册早于 common 配置加载：先直接从 TOML 读取矿物/模组黑名单，
+        // 以便在注册阶段就能过滤整套中间产物。
         MPPLConfig.loadOreDictionaryEarly();
         MPPLRegistration.register(modBus);
+        MPPLRegistration.FLUIDS.register(modBus);
         if (net.neoforged.fml.ModList.get().isLoaded("mekenergistics")) {
             com.mppl.compat.mekenergistics.MeCompatHooks.registerPatternAutomationBlocks(
                     MPPLRegistration.mePatternAutomationBlockIds());
@@ -44,6 +45,7 @@ public class MPPLMod {
 
     private void commonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
+            MPPLRegistration.FLUIDS.registerBucketDispenserBehavior();
             com.mppl.compat.guideme.GuideCompat.register();
             LOGGER.info("[化学浸出器] P0 骨架加载完成，已注册 {} 个等级方块", MPPLRegistration.MACHINES.size());
         });

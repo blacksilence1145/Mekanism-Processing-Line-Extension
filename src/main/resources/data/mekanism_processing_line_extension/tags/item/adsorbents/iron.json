@@ -1,0 +1,12 @@
+{
+  "values": [
+    {
+      "id": "mekanism_processing_line_extension:adsorbent_iron",
+      "required": false
+    },
+    {
+      "id": "mekanismelements:high_performance_adsorbent_iron",
+      "required": false
+    }
+  ]
+}

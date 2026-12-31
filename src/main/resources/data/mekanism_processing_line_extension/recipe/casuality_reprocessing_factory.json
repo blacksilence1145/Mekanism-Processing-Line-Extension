@@ -1,0 +1,48 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mekanismelements"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ABC",
+    "DEF",
+    "GHI"
+  ],
+  "key": {
+    "A": {
+      "item": "mekanism_processing_line_extension:gravity_alloy"
+    },
+    "B": {
+      "item": "mekanism_processing_line_extension:event_horizon_control_circuit"
+    },
+    "C": {
+      "item": "mekanism_processing_line_extension:gravity_alloy"
+    },
+    "D": {
+      "item": "mekanism_processing_line_extension:refined_sculk_ingot"
+    },
+    "E": {
+      "item": "mekanismelements:infinity_ore_reprocessing"
+    },
+    "F": {
+      "item": "mekanism_processing_line_extension:refined_sculk_ingot"
+    },
+    "G": {
+      "item": "mekanism_processing_line_extension:gravity_alloy"
+    },
+    "H": {
+      "item": "mekanism_processing_line_extension:event_horizon_control_circuit"
+    },
+    "I": {
+      "item": "mekanism_processing_line_extension:gravity_alloy"
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "mekanism_processing_line_extension:casuality_reprocessing_factory"
+  }
+}

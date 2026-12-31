@@ -3,8 +3,10 @@ package com.mppl.client;
 import com.mppl.content.tile.TileEntityLargeChemicalWasher;
 import com.mppl.registration.MPPLRegistration;
 import mekanism.api.recipes.cache.CachedRecipe.OperationTracker.RecipeError;
+import mekanism.client.SpecialColors;
 import mekanism.client.gui.GuiConfigurableTile;
 import mekanism.client.gui.element.GuiDownArrow;
+import mekanism.client.gui.element.GuiSideHolder;
 import mekanism.client.gui.element.bar.GuiHorizontalPowerBar;
 import mekanism.client.gui.element.progress.GuiProgress;
 import mekanism.client.gui.element.progress.ProgressType;
@@ -42,6 +44,8 @@ public class GuiLargeChemicalWasher extends GuiConfigurableTile<TileEntityLargeC
 
     @Override
     protected void addGuiElements() {
+        addRenderableWidget(GuiSideHolder.create(this, imageWidth, 66, 57, false, true,
+                SpecialColors.TAB_CHEMICAL_WASHER));
         super.addGuiElements();
         // 大型清洗机的端口固定，移除侧面配置和传输配置页签，保留升级/安全/红石页签。
         for (GuiEventListener child : List.copyOf(children())) {

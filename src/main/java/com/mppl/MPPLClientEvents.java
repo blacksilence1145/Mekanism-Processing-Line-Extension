@@ -10,6 +10,7 @@ import com.mppl.inventory.ChemicalAsyncProcessorContainer;
 import com.mppl.inventory.LeachingFactoryContainer;
 import com.mppl.recipe.ExtractingRecipeCache;
 import com.mppl.registration.MPPLRegistration;
+import mekanism.client.ClientRegistrationUtil;
 import mekanism.common.inventory.container.tile.MekanismTileContainer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -20,6 +21,8 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RecipesUpdatedEvent;
+import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 
 /** 客户端收到服务端配方同步后重建索引（数据包 /reload 也会触发） */
 @EventBusSubscriber(modid = MPPLMod.MODID, value = Dist.CLIENT)
@@ -757,4 +760,27 @@ public final class MPPLClientEvents {
                 MPPLMod.LOGGER.info("[selftest] client GUI probes done");
             }
         }
-    }}
+    }
+
+    /**
+     * Mekanism's FluidDeferredRegister only stores the still/flowing textures on its
+     * MekanismFluidType; the client extension object must be registered for the bucket
+     * (DynamicFluidContainerModel) and fluid rendering to find them. Mekanism does this for
+     * its own register, so the extension must be registered for this mod's register too.
+     */
+    @EventBusSubscriber(modid = MPPLMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
+    public static final class ClientExtensions {
+        private ClientExtensions() {
+        }
+
+        @SubscribeEvent
+        public static void registerClientExtensions(RegisterClientExtensionsEvent event) {
+            ClientRegistrationUtil.registerFluidExtensions(event, MPPLRegistration.FLUIDS);
+        }
+
+        @SubscribeEvent
+        public static void registerBucketColors(RegisterColorHandlersEvent.Item event) {
+            ClientRegistrationUtil.registerBucketColorHandler(event, MPPLRegistration.FLUIDS);
+        }
+    }
+}

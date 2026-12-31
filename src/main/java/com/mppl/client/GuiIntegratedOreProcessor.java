@@ -29,6 +29,7 @@ import mekanism.client.gui.element.slot.SlotType;
 import mekanism.common.inventory.container.slot.ContainerSlotType;
 import mekanism.common.inventory.container.slot.InventoryContainerSlot;
 import mekanism.common.inventory.container.slot.SlotOverlay;
+import mekanism.common.inventory.warning.WarningTracker.WarningType;
 import mekanism.common.tile.component.config.DataType;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
@@ -214,10 +215,12 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
         orderElements.clear();
         super.addGuiElements();
 
-        chainElements.add(addRenderableWidget(new GuiVerticalPowerBar(this, tile.getEnergyContainer(),
+        GuiVerticalPowerBar powerBar = new GuiVerticalPowerBar(this, tile.getEnergyContainer(),
                 TileEntityIntegratedOreProcessor.ENERGY_BAR_X,
                 TileEntityIntegratedOreProcessor.ENERGY_BAR_Y,
-                TileEntityIntegratedOreProcessor.ENERGY_BAR_HEIGHT)));
+                TileEntityIntegratedOreProcessor.ENERGY_BAR_HEIGHT);
+        powerBar.warning(WarningType.NOT_ENOUGH_ENERGY, tile::isEnergyShortForWarning);
+        chainElements.add(addRenderableWidget(powerBar));
         addRenderableWidget(new GuiEnergyTab(this, tile.getEnergyContainer(), tile::getEnergyUsed));
 
         // 三个内部化学品中间产物仍留在 U 形链中。

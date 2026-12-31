@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "mekanism_processing_line_extension:item/dust_azure_silver"
+    "layer0": "mekanism_processing_line_extension:item/intermediate/dust/dust_azure_silver"
   }
 }

@@ -6,7 +6,8 @@ public enum FactorySeries {
     STELLARATOR("cracking_factory", "高能反应工厂", "Cracking Factory"),
     TOKAMAK("plasma_ionizing_factory", "等离子化工厂", "Plasma Ionizing Factory"),
     REPROCESSING("reprocessing_factory", "再处理工厂", "Reprocessing Factory"),
-    GRINDING("grinding_factory", "研磨工厂", "Grinding Factory");
+    GRINDING("grinding_factory", "研磨工厂", "Grinding Factory"),
+    ADSORPTION("adsorption_factory", "吸附分离工厂", "Adsorption Factory");
 
     private final String idSuffix;
     private final String zhName;
@@ -38,6 +39,7 @@ public enum FactorySeries {
             case TOKAMAK -> com.mppl.MPPLConfig.TOKAMAK_TANK_CAPACITY.get();
             case REPROCESSING -> com.mppl.MPPLConfig.REPROCESSING_TANK_CAPACITY.get();
             case GRINDING -> com.mppl.MPPLConfig.SINGLE_CHAMBER_TANK_CAPACITY.get();
+            case ADSORPTION -> com.mppl.MPPLConfig.ADSORPTION_FACTORY_TANK_CAPACITY.get();
         };
     }
 }

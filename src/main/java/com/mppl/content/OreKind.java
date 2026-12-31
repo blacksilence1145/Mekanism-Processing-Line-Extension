@@ -1,5 +1,6 @@
 package com.mppl.content;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 
 /**
@@ -154,6 +155,29 @@ public enum OreKind {
     /** 任一源模组存在即可（例如钨由 AnvilCraft / NeoECOAE 任一提供锭） */
     public List<String> requiredMods() {
         return requiredMods;
+    }
+
+    /**
+     * 该矿的实际来源模组集合，用于“所有来源模组都命中模组黑名单”门控。
+     *
+     * <p>外部来源取 requiredMods；自保底矿额外包含本模组；原生七矿没有 requiredMods，
+     * 按 minecraft + mekanism 来源记录。钨按用户明确口径包含 NeoECOAE、Modern Industrialization
+     * 与本模组，不再自动加入其他历史候选。</p>
+     */
+    public List<String> sourceMods() {
+        if (this == TUNGSTEN) {
+            return List.of("neoecoae", "modern_industrialization",
+                    "mekanism_processing_line_extension");
+        }
+        LinkedHashSet<String> sources = new LinkedHashSet<>(requiredMods);
+        if (selfFallback) {
+            sources.add("mekanism_processing_line_extension");
+        }
+        if (sources.isEmpty()) {
+            sources.add("minecraft");
+            sources.add("mekanism");
+        }
+        return List.copyOf(sources);
     }
 
     /** 新矿原生链“粉→锭”可用的锭提供者（按优先级排序） */

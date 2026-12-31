@@ -6,16 +6,38 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import com.mppl.content.ExtractingTier;
 import com.mppl.content.FactorySeries;
 import com.mppl.content.OreKind;
+import com.mppl.content.compression.CompressedData;
+import com.mppl.content.compression.CompressionCatalog;
+import com.mppl.content.compression.CompressionType;
+import com.mppl.content.item.CompressedBlockItem;
+import com.mppl.content.item.CompressedItem;
 import com.mppl.content.item.IntegratedModuleItem;
 import com.mppl.content.item.GuideItem;
 import com.mppl.content.item.VoidGaugeDropperItem;
 import com.mppl.content.module.IntegratedModuleSpec;
 import com.mppl.content.module.IntegratedModules;
 import com.mppl.content.tile.TileEntityChemicalAsyncProcessor;
+import com.mppl.content.tile.TileEntityDarkMatterDetector;
 import com.mppl.content.tile.TileEntityIntegratedOreProcessor;
 import com.mppl.content.tile.TileEntityLeachingFactory;
+import com.mppl.content.tile.TileEntityAdvancedSeawaterPump;
+import com.mppl.content.tile.TileEntityBlackHoleHorizonCompressor;
+import com.mppl.content.tile.TileEntityCasualityCrackingFactory;
+import com.mppl.content.tile.TileEntityCasualityCrashingFactory;
+import com.mppl.content.tile.TileEntityCasualityCrystallizingFactory;
+import com.mppl.content.tile.TileEntityCasualityDissolvingFactory;
+import com.mppl.content.tile.TileEntityCasualityEnrichingFactory;
+import com.mppl.content.tile.TileEntityCasualityInjectingFactory;
+import com.mppl.content.tile.TileEntityCasualityLeachingFactory;
+import com.mppl.content.tile.TileEntityCasualityPurifyingFactory;
+import com.mppl.content.tile.TileEntityCasualityWashingFactory;
+import com.mppl.content.tile.TileEntityCasualityGrindingFactory;
+import com.mppl.content.tile.TileEntityCasualityReprocessingFactory;
+import com.mppl.content.tile.TileEntityCasualitySmeltingFactory;
+import com.mppl.content.tile.TileEntityWhiteHoleHorizonDecompressor;
 import com.mppl.content.tile.TileEntityLargeChemicalWasher;
 import com.mppl.content.tile.TileEntityMiniatureStellarator;
+import com.mppl.content.tile.TileEntityRadioisotopeThermoelectricGenerator;
 import com.mppl.content.tile.TileEntityPlasmaIonizer;
 import com.mppl.recipe.ExtractingRecipe;
 import com.mppl.recipe.ExtractingRecipeSerializer;
@@ -52,6 +74,7 @@ import mekanism.common.config.MekanismConfig;
 import mekanism.common.registration.impl.TileEntityTypeDeferredRegister;
 import mekanism.common.registration.impl.TileEntityTypeRegistryObject;
 import mekanism.common.registries.MekanismBlocks;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.effect.MobEffects;
@@ -147,7 +170,8 @@ public final class MPPLRegistration {
             ids.add(ResourceLocation.fromNamespaceAndPath(MODID, tier.blockName()));
             if (tier.isFactory()) {
                 for (FactorySeries series : new FactorySeries[]{FactorySeries.STELLARATOR,
-                        FactorySeries.TOKAMAK, FactorySeries.REPROCESSING, FactorySeries.GRINDING}) {
+                        FactorySeries.TOKAMAK, FactorySeries.REPROCESSING, FactorySeries.GRINDING,
+                        FactorySeries.ADSORPTION}) {
                     ids.add(ResourceLocation.fromNamespaceAndPath(MODID, tier.blockName(series)));
                 }
             }
@@ -176,13 +200,40 @@ public final class MPPLRegistration {
             DeferredRegister.create(Registries.RECIPE_TYPE, MODID);
     public static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS =
             DeferredRegister.create(Registries.RECIPE_SERIALIZER, MODID);
+    public static final DeferredRegister.DataComponents DATA_COMPONENTS =
+            DeferredRegister.createDataComponents(MODID);
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<CompressedData>> COMPRESSED_DATA =
+            DATA_COMPONENTS.registerComponentType("compressed_data",
+                    builder -> builder.persistent(CompressedData.CODEC)
+                            .networkSynchronized(CompressedData.STREAM_CODEC));
 
     public static final TileEntityTypeDeferredRegister TILES = new TileEntityTypeDeferredRegister(MODID);
     public static final ContainerTypeDeferredRegister CONTAINERS = new ContainerTypeDeferredRegister(MODID);
 
     // ---- 化学品 ----
-    /** 等离子体：微缩托卡马克的产物、反质子核合成器的输入 */
-    public static final DeferredChemical<Chemical> PLASMA = CHEMICALS.register("plasma", 0xFF9FD8FF);
+    public static DeferredChemical<Chemical> OLEUM;
+    public static DeferredChemical<Chemical> HIGH_PURITY_XENON;
+    public static DeferredChemical<Chemical> DARK_MATTER;
+    public static DeferredChemical<Chemical> STRONTIUM_90;
+    public static DeferredChemical<Chemical> AMERICIUM_241;
+    public static DeferredChemical<Chemical> SCULK_MATTER;
+    public static final Map<String, ItemRegistryObject<Item>> ORE_ADSORBENT = new LinkedHashMap<>();
+    public static ItemRegistryObject<Item> CRYOGENIC_ADSORBENT;
+    public static ItemRegistryObject<Item> GRAVITY_ALLOY;
+    public static ItemRegistryObject<Item> EVENT_HORIZON_CONTROL_CIRCUIT;
+    public static ItemRegistryObject<Item> ENRICHED_SCULK_CLUSTER;
+    public static ItemRegistryObject<Item> REFINED_SCULK_INGOT;
+    /** Generic compressed-item set: one item per intermediate category, ore stored in the component. */
+    public static final Map<String, ItemRegistryObject<? extends Item>> COMPRESSED_ITEMS = new LinkedHashMap<>();
+    public static DeferredBlock<Block> COMPRESSED_DENSE_DUST_BLOCK;
+    public static final mekanism.common.registration.impl.FluidDeferredRegister FLUIDS =
+            new mekanism.common.registration.impl.FluidDeferredRegister(MODID);
+    public static mekanism.common.registration.impl.FluidRegistryObject<
+            mekanism.common.registration.impl.FluidDeferredRegister.MekanismFluidType,
+            net.neoforged.neoforge.fluids.BaseFlowingFluid.Source,
+            net.neoforged.neoforge.fluids.BaseFlowingFluid.Flowing,
+            net.minecraft.world.level.block.LiquidBlock,
+            net.minecraft.world.item.BucketItem> HIGH_PURITY_LIQUID_XENON;
 
     // ---- 每种矿物的中间产物：<ore>_plasma / <ore>_pellet / <ore>_fragment / dirty_<ore>_crystal ----
     // ---- 每种矿物的中间产物：<ore>_plasma / <ore>_pellet / <ore>_fragment / dirty_<ore>_crystal ----
@@ -260,12 +311,135 @@ public final class MPPLRegistration {
     public static TileEntityTypeRegistryObject<com.mppl.content.tile.TileEntityLargeChemicalAsyncProcessor> LARGE_CHEMICAL_ASYNC_TILE;
     private static Machine<com.mppl.content.tile.TileEntityLargeChemicalAsyncProcessor> largeChemicalAsyncType;
 
-    // ---- 大型化学清洗机（3×3×3，5M 水 + 5M 污浊浆液 → 10M 纯净浆液，带容器物品槽） ----
+    // ---- 大型化学清洗机（3×3×3，10M 水 + 10M 污浊浆液 → 10M 纯净浆液，带容器物品槽） ----
     public static DeferredBlock<Block> LARGE_CHEMICAL_WASHER;
     public static ItemRegistryObject<BlockItem> LARGE_CHEMICAL_WASHER_ITEM;
     public static TileEntityTypeRegistryObject<TileEntityLargeChemicalWasher> LARGE_CHEMICAL_WASHER_TILE;
     public static ContainerTypeRegistryObject<com.mppl.inventory.LargeChemicalWasherContainer> LARGE_CHEMICAL_WASHER_CONTAINER;
     private static Machine<TileEntityLargeChemicalWasher> largeChemicalWasherType;
+
+    // ---- 1.2.0 second batch machines ----
+    public static DeferredBlock<Block> ADVANCED_SEAWATER_PUMP;
+    public static ItemRegistryObject<BlockItem> ADVANCED_SEAWATER_PUMP_ITEM;
+    public static TileEntityTypeRegistryObject<TileEntityAdvancedSeawaterPump> ADVANCED_SEAWATER_PUMP_TILE;
+    public static ContainerTypeRegistryObject<MekanismTileContainer<TileEntityAdvancedSeawaterPump>>
+            ADVANCED_SEAWATER_PUMP_CONTAINER;
+    private static Machine<TileEntityAdvancedSeawaterPump> advancedSeawaterPumpType;
+
+    public static DeferredBlock<Block> DARK_MATTER_DETECTOR;
+    public static ItemRegistryObject<BlockItem> DARK_MATTER_DETECTOR_ITEM;
+    public static TileEntityTypeRegistryObject<TileEntityDarkMatterDetector> DARK_MATTER_DETECTOR_TILE;
+    public static ContainerTypeRegistryObject<MekanismTileContainer<TileEntityDarkMatterDetector>>
+            DARK_MATTER_DETECTOR_CONTAINER;
+    private static Machine<TileEntityDarkMatterDetector> darkMatterDetectorType;
+
+    public static DeferredBlock<Block> RADIOISOTOPE_THERMOELECTRIC_GENERATOR;
+    public static ItemRegistryObject<BlockItem> RADIOISOTOPE_THERMOELECTRIC_GENERATOR_ITEM;
+    public static TileEntityTypeRegistryObject<TileEntityRadioisotopeThermoelectricGenerator>
+            RADIOISOTOPE_THERMOELECTRIC_GENERATOR_TILE;
+    public static ContainerTypeRegistryObject<MekanismTileContainer<TileEntityRadioisotopeThermoelectricGenerator>>
+            RADIOISOTOPE_THERMOELECTRIC_GENERATOR_CONTAINER;
+    private static Machine<TileEntityRadioisotopeThermoelectricGenerator> radioisotopeGeneratorType;
+
+    // ---- 1.2.0 third batch: §3-2 compression machines ----
+    public static DeferredBlock<Block> BLACK_HOLE_HORIZON_COMPRESSOR;
+    public static ItemRegistryObject<BlockItem> BLACK_HOLE_HORIZON_COMPRESSOR_ITEM;
+    public static TileEntityTypeRegistryObject<TileEntityBlackHoleHorizonCompressor> BLACK_HOLE_HORIZON_COMPRESSOR_TILE;
+    public static ContainerTypeRegistryObject<MekanismTileContainer<TileEntityBlackHoleHorizonCompressor>>
+            BLACK_HOLE_HORIZON_COMPRESSOR_CONTAINER;
+    private static Machine<TileEntityBlackHoleHorizonCompressor> blackHoleHorizonCompressorType;
+
+    public static DeferredBlock<Block> WHITE_HOLE_HORIZON_DECOMPRESSOR;
+    public static ItemRegistryObject<BlockItem> WHITE_HOLE_HORIZON_DECOMPRESSOR_ITEM;
+    public static TileEntityTypeRegistryObject<TileEntityWhiteHoleHorizonDecompressor> WHITE_HOLE_HORIZON_DECOMPRESSOR_TILE;
+    public static ContainerTypeRegistryObject<MekanismTileContainer<TileEntityWhiteHoleHorizonDecompressor>>
+            WHITE_HOLE_HORIZON_DECOMPRESSOR_CONTAINER;
+    private static Machine<TileEntityWhiteHoleHorizonDecompressor> whiteHoleHorizonDecompressorType;
+
+    // ---- 1.2.0 third batch §3-3: first casuality factory prototype (Enriching) ----
+    public static DeferredBlock<Block> CASUALITY_ENRICHING_FACTORY;
+    public static ItemRegistryObject<BlockItem> CASUALITY_ENRICHING_FACTORY_ITEM;
+    public static TileEntityTypeRegistryObject<TileEntityCasualityEnrichingFactory> CASUALITY_ENRICHING_FACTORY_TILE;
+    public static ContainerTypeRegistryObject<MekanismTileContainer<TileEntityCasualityEnrichingFactory>>
+            CASUALITY_ENRICHING_FACTORY_CONTAINER;
+    private static Machine<TileEntityCasualityEnrichingFactory> casualityEnrichingFactoryType;
+
+    public static DeferredBlock<Block> CASUALITY_SMELTING_FACTORY;
+    public static ItemRegistryObject<BlockItem> CASUALITY_SMELTING_FACTORY_ITEM;
+    public static TileEntityTypeRegistryObject<TileEntityCasualitySmeltingFactory> CASUALITY_SMELTING_FACTORY_TILE;
+    public static ContainerTypeRegistryObject<MekanismTileContainer<TileEntityCasualitySmeltingFactory>>
+            CASUALITY_SMELTING_FACTORY_CONTAINER;
+    private static Machine<TileEntityCasualitySmeltingFactory> casualitySmeltingFactoryType;
+
+    public static DeferredBlock<Block> CASUALITY_GRINDING_FACTORY;
+    public static ItemRegistryObject<BlockItem> CASUALITY_GRINDING_FACTORY_ITEM;
+    public static TileEntityTypeRegistryObject<TileEntityCasualityGrindingFactory> CASUALITY_GRINDING_FACTORY_TILE;
+    public static ContainerTypeRegistryObject<MekanismTileContainer<TileEntityCasualityGrindingFactory>>
+            CASUALITY_GRINDING_FACTORY_CONTAINER;
+    private static Machine<TileEntityCasualityGrindingFactory> casualityGrindingFactoryType;
+
+    public static DeferredBlock<Block> CASUALITY_REPROCESSING_FACTORY;
+    public static ItemRegistryObject<BlockItem> CASUALITY_REPROCESSING_FACTORY_ITEM;
+    public static TileEntityTypeRegistryObject<TileEntityCasualityReprocessingFactory> CASUALITY_REPROCESSING_FACTORY_TILE;
+    public static ContainerTypeRegistryObject<MekanismTileContainer<TileEntityCasualityReprocessingFactory>>
+            CASUALITY_REPROCESSING_FACTORY_CONTAINER;
+    private static Machine<TileEntityCasualityReprocessingFactory> casualityReprocessingFactoryType;
+
+    public static DeferredBlock<Block> CASUALITY_CRACKING_FACTORY;
+    public static ItemRegistryObject<BlockItem> CASUALITY_CRACKING_FACTORY_ITEM;
+    public static TileEntityTypeRegistryObject<TileEntityCasualityCrackingFactory> CASUALITY_CRACKING_FACTORY_TILE;
+    public static ContainerTypeRegistryObject<MekanismTileContainer<TileEntityCasualityCrackingFactory>>
+            CASUALITY_CRACKING_FACTORY_CONTAINER;
+    private static Machine<TileEntityCasualityCrackingFactory> casualityCrackingFactoryType;
+
+    public static DeferredBlock<Block> CASUALITY_CRASHING_FACTORY;
+    public static ItemRegistryObject<BlockItem> CASUALITY_CRASHING_FACTORY_ITEM;
+    public static TileEntityTypeRegistryObject<TileEntityCasualityCrashingFactory> CASUALITY_CRASHING_FACTORY_TILE;
+    public static ContainerTypeRegistryObject<MekanismTileContainer<TileEntityCasualityCrashingFactory>>
+            CASUALITY_CRASHING_FACTORY_CONTAINER;
+    private static Machine<TileEntityCasualityCrashingFactory> casualityCrashingFactoryType;
+
+    public static DeferredBlock<Block> CASUALITY_PURIFYING_FACTORY;
+    public static ItemRegistryObject<BlockItem> CASUALITY_PURIFYING_FACTORY_ITEM;
+    public static TileEntityTypeRegistryObject<TileEntityCasualityPurifyingFactory> CASUALITY_PURIFYING_FACTORY_TILE;
+    public static ContainerTypeRegistryObject<MekanismTileContainer<TileEntityCasualityPurifyingFactory>>
+            CASUALITY_PURIFYING_FACTORY_CONTAINER;
+    private static Machine<TileEntityCasualityPurifyingFactory> casualityPurifyingFactoryType;
+
+    public static DeferredBlock<Block> CASUALITY_INJECTING_FACTORY;
+    public static ItemRegistryObject<BlockItem> CASUALITY_INJECTING_FACTORY_ITEM;
+    public static TileEntityTypeRegistryObject<TileEntityCasualityInjectingFactory> CASUALITY_INJECTING_FACTORY_TILE;
+    public static ContainerTypeRegistryObject<MekanismTileContainer<TileEntityCasualityInjectingFactory>>
+            CASUALITY_INJECTING_FACTORY_CONTAINER;
+    private static Machine<TileEntityCasualityInjectingFactory> casualityInjectingFactoryType;
+
+    public static DeferredBlock<Block> CASUALITY_LEACHING_FACTORY;
+    public static ItemRegistryObject<BlockItem> CASUALITY_LEACHING_FACTORY_ITEM;
+    public static TileEntityTypeRegistryObject<TileEntityCasualityLeachingFactory> CASUALITY_LEACHING_FACTORY_TILE;
+    public static ContainerTypeRegistryObject<MekanismTileContainer<TileEntityCasualityLeachingFactory>>
+            CASUALITY_LEACHING_FACTORY_CONTAINER;
+    private static Machine<TileEntityCasualityLeachingFactory> casualityLeachingFactoryType;
+
+    public static DeferredBlock<Block> CASUALITY_DISSOLVING_FACTORY;
+    public static ItemRegistryObject<BlockItem> CASUALITY_DISSOLVING_FACTORY_ITEM;
+    public static TileEntityTypeRegistryObject<TileEntityCasualityDissolvingFactory> CASUALITY_DISSOLVING_FACTORY_TILE;
+    public static ContainerTypeRegistryObject<MekanismTileContainer<TileEntityCasualityDissolvingFactory>>
+            CASUALITY_DISSOLVING_FACTORY_CONTAINER;
+    private static Machine<TileEntityCasualityDissolvingFactory> casualityDissolvingFactoryType;
+
+    public static DeferredBlock<Block> CASUALITY_WASHING_FACTORY;
+    public static ItemRegistryObject<BlockItem> CASUALITY_WASHING_FACTORY_ITEM;
+    public static TileEntityTypeRegistryObject<TileEntityCasualityWashingFactory> CASUALITY_WASHING_FACTORY_TILE;
+    public static ContainerTypeRegistryObject<MekanismTileContainer<TileEntityCasualityWashingFactory>>
+            CASUALITY_WASHING_FACTORY_CONTAINER;
+    private static Machine<TileEntityCasualityWashingFactory> casualityWashingFactoryType;
+
+    public static DeferredBlock<Block> CASUALITY_CRYSTALLIZING_FACTORY;
+    public static ItemRegistryObject<BlockItem> CASUALITY_CRYSTALLIZING_FACTORY_ITEM;
+    public static TileEntityTypeRegistryObject<TileEntityCasualityCrystallizingFactory> CASUALITY_CRYSTALLIZING_FACTORY_TILE;
+    public static ContainerTypeRegistryObject<MekanismTileContainer<TileEntityCasualityCrystallizingFactory>>
+            CASUALITY_CRYSTALLIZING_FACTORY_CONTAINER;
+    private static Machine<TileEntityCasualityCrystallizingFactory> casualityCrystallizingFactoryType;
 
     // ---- 集成矿物处理系统（1.3.0：5×2×3，10 个真实机器槽 + 5 条原矿入口路线） ----
     public static DeferredBlock<Block> INTEGRATED_ORE_PROCESSING_SYSTEM;
@@ -297,7 +471,7 @@ public final class MPPLRegistration {
     public static ItemRegistryObject<Item> TUNGSTEN_NUGGET;
     /** 始终注册：富集钨物品/化学品、钨钢系列、砂叶与砂叶粉。 */
     public static ItemRegistryObject<Item> ENRICHED_TUNGSTEN;
-    public static DeferredChemical<Chemical> ENRICHED_TUNGSTEN_CHEMICAL;
+    public static DeferredChemical<Chemical> TUNGSTEN_CHEMICAL;
     public static ItemRegistryObject<Item> TUNGSTEN_STEEL_DUST;
     public static ItemRegistryObject<Item> TUNGSTEN_STEEL_INGOT;
     public static ItemRegistryObject<Item> TUNGSTEN_STEEL_NUGGET;
@@ -320,7 +494,7 @@ public final class MPPLRegistration {
     public static ItemRegistryObject<Item> COBALT_INGOT;
     public static ItemRegistryObject<Item> COBALT_NUGGET;
     public static ItemRegistryObject<Item> ENRICHED_COBALT;
-    public static DeferredChemical<Chemical> ENRICHED_COBALT_CHEMICAL;
+    public static DeferredChemical<Chemical> COBALT_CHEMICAL;
     public static DeferredBlock<Block> SANDLEAF;
     public static ItemRegistryObject<BlockItem> SANDLEAF_ITEM;
     public static ItemRegistryObject<Item> SANDLEAF_DUST;
@@ -383,8 +557,6 @@ public final class MPPLRegistration {
                     .title(Component.translatable("itemGroup." + MODID))
                     .icon(() -> new ItemStack((MACHINES.containsKey(ExtractingTier.BASIC) ? MACHINES.get(ExtractingTier.BASIC) : MACHINES.get(ExtractingTier.SINGLE)).get()))
                     .displayItems((params, output) -> {
-                        boolean showFragments = MPPLConfig.crackingRatio() > 0L;
-                        boolean showExtraLine = MPPLConfig.grindingRatio() > 0L;
                         // 创造栏最前：钨系列、钴系列、钨钢系列、砂叶系列（位于化学浸出室之前）。
                         if (TUNGSTEN_FALLBACK_ACTIVE) {
                             output.accept(TUNGSTEN_ORE_ITEM.get());
@@ -396,14 +568,6 @@ public final class MPPLRegistration {
                             output.accept(TUNGSTEN_BLOCK_ITEM.get());
                         }
                         output.accept(ENRICHED_TUNGSTEN.get());
-                        // 钨的 Mek 原生中间产物按 晶体 → 碎块 → 碎片 → 污浊粉 → 粉 放回主创造栏。
-                        if (ORE_NATIVE_CRYSTAL.containsKey("tungsten")) {
-                            output.accept(ORE_NATIVE_CRYSTAL.get("tungsten").get());
-                            output.accept(ORE_CLUMP.get("tungsten").get());
-                            output.accept(ORE_SHARD.get("tungsten").get());
-                            output.accept(ORE_DIRTY_DUST.get("tungsten").get());
-                            output.accept(ORE_DUST.get("tungsten").get());
-                        }
                         // 钴系列：位于钨系列与钨钢系列之间，物品与钨系列的基础物品一一对应。
                         output.accept(COBALT_ORE_ITEM.get());
                         output.accept(DEEPSLATE_COBALT_ORE_ITEM.get());
@@ -413,13 +577,6 @@ public final class MPPLRegistration {
                         output.accept(COBALT_NUGGET.get());
                         output.accept(COBALT_BLOCK_ITEM.get());
                         output.accept(ENRICHED_COBALT.get());
-                        if (ORE_NATIVE_CRYSTAL.containsKey("cobalt")) {
-                            output.accept(ORE_NATIVE_CRYSTAL.get("cobalt").get());
-                            output.accept(ORE_CLUMP.get("cobalt").get());
-                            output.accept(ORE_SHARD.get("cobalt").get());
-                            output.accept(ORE_DIRTY_DUST.get("cobalt").get());
-                            output.accept(ORE_DUST.get("cobalt").get());
-                        }
                         output.accept(TUNGSTEN_STEEL_DUST.get());
                         output.accept(TUNGSTEN_STEEL_INGOT.get());
                         output.accept(TUNGSTEN_STEEL_NUGGET.get());
@@ -428,6 +585,18 @@ public final class MPPLRegistration {
                         output.accept(VOID_GAUGE_DROPPER.get());
                         output.accept(SANDLEAF_ITEM.get());
                         output.accept(SANDLEAF_DUST.get());
+                        output.accept(CRYOGENIC_ADSORBENT.get());
+                        output.accept(HIGH_PURITY_LIQUID_XENON.getBucket().get());
+                        output.accept(GRAVITY_ALLOY.get());
+                        output.accept(EVENT_HORIZON_CONTROL_CIRCUIT.get());
+                        output.accept(ENRICHED_SCULK_CLUSTER.get());
+                        output.accept(REFINED_SCULK_INGOT.get());
+                        for (CompressionType type : CompressionType.values()) {
+                            ItemStack compressed = CompressionCatalog.displayStack(type);
+                            if (!compressed.isEmpty()) {
+                                output.accept(compressed);
+                            }
+                        }
 
                         // 排序：先单体浸出室，再工厂按 Mek 4 / EM 5 / MEKE 4 / EME 4
                         output.accept(MACHINE_ITEMS.get(ExtractingTier.SINGLE).get());
@@ -437,6 +606,23 @@ public final class MPPLRegistration {
                         output.accept(CHEMICAL_ASYNC_ITEM.get());
                         output.accept(LARGE_CHEMICAL_ASYNC_ITEM.get());
                         output.accept(LARGE_CHEMICAL_WASHER_ITEM.get());
+                        output.accept(ADVANCED_SEAWATER_PUMP_ITEM.get());
+                        output.accept(DARK_MATTER_DETECTOR_ITEM.get());
+                        output.accept(RADIOISOTOPE_THERMOELECTRIC_GENERATOR_ITEM.get());
+                        output.accept(BLACK_HOLE_HORIZON_COMPRESSOR_ITEM.get());
+                        output.accept(WHITE_HOLE_HORIZON_DECOMPRESSOR_ITEM.get());
+                        output.accept(CASUALITY_CRACKING_FACTORY_ITEM.get());
+                        output.accept(CASUALITY_LEACHING_FACTORY_ITEM.get());
+                        output.accept(CASUALITY_DISSOLVING_FACTORY_ITEM.get());
+                        output.accept(CASUALITY_WASHING_FACTORY_ITEM.get());
+                        output.accept(CASUALITY_CRYSTALLIZING_FACTORY_ITEM.get());
+                        output.accept(CASUALITY_INJECTING_FACTORY_ITEM.get());
+                        output.accept(CASUALITY_PURIFYING_FACTORY_ITEM.get());
+                        output.accept(CASUALITY_CRASHING_FACTORY_ITEM.get());
+                        output.accept(CASUALITY_REPROCESSING_FACTORY_ITEM.get());
+                        output.accept(CASUALITY_GRINDING_FACTORY_ITEM.get());
+                        output.accept(CASUALITY_ENRICHING_FACTORY_ITEM.get());
+                        output.accept(CASUALITY_SMELTING_FACTORY_ITEM.get());
                         output.accept(INTEGRATED_ORE_PROCESSING_SYSTEM_ITEM.get());
                         ExtractingTier.factoryTiersInDisplayOrder().forEach(tier -> {
                             ItemRegistryObject<BlockItem> item = MACHINE_ITEMS.get(tier);
@@ -444,7 +630,7 @@ public final class MPPLRegistration {
                                 output.accept(item.get());
                             }
                         });
-                        for (FactorySeries series : new FactorySeries[]{FactorySeries.STELLARATOR, FactorySeries.TOKAMAK, FactorySeries.REPROCESSING, FactorySeries.GRINDING}) {
+                        for (FactorySeries series : new FactorySeries[]{FactorySeries.STELLARATOR, FactorySeries.TOKAMAK, FactorySeries.REPROCESSING, FactorySeries.GRINDING, FactorySeries.ADSORPTION}) {
                             Map<ExtractingTier, ItemRegistryObject<BlockItem>> seriesItems = FACTORY_ITEMS.get(series);
                             if (seriesItems == null) {
                                 continue;
@@ -460,8 +646,31 @@ public final class MPPLRegistration {
                         // 玩偶（仅创造栏，无配方）
                         DOLL_ITEMS.values().forEach(item -> output.accept(item.get()));
 
+                        // 主创造栏末尾：GuideME 可用时才显示指南物品（物品本身始终注册以保持注册表一致）。
+                        if (com.mppl.compat.guideme.GuideCompat.isAvailable() && GUIDE_ITEM != null) {
+                            output.accept(GUIDE_ITEM.get());
+                        }
+                    })
+                    .build());
+
+    /** 新“更多中间产物”页签：球/残片/污浊晶体/含卤粉/致密粉；批次 2 的吸附网应在最前。 */
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> ORE_INTERMEDIATES_TAB =
+            TABS.register("ore_intermediates", () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup." + MODID + ".ore_intermediates"))
+                    .icon(() -> new ItemStack(oreIntermediatesIcon()))
+                    .displayItems((params, output) -> {
+                        // 每种矿：本模组吸附剂 -> 矿球 -> 残片 -> 污浊晶体 -> 含卤粉 -> 致密粉。
+                        boolean showPellets = MPPLConfig.crackingRatio() > 0L;
+                        boolean showFragments = MPPLConfig.crackingRatio() > 0L;
+                        boolean showExtraLine = MPPLConfig.grindingRatio() > 0L;
                         ORE_PLASMA.keySet().forEach(ore -> {
-                            output.accept(ORE_PELLET.get(ore).get());
+                            ItemRegistryObject<Item> adsorbent = ORE_ADSORBENT.get(ore);
+                            if (adsorbent != null) {
+                                output.accept(adsorbent.get());
+                            }
+                            if (showPellets) {
+                                output.accept(ORE_PELLET.get(ore).get());
+                            }
                             if (showFragments) {
                                 output.accept(ORE_FRAGMENT.get(ore).get());
                             }
@@ -477,7 +686,6 @@ public final class MPPLRegistration {
                                 }
                             }
                         });
-
                         // 没有污浊水晶条目的矿（例如外部提供钨时的致密粉）放在末尾兜底；
                         // 同一矿的含卤粉仍排在其致密粉之前。额外线关闭时整组隐藏。
                         ORE_DENSE_DUST.forEach((ore, item) -> {
@@ -489,22 +697,17 @@ public final class MPPLRegistration {
                                 output.accept(item.get());
                             }
                         });
-                        // 主创造栏末尾：GuideME 可用时才显示指南物品（物品本身始终注册以保持注册表一致）。
-                        if (com.mppl.compat.guideme.GuideCompat.isAvailable() && GUIDE_ITEM != null) {
-                            output.accept(GUIDE_ITEM.get());
-                        }
                     })
                     .build());
 
-    /** 新的创造栏：本模组新矿种注册的 Mek 原生倍矿中间产物（clump/shard/crystal/dirty_dust/dust） */
+    /** 原“更多中间产物”页签改名后的原版中间产物页签（clump/shard/crystal/dirty_dust/dust）。 */
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MORE_INTERMEDIATES_TAB =
             TABS.register("more_intermediates", () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup." + MODID + ".more_intermediates"))
                     .icon(() -> new ItemStack(moreIntermediatesIcon()))
                     .displayItems((params, output) -> {
                         for (OreKind ore : OreKind.values()) {
-                            if (!ore.ownNativeIntermediates() || "tungsten".equals(ore.id())
-                                    || "cobalt".equals(ore.id())) {
+                            if (!ore.ownNativeIntermediates()) {
                                 continue;
                             }
                             String oreId = ore.id();
@@ -533,6 +736,16 @@ public final class MPPLRegistration {
                         }
                     })
                     .build());
+
+    private static Item oreIntermediatesIcon() {
+        if (!ORE_PELLET.isEmpty()) {
+            return ORE_PELLET.values().iterator().next().get();
+        }
+        if (!ORE_CRYSTAL.isEmpty()) {
+            return ORE_CRYSTAL.values().iterator().next().get();
+        }
+        return moreIntermediatesIcon();
+    }
 
     private static Item moreIntermediatesIcon() {
         for (ItemRegistryObject<Item> item : ORE_CLUMP.values()) {
@@ -586,6 +799,7 @@ public final class MPPLRegistration {
                 continue;
             }
             ORE_PLASMA.put(ore.id(), CHEMICALS.register(ore.plasmaName(), 0xFF000000 | ore.tint()));
+            ORE_ADSORBENT.put(ore.id(), ITEMS.register("adsorbent_" + ore.id(), () -> new Item(new Item.Properties())));
             ORE_PELLET.put(ore.id(), ITEMS.register(ore.pelletName(), () -> new Item(new Item.Properties())));
             ORE_FRAGMENT.put(ore.id(), ITEMS.register(ore.fragmentName(), () -> new Item(new Item.Properties())));
             ORE_CRYSTAL.put(ore.id(), ITEMS.register(ore.crystalName(), () -> new Item(new Item.Properties())));
@@ -707,6 +921,237 @@ public final class MPPLRegistration {
                 TileEntityLargeChemicalWasher.class,
                 (id, inv, tile) -> new com.mppl.inventory.LargeChemicalWasherContainer(id, inv, tile));
 
+        // 先进海水泵：单输出罐 50M mB，储能 4,096,000 J。
+        ADVANCED_SEAWATER_PUMP = BLOCKS.register("advanced_seawater_pump",
+                () -> new BlockTile.BlockTileModel<>(advancedSeawaterPumpBlockType(), PROPS));
+        ADVANCED_SEAWATER_PUMP_ITEM = addMachineContainers(
+                ITEMS.register("advanced_seawater_pump",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(ADVANCED_SEAWATER_PUMP.get())),
+                3, 1, () -> 50_000_000, 0, () -> 0L);
+        ADVANCED_SEAWATER_PUMP_TILE = TILES.mekBuilder(ADVANCED_SEAWATER_PUMP,
+                        TileEntityAdvancedSeawaterPump::new)
+                .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
+                .build();
+        ADVANCED_SEAWATER_PUMP_CONTAINER = CONTAINERS.register("advanced_seawater_pump",
+                TileEntityAdvancedSeawaterPump.class);
+
+        // 暗物质探测器：高纯液态氙 10,000 mB -> 1 mB 暗物质（末地 x3），30 s 基准。
+        DARK_MATTER_DETECTOR = BLOCKS.register("dark_matter_detector",
+                () -> new BlockTile.BlockTileModel<>(darkMatterDetectorBlockType(), PROPS));
+        DARK_MATTER_DETECTOR_ITEM = addMachineContainers(
+                ITEMS.register("dark_matter_detector",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(DARK_MATTER_DETECTOR.get())),
+                3, 1, () -> 10_000, 1, () -> 10_000L);
+        DARK_MATTER_DETECTOR_TILE = TILES.mekBuilder(DARK_MATTER_DETECTOR,
+                        TileEntityDarkMatterDetector::new)
+                .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
+                .build();
+        DARK_MATTER_DETECTOR_CONTAINER = CONTAINERS.register("dark_matter_detector",
+                TileEntityDarkMatterDetector.class);
+
+        // 两格高同位素热电机：燃料 50 mB/t -> 用尽核废料 50 mB/t 进入 GUI 废料罐。
+        RADIOISOTOPE_THERMOELECTRIC_GENERATOR = BLOCKS.register("radioisotope_thermoelectric_generator",
+                () -> new BlockTile.BlockTileModel<>(radioisotopeGeneratorBlockType(), PROPS));
+        RADIOISOTOPE_THERMOELECTRIC_GENERATOR_ITEM = addMachineContainers(
+                ITEMS.register("radioisotope_thermoelectric_generator",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(
+                                RADIOISOTOPE_THERMOELECTRIC_GENERATOR.get())),
+                2, 0, () -> 0, 2, () -> 10_000L);
+        RADIOISOTOPE_THERMOELECTRIC_GENERATOR_TILE = TILES.mekBuilder(
+                        RADIOISOTOPE_THERMOELECTRIC_GENERATOR,
+                        TileEntityRadioisotopeThermoelectricGenerator::new)
+                .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
+                .build();
+        RADIOISOTOPE_THERMOELECTRIC_GENERATOR_CONTAINER = CONTAINERS.register(
+                "radioisotope_thermoelectric_generator",
+                TileEntityRadioisotopeThermoelectricGenerator.class);
+
+        // 第三批 §3-2：压缩/解压两台单体机（机器合成配方留到收尾批次）。
+        BLACK_HOLE_HORIZON_COMPRESSOR = BLOCKS.register("black_hole_horizon_compressor",
+                () -> new BlockTile.BlockTileModel<>(blackHoleHorizonCompressorBlockType(), PROPS));
+        BLACK_HOLE_HORIZON_COMPRESSOR_ITEM = addMachineContainers(
+                ITEMS.register("black_hole_horizon_compressor",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(BLACK_HOLE_HORIZON_COMPRESSOR.get())),
+                3, 0, () -> 0, 0, () -> 0L);
+        BLACK_HOLE_HORIZON_COMPRESSOR_TILE = TILES.mekBuilder(BLACK_HOLE_HORIZON_COMPRESSOR,
+                        TileEntityBlackHoleHorizonCompressor::new)
+                .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
+                .build();
+        BLACK_HOLE_HORIZON_COMPRESSOR_CONTAINER = CONTAINERS.register("black_hole_horizon_compressor",
+                TileEntityBlackHoleHorizonCompressor.class);
+
+        WHITE_HOLE_HORIZON_DECOMPRESSOR = BLOCKS.register("white_hole_horizon_decompressor",
+                () -> new BlockTile.BlockTileModel<>(whiteHoleHorizonDecompressorBlockType(), PROPS));
+        WHITE_HOLE_HORIZON_DECOMPRESSOR_ITEM = addMachineContainers(
+                ITEMS.register("white_hole_horizon_decompressor",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(WHITE_HOLE_HORIZON_DECOMPRESSOR.get())),
+                3, 0, () -> 0, 0, () -> 0L);
+        WHITE_HOLE_HORIZON_DECOMPRESSOR_TILE = TILES.mekBuilder(WHITE_HOLE_HORIZON_DECOMPRESSOR,
+                        TileEntityWhiteHoleHorizonDecompressor::new)
+                .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
+                .build();
+        WHITE_HOLE_HORIZON_DECOMPRESSOR_CONTAINER = CONTAINERS.register("white_hole_horizon_decompressor",
+                TileEntityWhiteHoleHorizonDecompressor.class);
+
+        // 第三批 §3-3 首个因果律工厂（富集阶段）：只接受压缩中间产物，单线程。
+        CASUALITY_ENRICHING_FACTORY = BLOCKS.register("casuality_enriching_factory",
+                () -> new BlockTile.BlockTileModel<>(casualityEnrichingFactoryBlockType(), PROPS));
+        CASUALITY_ENRICHING_FACTORY_ITEM = addMachineContainers(
+                ITEMS.register("casuality_enriching_factory",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_ENRICHING_FACTORY.get())),
+                3, 0, () -> 0, 0, () -> 0L);
+        CASUALITY_ENRICHING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_ENRICHING_FACTORY,
+                        TileEntityCasualityEnrichingFactory::new)
+                .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
+                .build();
+        CASUALITY_ENRICHING_FACTORY_CONTAINER = CONTAINERS.register("casuality_enriching_factory",
+                TileEntityCasualityEnrichingFactory.class);
+
+        CASUALITY_SMELTING_FACTORY = BLOCKS.register("casuality_smelting_factory",
+                () -> new BlockTile.BlockTileModel<>(casualitySmeltingFactoryBlockType(), PROPS));
+        CASUALITY_SMELTING_FACTORY_ITEM = addMachineContainers(
+                ITEMS.register("casuality_smelting_factory",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_SMELTING_FACTORY.get())),
+                3, 0, () -> 0, 0, () -> 0L);
+        CASUALITY_SMELTING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_SMELTING_FACTORY,
+                        TileEntityCasualitySmeltingFactory::new)
+                .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
+                .build();
+        CASUALITY_SMELTING_FACTORY_CONTAINER = CONTAINERS.register("casuality_smelting_factory",
+                TileEntityCasualitySmeltingFactory.class);
+
+        CASUALITY_GRINDING_FACTORY = BLOCKS.register("casuality_grinding_factory",
+                () -> new BlockTile.BlockTileModel<>(casualityGrindingFactoryBlockType(), PROPS));
+        CASUALITY_GRINDING_FACTORY_ITEM = addMachineContainers(
+                ITEMS.register("casuality_grinding_factory",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_GRINDING_FACTORY.get())),
+                4, 0, () -> 0, 0, () -> 0L);
+        CASUALITY_GRINDING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_GRINDING_FACTORY,
+                        TileEntityCasualityGrindingFactory::new)
+                .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
+                .build();
+        CASUALITY_GRINDING_FACTORY_CONTAINER = CONTAINERS.register("casuality_grinding_factory",
+                TileEntityCasualityGrindingFactory.class);
+
+        CASUALITY_REPROCESSING_FACTORY = BLOCKS.register("casuality_reprocessing_factory",
+                () -> new BlockTile.BlockTileModel<>(casualityReprocessingFactoryBlockType(), PROPS));
+        CASUALITY_REPROCESSING_FACTORY_ITEM = addMachineContainers(
+                ITEMS.register("casuality_reprocessing_factory",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_REPROCESSING_FACTORY.get())),
+                4, 0, () -> 0, 1, () -> TileEntityCasualityReprocessingFactory.TANK_CAPACITY);
+        CASUALITY_REPROCESSING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_REPROCESSING_FACTORY,
+                        TileEntityCasualityReprocessingFactory::new)
+                .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
+                .build();
+        CASUALITY_REPROCESSING_FACTORY_CONTAINER = CONTAINERS.register("casuality_reprocessing_factory",
+                TileEntityCasualityReprocessingFactory.class);
+
+        CASUALITY_CRACKING_FACTORY = BLOCKS.register("casuality_cracking_factory",
+                () -> new BlockTile.BlockTileModel<>(casualityCrackingFactoryBlockType(), PROPS));
+        CASUALITY_CRACKING_FACTORY_ITEM = addMachineContainers(
+                ITEMS.register("casuality_cracking_factory",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_CRACKING_FACTORY.get())),
+                4, 0, () -> 0, 1, () -> TileEntityCasualityCrackingFactory.TANK_CAPACITY);
+        CASUALITY_CRACKING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_CRACKING_FACTORY,
+                        TileEntityCasualityCrackingFactory::new)
+                .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
+                .build();
+        CASUALITY_CRACKING_FACTORY_CONTAINER = CONTAINERS.register("casuality_cracking_factory",
+                TileEntityCasualityCrackingFactory.class);
+
+        CASUALITY_CRASHING_FACTORY = BLOCKS.register("casuality_crashing_factory",
+                () -> new BlockTile.BlockTileModel<>(casualityCrashingFactoryBlockType(), PROPS));
+        CASUALITY_CRASHING_FACTORY_ITEM = addMachineContainers(
+                ITEMS.register("casuality_crashing_factory",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_CRASHING_FACTORY.get())),
+                3, 0, () -> 0, 0, () -> 0L);
+        CASUALITY_CRASHING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_CRASHING_FACTORY,
+                        TileEntityCasualityCrashingFactory::new)
+                .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
+                .build();
+        CASUALITY_CRASHING_FACTORY_CONTAINER = CONTAINERS.register("casuality_crashing_factory",
+                TileEntityCasualityCrashingFactory.class);
+
+        CASUALITY_PURIFYING_FACTORY = BLOCKS.register("casuality_purifying_factory",
+                () -> new BlockTile.BlockTileModel<>(casualityPurifyingFactoryBlockType(), PROPS));
+        CASUALITY_PURIFYING_FACTORY_ITEM = addMachineContainers(
+                ITEMS.register("casuality_purifying_factory",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_PURIFYING_FACTORY.get())),
+                4, 0, () -> 0, 1, () -> TileEntityCasualityPurifyingFactory.TANK_CAPACITY);
+        CASUALITY_PURIFYING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_PURIFYING_FACTORY,
+                        TileEntityCasualityPurifyingFactory::new)
+                .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
+                .build();
+        CASUALITY_PURIFYING_FACTORY_CONTAINER = CONTAINERS.register("casuality_purifying_factory",
+                TileEntityCasualityPurifyingFactory.class);
+
+        CASUALITY_INJECTING_FACTORY = BLOCKS.register("casuality_injecting_factory",
+                () -> new BlockTile.BlockTileModel<>(casualityInjectingFactoryBlockType(), PROPS));
+        CASUALITY_INJECTING_FACTORY_ITEM = addMachineContainers(
+                ITEMS.register("casuality_injecting_factory",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_INJECTING_FACTORY.get())),
+                4, 0, () -> 0, 1, () -> TileEntityCasualityInjectingFactory.TANK_CAPACITY);
+        CASUALITY_INJECTING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_INJECTING_FACTORY,
+                        TileEntityCasualityInjectingFactory::new)
+                .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
+                .build();
+        CASUALITY_INJECTING_FACTORY_CONTAINER = CONTAINERS.register("casuality_injecting_factory",
+                TileEntityCasualityInjectingFactory.class);
+
+        CASUALITY_LEACHING_FACTORY = BLOCKS.register("casuality_leaching_factory",
+                () -> new BlockTile.BlockTileModel<>(casualityLeachingFactoryBlockType(), PROPS));
+        CASUALITY_LEACHING_FACTORY_ITEM = addMachineContainers(
+                ITEMS.register("casuality_leaching_factory",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_LEACHING_FACTORY.get())),
+                5, 1, () -> TileEntityCasualityLeachingFactory.FLUID_CAPACITY,
+                1, () -> TileEntityCasualityLeachingFactory.TANK_CAPACITY);
+        CASUALITY_LEACHING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_LEACHING_FACTORY,
+                        TileEntityCasualityLeachingFactory::new)
+                .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
+                .build();
+        CASUALITY_LEACHING_FACTORY_CONTAINER = CONTAINERS.register("casuality_leaching_factory",
+                TileEntityCasualityLeachingFactory.class);
+
+        CASUALITY_DISSOLVING_FACTORY = BLOCKS.register("casuality_dissolving_factory",
+                () -> new BlockTile.BlockTileModel<>(casualityDissolvingFactoryBlockType(), PROPS));
+        CASUALITY_DISSOLVING_FACTORY_ITEM = addMachineContainers(
+                ITEMS.register("casuality_dissolving_factory",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_DISSOLVING_FACTORY.get())),
+                4, 0, () -> 0, 2, () -> TileEntityCasualityDissolvingFactory.TANK_CAPACITY);
+        CASUALITY_DISSOLVING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_DISSOLVING_FACTORY,
+                        TileEntityCasualityDissolvingFactory::new)
+                .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
+                .build();
+        CASUALITY_DISSOLVING_FACTORY_CONTAINER = CONTAINERS.register("casuality_dissolving_factory",
+                TileEntityCasualityDissolvingFactory.class);
+
+        CASUALITY_WASHING_FACTORY = BLOCKS.register("casuality_washing_factory",
+                () -> new BlockTile.BlockTileModel<>(casualityWashingFactoryBlockType(), PROPS));
+        CASUALITY_WASHING_FACTORY_ITEM = addMachineContainers(
+                ITEMS.register("casuality_washing_factory",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_WASHING_FACTORY.get())),
+                4, 1, () -> TileEntityCasualityWashingFactory.FLUID_CAPACITY,
+                2, () -> TileEntityCasualityWashingFactory.TANK_CAPACITY);
+        CASUALITY_WASHING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_WASHING_FACTORY,
+                        TileEntityCasualityWashingFactory::new)
+                .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
+                .build();
+        CASUALITY_WASHING_FACTORY_CONTAINER = CONTAINERS.register("casuality_washing_factory",
+                TileEntityCasualityWashingFactory.class);
+
+        CASUALITY_CRYSTALLIZING_FACTORY = BLOCKS.register("casuality_crystallizing_factory",
+                () -> new BlockTile.BlockTileModel<>(casualityCrystallizingFactoryBlockType(), PROPS));
+        CASUALITY_CRYSTALLIZING_FACTORY_ITEM = addMachineContainers(
+                ITEMS.register("casuality_crystallizing_factory",
+                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_CRYSTALLIZING_FACTORY.get())),
+                3, 0, () -> 0, 1, () -> TileEntityCasualityCrystallizingFactory.TANK_CAPACITY);
+        CASUALITY_CRYSTALLIZING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_CRYSTALLIZING_FACTORY,
+                        TileEntityCasualityCrystallizingFactory::new)
+                .serverTicker((level, pos, state, tile) -> mekanism.common.tile.base.TileEntityMekanism.tickServer(level, pos, state, tile))
+                .build();
+        CASUALITY_CRYSTALLIZING_FACTORY_CONTAINER = CONTAINERS.register("casuality_crystallizing_factory",
+                TileEntityCasualityCrystallizingFactory.class);
+
         // 集成矿物处理系统：5×2×3，控制器在正面底层中心，其余 29 格自动 bounding。
         INTEGRATED_ORE_PROCESSING_SYSTEM = BLOCKS.register("integrated_ore_processing_system",
                 () -> new BlockTile.BlockTileModel<>(integratedOreBlockType(), PROPS));
@@ -807,7 +1252,7 @@ public final class MPPLRegistration {
         COBALT_INGOT = ITEMS.register("cobalt_ingot", () -> new Item(new Item.Properties()));
         COBALT_NUGGET = ITEMS.register("cobalt_nugget", () -> new Item(new Item.Properties()));
         ENRICHED_COBALT = ITEMS.register("enriched_cobalt", () -> new Item(new Item.Properties()));
-        ENRICHED_COBALT_CHEMICAL = CHEMICALS.register("enriched_cobalt", 0xFF4F73B0);
+        COBALT_CHEMICAL = CHEMICALS.register("cobalt", 0xFF4F73B0);
         if (TUNGSTEN_FALLBACK_ACTIVE) {
             TUNGSTEN_ORE = BLOCKS.register("tungsten_ore",
                     () -> new com.mppl.content.block.TungstenOreBlock(tungstenOreProperties));
@@ -832,7 +1277,37 @@ public final class MPPLRegistration {
 
         // ---- 1.2.0 始终注册：富集钨、钨钢系列、砂叶 ----
         ENRICHED_TUNGSTEN = ITEMS.register("enriched_tungsten", () -> new Item(new Item.Properties()));
-        ENRICHED_TUNGSTEN_CHEMICAL = CHEMICALS.register("enriched_tungsten", 0xFFC39FC9);
+        TUNGSTEN_CHEMICAL = CHEMICALS.register("tungsten", 0xFFC39FC9);
+        // ---- 1.2.0 second/third batch chemistry, items and third-batch materials ----
+        OLEUM = CHEMICALS.register("oleum", 0xFFE0B85A);
+        HIGH_PURITY_XENON = CHEMICALS.register("high_purity_xenon", 0xFF9FE7FF);
+        DARK_MATTER = CHEMICALS.register("weakly_interacting_massive_particle", 0xFF6A3D9A);
+        STRONTIUM_90 = CHEMICALS.register("strontium_90", 0xFF8FE3C8);
+        AMERICIUM_241 = CHEMICALS.register("americium_241", 0xFFC08BE8);
+        SCULK_MATTER = CHEMICALS.register("sculk_matter", 0xFF2F8F78);
+        CRYOGENIC_ADSORBENT = ITEMS.register("cryogenic_adsorbent", () -> new Item(new Item.Properties()));
+        GRAVITY_ALLOY = ITEMS.register("gravity_alloy", () -> new Item(new Item.Properties()));
+        EVENT_HORIZON_CONTROL_CIRCUIT = ITEMS.register("event_horizon_control_circuit",
+                () -> new Item(new Item.Properties()));
+        ENRICHED_SCULK_CLUSTER = ITEMS.register("enriched_sculk_cluster", () -> new Item(new Item.Properties()));
+        REFINED_SCULK_INGOT = ITEMS.register("refined_sculk_ingot", () -> new Item(new Item.Properties()));
+        COMPRESSED_DENSE_DUST_BLOCK = BLOCKS.register("compressed_dense_dust",
+                () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.SAND)));
+        for (CompressionType type : CompressionType.values()) {
+            if (type == CompressionType.DENSE_DUST) {
+                COMPRESSED_ITEMS.put(type.itemId(), ITEMS.register(type.itemId(),
+                        () -> new CompressedBlockItem(COMPRESSED_DENSE_DUST_BLOCK.get(),
+                                new Item.Properties())));
+            } else {
+                COMPRESSED_ITEMS.put(type.itemId(),
+                        ITEMS.register(type.itemId(), () -> new CompressedItem(new Item.Properties())));
+            }
+        }
+        HIGH_PURITY_LIQUID_XENON = FLUIDS.register("high_purity_liquid_xenon",
+                props -> props, render -> render
+                        .texture(ResourceLocation.fromNamespaceAndPath("mekanism", "liquid/liquid"),
+                                ResourceLocation.fromNamespaceAndPath("mekanism", "liquid/liquid_flow"))
+                        .tint(0xFF6BD8FF));
         TUNGSTEN_STEEL_DUST = ITEMS.register("tungstensteel_dust", () -> new Item(new Item.Properties()));
         TUNGSTEN_STEEL_INGOT = ITEMS.register("tungstensteel_ingot", () -> new Item(new Item.Properties()));
         TUNGSTEN_STEEL_NUGGET = ITEMS.register("tungstensteel_nugget", () -> new Item(new Item.Properties()));
@@ -872,7 +1347,7 @@ public final class MPPLRegistration {
 
         // 新工厂系列：每个工厂等级一套（basic..creative / absolute.. / absolute_overclocked..）
         // 等级工厂按 EM/MEKE/EME 各自存在情况决定是否可用。
-        for (FactorySeries series : new FactorySeries[]{FactorySeries.STELLARATOR, FactorySeries.TOKAMAK, FactorySeries.REPROCESSING, FactorySeries.GRINDING}) {
+        for (FactorySeries series : new FactorySeries[]{FactorySeries.STELLARATOR, FactorySeries.TOKAMAK, FactorySeries.REPROCESSING, FactorySeries.GRINDING, FactorySeries.ADSORPTION}) {
             Map<ExtractingTier, DeferredBlock<Block>> blocks = new EnumMap<>(ExtractingTier.class);
             Map<ExtractingTier, ItemRegistryObject<BlockItem>> items = new EnumMap<>(ExtractingTier.class);
             Map<ExtractingTier, TileEntityTypeRegistryObject<TileEntityLeachingFactory>> tiles = new EnumMap<>(ExtractingTier.class);
@@ -1021,10 +1496,20 @@ public final class MPPLRegistration {
                 chemicalTanks = 0;
                 fluidTanks = 0;
             }
+            case ADSORPTION -> {
+                // N catalyst slots + energy; each thread owns one fluid input and one chemical
+                // output tank. Capacity is the base config value × processes (squared for
+                // MEKE/EME tiers), supplied per tank by addMachineContainers below.
+                itemSlots = 1 + processes;
+                chemicalTanks = processes;
+                fluidTanks = processes;
+            }
             default -> throw new IllegalStateException("Unexpected factory series: " + series);
         }
         LongSupplier chemicalCapacity = () -> tier.tankCapacity(series.tankCapacityBase());
-        IntSupplier fluidCapacity = () -> (int) tier.tankCapacity();
+        IntSupplier fluidCapacity = series == FactorySeries.ADSORPTION
+                ? () -> (int) Math.min(Integer.MAX_VALUE, tier.tankCapacity(FactorySeries.ADSORPTION.tankCapacityBase()))
+                : () -> (int) tier.tankCapacity();
         return addMachineContainers(item, itemSlots, fluidTanks, fluidCapacity, chemicalTanks, chemicalCapacity);
     }
 
@@ -1089,6 +1574,12 @@ public final class MPPLRegistration {
     };
 
     private static final net.minecraft.world.phys.shapes.VoxelShape[] MACHINE_SHAPES = machineShapes(MACHINE_BOXES);
+
+    /** 两格高同位素热电机：主方块碰撞箱覆盖 0..32，与模型和 bounding 结构一致。 */
+    private static final double[][] GENERATOR_BOXES = {
+            {0, 0, 0, 16, 32, 16},
+    };
+    private static final net.minecraft.world.phys.shapes.VoxelShape[] GENERATOR_SHAPES = machineShapes(GENERATOR_BOXES);
 
     /**
      * 化学品异步处理工厂：几何取自 mekmm 的液化工厂（Liquifying Factory）模型，坐标 0..16。
@@ -1342,6 +1833,10 @@ public final class MPPLRegistration {
             builder.withEnergyConfig(
                     () -> MPPLConfig.REPROCESSING_USAGE.get(),
                     () -> (long) tier.processes() * MPPLConfig.REPROCESSING_STORAGE.get());
+        } else if (series == FactorySeries.ADSORPTION) {
+            builder.withEnergyConfig(
+                    () -> MPPLConfig.ADSORPTION_FACTORY_USAGE.get(),
+                    () -> (long) tier.processes() * MPPLConfig.ADSORPTION_FACTORY_STORAGE.get());
         } else if (series == FactorySeries.GRINDING) {
             builder.withEnergyConfig(
                     () -> MPPLConfig.FACTORY_USAGE.get(),
@@ -1353,6 +1848,9 @@ public final class MPPLRegistration {
         }
         if (series == FactorySeries.GRINDING) {
             builder.withSideConfig(TransmissionType.ITEM, TransmissionType.ENERGY);
+        } else if (series == FactorySeries.ADSORPTION) {
+            builder.withSideConfig(TransmissionType.ITEM, TransmissionType.FLUID,
+                    TransmissionType.CHEMICAL, TransmissionType.ENERGY);
         } else {
             builder.withSideConfig(TransmissionType.ITEM, TransmissionType.CHEMICAL, TransmissionType.ENERGY);
         }
@@ -1375,7 +1873,7 @@ public final class MPPLRegistration {
         if (upgradeTarget != null || extraFamily || tier == ExtractingTier.CREATIVE) {
             java.util.Set<Upgrade> supported = new java.util.LinkedHashSet<>(java.util.List.of(
                     Upgrade.SPEED, Upgrade.ENERGY, Upgrade.MUFFLING));
-            if (series != FactorySeries.GRINDING) {
+            if (series != FactorySeries.GRINDING && series != FactorySeries.ADSORPTION) {
                 supported.add(Upgrade.CHEMICAL);
             }
             if (extraFamily) {
@@ -1557,6 +2055,317 @@ public final class MPPLRegistration {
     }
 
 
+    private static Machine<TileEntityBlackHoleHorizonCompressor> blackHoleHorizonCompressorBlockType() {
+        if (blackHoleHorizonCompressorType == null) {
+            ILangEntry description = () -> "description." + MODID + ".black_hole_horizon_compressor";
+            var builder = Machine.MachineBuilder.createMachine(
+                    () -> BLACK_HOLE_HORIZON_COMPRESSOR_TILE, description);
+            builder.withGui(() -> BLACK_HOLE_HORIZON_COMPRESSOR_CONTAINER,
+                    () -> "block." + MODID + ".black_hole_horizon_compressor");
+            builder.withSideConfig(TransmissionType.ITEM, TransmissionType.ENERGY);
+            builder.withEnergyConfig(() -> TileEntityBlackHoleHorizonCompressor.ENERGY_USAGE,
+                    () -> TileEntityBlackHoleHorizonCompressor.ENERGY_STORAGE);
+            builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
+            builder.withCustomShape(MACHINE_SHAPES);
+            builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.MUFFLING);
+            blackHoleHorizonCompressorType = builder.build();
+        }
+        return blackHoleHorizonCompressorType;
+    }
+
+    private static Machine<TileEntityWhiteHoleHorizonDecompressor> whiteHoleHorizonDecompressorBlockType() {
+        if (whiteHoleHorizonDecompressorType == null) {
+            ILangEntry description = () -> "description." + MODID + ".white_hole_horizon_decompressor";
+            var builder = Machine.MachineBuilder.createMachine(
+                    () -> WHITE_HOLE_HORIZON_DECOMPRESSOR_TILE, description);
+            builder.withGui(() -> WHITE_HOLE_HORIZON_DECOMPRESSOR_CONTAINER,
+                    () -> "block." + MODID + ".white_hole_horizon_decompressor");
+            builder.withSideConfig(TransmissionType.ITEM, TransmissionType.ENERGY);
+            builder.withEnergyConfig(() -> TileEntityWhiteHoleHorizonDecompressor.ENERGY_USAGE,
+                    () -> TileEntityWhiteHoleHorizonDecompressor.ENERGY_STORAGE);
+            builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
+            builder.withCustomShape(MACHINE_SHAPES);
+            builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.MUFFLING);
+            whiteHoleHorizonDecompressorType = builder.build();
+        }
+        return whiteHoleHorizonDecompressorType;
+    }
+
+    private static Machine<TileEntityCasualityEnrichingFactory> casualityEnrichingFactoryBlockType() {
+        if (casualityEnrichingFactoryType == null) {
+            ILangEntry description = () -> "description." + MODID + ".casuality_enriching_factory";
+            var builder = Machine.MachineBuilder.createMachine(
+                    () -> CASUALITY_ENRICHING_FACTORY_TILE, description);
+            builder.withGui(() -> CASUALITY_ENRICHING_FACTORY_CONTAINER,
+                    () -> "block." + MODID + ".casuality_enriching_factory");
+            builder.withSideConfig(TransmissionType.ITEM, TransmissionType.ENERGY);
+            builder.withEnergyConfig(() -> TileEntityCasualityEnrichingFactory.ENERGY_USAGE,
+                    () -> TileEntityCasualityEnrichingFactory.ENERGY_STORAGE);
+            builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
+            builder.withCustomShape(MACHINE_SHAPES);
+            builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.MUFFLING);
+            casualityEnrichingFactoryType = builder.build();
+        }
+        return casualityEnrichingFactoryType;
+    }
+
+    private static Machine<TileEntityCasualitySmeltingFactory> casualitySmeltingFactoryBlockType() {
+        if (casualitySmeltingFactoryType == null) {
+            ILangEntry description = () -> "description." + MODID + ".casuality_smelting_factory";
+            var builder = Machine.MachineBuilder.createMachine(
+                    () -> CASUALITY_SMELTING_FACTORY_TILE, description);
+            builder.withGui(() -> CASUALITY_SMELTING_FACTORY_CONTAINER,
+                    () -> "block." + MODID + ".casuality_smelting_factory");
+            builder.withSideConfig(TransmissionType.ITEM, TransmissionType.ENERGY);
+            builder.withEnergyConfig(() -> TileEntityCasualitySmeltingFactory.ENERGY_USAGE,
+                    () -> TileEntityCasualitySmeltingFactory.ENERGY_STORAGE);
+            builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
+            builder.withCustomShape(MACHINE_SHAPES);
+            builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.MUFFLING);
+            casualitySmeltingFactoryType = builder.build();
+        }
+        return casualitySmeltingFactoryType;
+    }
+
+    private static Machine<TileEntityCasualityGrindingFactory> casualityGrindingFactoryBlockType() {
+        if (casualityGrindingFactoryType == null) {
+            ILangEntry description = () -> "description." + MODID + ".casuality_grinding_factory";
+            var builder = Machine.MachineBuilder.createMachine(
+                    () -> CASUALITY_GRINDING_FACTORY_TILE, description);
+            builder.withGui(() -> CASUALITY_GRINDING_FACTORY_CONTAINER,
+                    () -> "block." + MODID + ".casuality_grinding_factory");
+            builder.withSideConfig(TransmissionType.ITEM, TransmissionType.ENERGY);
+            builder.withEnergyConfig(() -> TileEntityCasualityGrindingFactory.ENERGY_USAGE,
+                    () -> TileEntityCasualityGrindingFactory.ENERGY_STORAGE);
+            builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
+            builder.withCustomShape(MACHINE_SHAPES);
+            builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.MUFFLING);
+            casualityGrindingFactoryType = builder.build();
+        }
+        return casualityGrindingFactoryType;
+    }
+
+    private static Machine<TileEntityCasualityReprocessingFactory> casualityReprocessingFactoryBlockType() {
+        if (casualityReprocessingFactoryType == null) {
+            ILangEntry description = () -> "description." + MODID + ".casuality_reprocessing_factory";
+            var builder = Machine.MachineBuilder.createMachine(
+                    () -> CASUALITY_REPROCESSING_FACTORY_TILE, description);
+            builder.withGui(() -> CASUALITY_REPROCESSING_FACTORY_CONTAINER,
+                    () -> "block." + MODID + ".casuality_reprocessing_factory");
+            builder.withSideConfig(TransmissionType.ITEM, TransmissionType.CHEMICAL, TransmissionType.ENERGY);
+            builder.withEnergyConfig(() -> TileEntityCasualityReprocessingFactory.ENERGY_USAGE,
+                    () -> TileEntityCasualityReprocessingFactory.ENERGY_STORAGE);
+            builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
+            builder.withCustomShape(MACHINE_SHAPES);
+            builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.CHEMICAL, Upgrade.MUFFLING);
+            casualityReprocessingFactoryType = builder.build();
+        }
+        return casualityReprocessingFactoryType;
+    }
+
+    private static Machine<TileEntityCasualityCrackingFactory> casualityCrackingFactoryBlockType() {
+        if (casualityCrackingFactoryType == null) {
+            ILangEntry description = () -> "description." + MODID + ".casuality_cracking_factory";
+            var builder = Machine.MachineBuilder.createMachine(
+                    () -> CASUALITY_CRACKING_FACTORY_TILE, description);
+            builder.withGui(() -> CASUALITY_CRACKING_FACTORY_CONTAINER,
+                    () -> "block." + MODID + ".casuality_cracking_factory");
+            builder.withSideConfig(TransmissionType.ITEM, TransmissionType.CHEMICAL, TransmissionType.ENERGY);
+            builder.withEnergyConfig(() -> TileEntityCasualityCrackingFactory.ENERGY_USAGE,
+                    () -> TileEntityCasualityCrackingFactory.ENERGY_STORAGE);
+            builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
+            builder.withCustomShape(MACHINE_SHAPES);
+            builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.CHEMICAL, Upgrade.MUFFLING);
+            casualityCrackingFactoryType = builder.build();
+        }
+        return casualityCrackingFactoryType;
+    }
+
+    private static Machine<TileEntityCasualityCrashingFactory> casualityCrashingFactoryBlockType() {
+        if (casualityCrashingFactoryType == null) {
+            ILangEntry description = () -> "description." + MODID + ".casuality_crashing_factory";
+            var builder = Machine.MachineBuilder.createMachine(
+                    () -> CASUALITY_CRASHING_FACTORY_TILE, description);
+            builder.withGui(() -> CASUALITY_CRASHING_FACTORY_CONTAINER,
+                    () -> "block." + MODID + ".casuality_crashing_factory");
+            builder.withSideConfig(TransmissionType.ITEM, TransmissionType.ENERGY);
+            builder.withEnergyConfig(() -> TileEntityCasualityCrashingFactory.ENERGY_USAGE,
+                    () -> TileEntityCasualityCrashingFactory.ENERGY_STORAGE);
+            builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
+            builder.withCustomShape(MACHINE_SHAPES);
+            builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.MUFFLING);
+            casualityCrashingFactoryType = builder.build();
+        }
+        return casualityCrashingFactoryType;
+    }
+
+    private static Machine<TileEntityCasualityPurifyingFactory> casualityPurifyingFactoryBlockType() {
+        if (casualityPurifyingFactoryType == null) {
+            ILangEntry description = () -> "description." + MODID + ".casuality_purifying_factory";
+            var builder = Machine.MachineBuilder.createMachine(
+                    () -> CASUALITY_PURIFYING_FACTORY_TILE, description);
+            builder.withGui(() -> CASUALITY_PURIFYING_FACTORY_CONTAINER,
+                    () -> "block." + MODID + ".casuality_purifying_factory");
+            builder.withSideConfig(TransmissionType.ITEM, TransmissionType.CHEMICAL, TransmissionType.ENERGY);
+            builder.withEnergyConfig(() -> TileEntityCasualityPurifyingFactory.ENERGY_USAGE,
+                    () -> TileEntityCasualityPurifyingFactory.ENERGY_STORAGE);
+            builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
+            builder.withCustomShape(MACHINE_SHAPES);
+            builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.CHEMICAL, Upgrade.MUFFLING);
+            casualityPurifyingFactoryType = builder.build();
+        }
+        return casualityPurifyingFactoryType;
+    }
+
+    private static Machine<TileEntityCasualityInjectingFactory> casualityInjectingFactoryBlockType() {
+        if (casualityInjectingFactoryType == null) {
+            ILangEntry description = () -> "description." + MODID + ".casuality_injecting_factory";
+            var builder = Machine.MachineBuilder.createMachine(
+                    () -> CASUALITY_INJECTING_FACTORY_TILE, description);
+            builder.withGui(() -> CASUALITY_INJECTING_FACTORY_CONTAINER,
+                    () -> "block." + MODID + ".casuality_injecting_factory");
+            builder.withSideConfig(TransmissionType.ITEM, TransmissionType.CHEMICAL, TransmissionType.ENERGY);
+            builder.withEnergyConfig(() -> TileEntityCasualityInjectingFactory.ENERGY_USAGE,
+                    () -> TileEntityCasualityInjectingFactory.ENERGY_STORAGE);
+            builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
+            builder.withCustomShape(MACHINE_SHAPES);
+            builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.CHEMICAL, Upgrade.MUFFLING);
+            casualityInjectingFactoryType = builder.build();
+        }
+        return casualityInjectingFactoryType;
+    }
+
+    private static Machine<TileEntityCasualityLeachingFactory> casualityLeachingFactoryBlockType() {
+        if (casualityLeachingFactoryType == null) {
+            ILangEntry description = () -> "description." + MODID + ".casuality_leaching_factory";
+            var builder = Machine.MachineBuilder.createMachine(
+                    () -> CASUALITY_LEACHING_FACTORY_TILE, description);
+            builder.withGui(() -> CASUALITY_LEACHING_FACTORY_CONTAINER,
+                    () -> "block." + MODID + ".casuality_leaching_factory");
+            builder.withSideConfig(TransmissionType.ITEM, TransmissionType.FLUID,
+                    TransmissionType.CHEMICAL, TransmissionType.ENERGY);
+            builder.withEnergyConfig(() -> TileEntityCasualityLeachingFactory.ENERGY_USAGE,
+                    () -> TileEntityCasualityLeachingFactory.ENERGY_STORAGE);
+            builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
+            builder.withCustomShape(MACHINE_SHAPES);
+            builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.CHEMICAL, Upgrade.MUFFLING);
+            casualityLeachingFactoryType = builder.build();
+        }
+        return casualityLeachingFactoryType;
+    }
+
+    private static Machine<TileEntityCasualityDissolvingFactory> casualityDissolvingFactoryBlockType() {
+        if (casualityDissolvingFactoryType == null) {
+            ILangEntry description = () -> "description." + MODID + ".casuality_dissolving_factory";
+            var builder = Machine.MachineBuilder.createMachine(
+                    () -> CASUALITY_DISSOLVING_FACTORY_TILE, description);
+            builder.withGui(() -> CASUALITY_DISSOLVING_FACTORY_CONTAINER,
+                    () -> "block." + MODID + ".casuality_dissolving_factory");
+            builder.withSideConfig(TransmissionType.ITEM, TransmissionType.CHEMICAL, TransmissionType.ENERGY);
+            builder.withEnergyConfig(() -> TileEntityCasualityDissolvingFactory.ENERGY_USAGE,
+                    () -> TileEntityCasualityDissolvingFactory.ENERGY_STORAGE);
+            builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
+            builder.withCustomShape(MACHINE_SHAPES);
+            builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.CHEMICAL, Upgrade.MUFFLING);
+            casualityDissolvingFactoryType = builder.build();
+        }
+        return casualityDissolvingFactoryType;
+    }
+
+    private static Machine<TileEntityCasualityWashingFactory> casualityWashingFactoryBlockType() {
+        if (casualityWashingFactoryType == null) {
+            ILangEntry description = () -> "description." + MODID + ".casuality_washing_factory";
+            var builder = Machine.MachineBuilder.createMachine(
+                    () -> CASUALITY_WASHING_FACTORY_TILE, description);
+            builder.withGui(() -> CASUALITY_WASHING_FACTORY_CONTAINER,
+                    () -> "block." + MODID + ".casuality_washing_factory");
+            builder.withSideConfig(TransmissionType.ITEM, TransmissionType.FLUID,
+                    TransmissionType.CHEMICAL, TransmissionType.ENERGY);
+            builder.withEnergyConfig(() -> TileEntityCasualityWashingFactory.ENERGY_USAGE,
+                    () -> TileEntityCasualityWashingFactory.ENERGY_STORAGE);
+            builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
+            builder.withCustomShape(MACHINE_SHAPES);
+            builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.CHEMICAL, Upgrade.MUFFLING);
+            casualityWashingFactoryType = builder.build();
+        }
+        return casualityWashingFactoryType;
+    }
+
+    private static Machine<TileEntityCasualityCrystallizingFactory> casualityCrystallizingFactoryBlockType() {
+        if (casualityCrystallizingFactoryType == null) {
+            ILangEntry description = () -> "description." + MODID + ".casuality_crystallizing_factory";
+            var builder = Machine.MachineBuilder.createMachine(
+                    () -> CASUALITY_CRYSTALLIZING_FACTORY_TILE, description);
+            builder.withGui(() -> CASUALITY_CRYSTALLIZING_FACTORY_CONTAINER,
+                    () -> "block." + MODID + ".casuality_crystallizing_factory");
+            builder.withSideConfig(TransmissionType.ITEM, TransmissionType.CHEMICAL, TransmissionType.ENERGY);
+            builder.withEnergyConfig(() -> TileEntityCasualityCrystallizingFactory.ENERGY_USAGE,
+                    () -> TileEntityCasualityCrystallizingFactory.ENERGY_STORAGE);
+            builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
+            builder.withCustomShape(MACHINE_SHAPES);
+            builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.CHEMICAL, Upgrade.MUFFLING);
+            casualityCrystallizingFactoryType = builder.build();
+        }
+        return casualityCrystallizingFactoryType;
+    }
+
+    private static Machine<TileEntityAdvancedSeawaterPump> advancedSeawaterPumpBlockType() {
+        if (advancedSeawaterPumpType == null) {
+            ILangEntry description = () -> "description." + MODID + ".advanced_seawater_pump";
+            var builder = Machine.MachineBuilder.createMachine(
+                    () -> ADVANCED_SEAWATER_PUMP_TILE, description);
+            builder.withGui(() -> ADVANCED_SEAWATER_PUMP_CONTAINER,
+                    () -> "block." + MODID + ".advanced_seawater_pump");
+            builder.withSideConfig(TransmissionType.ITEM, TransmissionType.FLUID, TransmissionType.ENERGY);
+            builder.withEnergyConfig(() -> 50L, () -> 4_096_000L);
+            builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
+            builder.withCustomShape(MACHINE_SHAPES);
+            builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.MUFFLING);
+            advancedSeawaterPumpType = builder.build();
+        }
+        return advancedSeawaterPumpType;
+    }
+
+    private static Machine<TileEntityDarkMatterDetector> darkMatterDetectorBlockType() {
+        if (darkMatterDetectorType == null) {
+            ILangEntry description = () -> "description." + MODID + ".dark_matter_detector";
+            var builder = Machine.MachineBuilder.createMachine(
+                    () -> DARK_MATTER_DETECTOR_TILE, description);
+            builder.withGui(() -> DARK_MATTER_DETECTOR_CONTAINER,
+                    () -> "block." + MODID + ".dark_matter_detector");
+            builder.withSideConfig(TransmissionType.ITEM, TransmissionType.FLUID,
+                    TransmissionType.CHEMICAL, TransmissionType.ENERGY);
+            // High placeholder values: 20 MFE/t usage, 200 MFE storage.
+            builder.withEnergyConfig(() -> 50_000_000L, () -> 500_000_000L);
+            builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
+            builder.withCustomShape(MACHINE_SHAPES);
+            builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.MUFFLING);
+            darkMatterDetectorType = builder.build();
+        }
+        return darkMatterDetectorType;
+    }
+
+    private static Machine<TileEntityRadioisotopeThermoelectricGenerator> radioisotopeGeneratorBlockType() {
+        if (radioisotopeGeneratorType == null) {
+            ILangEntry description = () -> "description." + MODID + ".radioisotope_thermoelectric_generator";
+            var builder = Machine.MachineBuilder.createMachine(
+                    () -> RADIOISOTOPE_THERMOELECTRIC_GENERATOR_TILE, description);
+            builder.withGui(() -> RADIOISOTOPE_THERMOELECTRIC_GENERATOR_CONTAINER,
+                    () -> "block." + MODID + ".radioisotope_thermoelectric_generator");
+            builder.withSideConfig(TransmissionType.ITEM, TransmissionType.CHEMICAL, TransmissionType.ENERGY);
+            // 1 GFE = 2,500,000,000 J internal; max rated output 200 MFE/t = 500,000,000 J/t.
+            builder.withEnergyConfig(() -> 0L, () -> 2_500_000_000L);
+            builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
+            builder.withBounding(new com.mppl.content.block.TwoHighBoundingHandler());
+            builder.withCustomShape(GENERATOR_SHAPES);
+            // The generator uses a BasicEnergyContainer output (not MachineEnergyContainer), so
+            // do not advertise an energy upgrade it cannot apply; muffling is safe.
+            builder.withSupportedUpgrades(Upgrade.MUFFLING);
+            radioisotopeGeneratorType = builder.build();
+        }
+        return radioisotopeGeneratorType;
+    }
+
     private MPPLRegistration() {
     }
 
@@ -1569,6 +2378,7 @@ public final class MPPLRegistration {
         TABS.register(modBus);
         RECIPE_TYPES.register(modBus);
         RECIPE_SERIALIZERS.register(modBus);
+        DATA_COMPONENTS.register(modBus);
         com.mppl.recipe.condition.MPPLRecipeConditions.register(modBus);
     }
 }
