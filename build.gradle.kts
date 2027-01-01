@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "com.mppl"
-version = "1.2.1-fix"
+version = "1.2.1-fix1"
 
 java {
     toolchain {
