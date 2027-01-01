@@ -5,11 +5,11 @@ issueTrackerURL = "https://github.com/blacksilence1145/Mekanism-Processing-Line-
 
 [[mods]]
 modId="mekanism_processing_line_extension"
-version = "1.2.0-fix"
+version = "1.2.1"
 displayName="Mekanism: Processing Line Extension"
 logoFile="logo.png"
 authors = "WSQ"
-description = '''Mekanism: Processing Line Extension takes over and expands Mekanism's ore processing line (inspired by the 1.20.1 Forge mod Astral Mekanism & Energistics and its 1.21.1 NeoForge port, Mekanism: Incomparable), letting modpack authors freely configure ore output multipliers. It also provides chemical asynchronous processing arrays (including large arrays) for complex chemical products and an integrated ore processing system with matching processing modules for compact ore processing lines.'''
+description = '''Takes over and expands Mekanism's 5x ore processing line and adds many new features.'''
 
 [[dependencies.mekanism_processing_line_extension]]
 modId="neoforge"

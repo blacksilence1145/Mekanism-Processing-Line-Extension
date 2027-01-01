@@ -16,9 +16,11 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
  * <p>打开方式：模组列表里本模组的「Config」按钮。分组/条目来自
  * {@code config/mekanism_processing_line_extension-common.toml}：
  * <ul>
- *   <li>general：矿物黑名单、模组黑名单与标签输出优先级；</li>
- *   <li>machines：机器能耗 / 储能 / 基础 tick；</li>
- *   <li>multipliers：托卡马克倍矿系数、仿星器高能反应系数、浸出倍矿系数、Mek 四台倍矿机器系数。</li>
+ *   <li>common：压缩数量与矿物黑名单；</li>
+ *   <li>general：配方 tick、标签输出优先级与集成机输出行；</li>
+ *   <li>machineStorage / machineUsage：机器储能、储罐容量与能耗；</li>
+ *   <li>asyncConfiguration：异步阵列的计划、并行与预算；</li>
+ *   <li>generalOreLine / extraOreLine：两条倍矿产线的系数。</li>
  * </ul>
  * 保存后机器数值与自研配方倍率立即生效；覆写 Mek 配方的四个系数需要 {@code /reload}
  * （或重进世界）才会重算配方。</p>

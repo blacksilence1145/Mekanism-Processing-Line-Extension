@@ -71,7 +71,7 @@ public final class MPPLDenseDustDataProvider implements DataProvider {
         JsonObject root = new JsonObject();
         root.addProperty("parent", "minecraft:block/cube_all");
         JsonObject textures = new JsonObject();
-        textures.addProperty("all", MPPLRegistration.MODID + ":block/" + name);
+        textures.addProperty("all", MPPLRegistration.MODID + ":block/dense_dust/" + name);
         root.add("textures", textures);
         return root;
     }

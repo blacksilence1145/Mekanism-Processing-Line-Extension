@@ -84,8 +84,10 @@ public class TileEntityDarkMatterDetector extends TileEntityConfigurableMachine 
                 .setCanTankEject(tank -> tank == outputTank);
         defaultSides(configComponent.setupInputConfig(
                 mekanism.common.lib.transmitter.TransmissionType.FLUID, inputTank), DataType.INPUT);
-        defaultSides(configComponent.setupOutputConfig(
-                mekanism.common.lib.transmitter.TransmissionType.CHEMICAL, outputTank), DataType.OUTPUT);
+        var chemicalOutput = configComponent.setupOutputConfig(
+                mekanism.common.lib.transmitter.TransmissionType.CHEMICAL, outputTank);
+        defaultSides(chemicalOutput, DataType.NONE);
+        chemicalOutput.setDataType(DataType.OUTPUT, RelativeSide.TOP);
         defaultSides(configComponent.setupInputConfig(
                 mekanism.common.lib.transmitter.TransmissionType.ENERGY, energyContainer), DataType.INPUT);
     }

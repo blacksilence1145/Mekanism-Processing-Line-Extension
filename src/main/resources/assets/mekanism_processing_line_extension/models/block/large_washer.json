@@ -1,11 +1,11 @@
 {
   "parent": "block/block",
   "textures": {
-    "particle": "mekanism_processing_line_extension:block/machine_top_simple",
-    "front": "mekanism_processing_line_extension:block/machine_top_simple",
-    "side": "mekanism_processing_line_extension:block/machine_top_simple",
-    "top": "mekanism_processing_line_extension:block/machine_top_simple",
-    "bottom": "mekanism_processing_line_extension:block/machine_top_simple"
+    "particle": "mekanism_processing_line_extension:block/machine/machine_top_simple",
+    "front": "mekanism_processing_line_extension:block/machine/machine_top_simple",
+    "side": "mekanism_processing_line_extension:block/machine/machine_top_simple",
+    "top": "mekanism_processing_line_extension:block/machine/machine_top_simple",
+    "bottom": "mekanism_processing_line_extension:block/machine/machine_top_simple"
   },
   "elements": [
     {

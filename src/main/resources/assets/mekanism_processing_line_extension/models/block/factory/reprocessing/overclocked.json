@@ -1,19 +1,19 @@
 {
- "loader": "neoforge:composite",
- "parent": "block/block",
- "textures": {
-  "particle": "mekanism_processing_line_extension:block/factory_front_reprocessing"
- },
- "item_render_order": [
-  "base",
-  "front_led"
- ],
- "children": {
-  "base": {
-   "parent": "mekanism_processing_line_extension:block/factory/reprocessing/body"
+  "loader": "neoforge:composite",
+  "parent": "block/block",
+  "textures": {
+    "particle": "mekanism_processing_line_extension:block/factory/factory_reprocessing_side"
   },
-  "front_led": {
-   "parent": "mekanism_processing_line_extension:block/factory/led/overclocked"
+  "item_render_order": [
+    "base",
+    "front_led"
+  ],
+  "children": {
+    "base": {
+      "parent": "mekanism_processing_line_extension:block/factory/reprocessing/body"
+    },
+    "front_led": {
+      "parent": "mekanism_processing_line_extension:block/factory/led/overclocked"
+    }
   }
- }
 }

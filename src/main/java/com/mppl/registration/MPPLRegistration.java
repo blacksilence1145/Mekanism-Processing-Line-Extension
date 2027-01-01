@@ -1761,7 +1761,6 @@ public final class MPPLRegistration {
                         : (long) tier.processes() * MPPLConfig.MACHINE_STORAGE.get());
         builder.withSideConfig(TransmissionType.ITEM, TransmissionType.FLUID, TransmissionType.CHEMICAL, TransmissionType.ENERGY);
         builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
-        builder.withCustomShape(MACHINE_SHAPES);
         if (tier.mekTier() != null) {
             builder.with(new AttributeTier<>(tier.mekTier()));
         }
@@ -1855,14 +1854,6 @@ public final class MPPLRegistration {
             builder.withSideConfig(TransmissionType.ITEM, TransmissionType.CHEMICAL, TransmissionType.ENERGY);
         }
         builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
-        var seriesShape = switch (series) {
-            case STELLARATOR -> STELLARATOR_SHAPES;
-            case TOKAMAK -> TOKAMAK_SHAPES;
-            case REPROCESSING -> REPROCESSING_SHAPES;
-            case GRINDING -> GRINDING_SHAPES;
-            default -> MACHINE_SHAPES;
-        };
-        builder.withCustomShape(seriesShape);
         if (tier.mekTier() != null) {
             builder.with(new AttributeTier<>(tier.mekTier()));
         }
@@ -1927,7 +1918,6 @@ public final class MPPLRegistration {
             builder.withEnergyConfig(
                     () -> MPPLConfig.GRINDER_USAGE.get(),
                     () -> MPPLConfig.GRINDER_STORAGE.get());
-            builder.withCustomShape(GRINDING_SHAPES);
             builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
             builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.MUFFLING);
             builder.with(new AttributeUpgradeable(targetSupplier(FactorySeries.GRINDING, ExtractingTier.BASIC)));
@@ -2016,7 +2006,6 @@ public final class MPPLRegistration {
             builder.withSideConfig(TransmissionType.ITEM, TransmissionType.CHEMICAL, TransmissionType.ENERGY);
             builder.withEnergyConfig(() -> MPPLConfig.CHEMICAL_ASYNC_USAGE.get(),
                     () -> MPPLConfig.CHEMICAL_ASYNC_STORAGE.get());
-            builder.withCustomShape(ASYNC_SHAPES);
             builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
             builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.MUFFLING);
             chemicalAsyncType = builder.build();
@@ -2031,7 +2020,6 @@ public final class MPPLRegistration {
             builder.withGui(() -> PLASMA_IONIZER_CONTAINER, () -> "block." + MODID + ".miniature_tokamak");
             builder.withSideConfig(TransmissionType.ITEM, TransmissionType.CHEMICAL, TransmissionType.ENERGY);
             builder.withEnergyConfig(() -> MPPLConfig.REACTOR_USAGE.get(), () -> MPPLConfig.REACTOR_STORAGE.get());
-            builder.withCustomShape(TOKAMAK_SHAPES);
             builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.CHEMICAL, Upgrade.MUFFLING);
             builder.with(new AttributeUpgradeable(targetSupplier(FactorySeries.TOKAMAK, ExtractingTier.BASIC)));
             plasmaIonizerType = builder.build();
@@ -2046,7 +2034,6 @@ public final class MPPLRegistration {
             builder.withGui(() -> STELLARATOR_CONTAINER, () -> "block." + MODID + ".miniature_stellarator");
             builder.withSideConfig(TransmissionType.ITEM, TransmissionType.CHEMICAL, TransmissionType.ENERGY);
             builder.withEnergyConfig(() -> MPPLConfig.REACTOR_USAGE.get(), () -> MPPLConfig.REACTOR_STORAGE.get());
-            builder.withCustomShape(STELLARATOR_SHAPES);
             builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.CHEMICAL, Upgrade.MUFFLING);
             builder.with(new AttributeUpgradeable(targetSupplier(FactorySeries.STELLARATOR, ExtractingTier.BASIC)));
             stellaratorType = builder.build();
@@ -2066,7 +2053,6 @@ public final class MPPLRegistration {
             builder.withEnergyConfig(() -> TileEntityBlackHoleHorizonCompressor.ENERGY_USAGE,
                     () -> TileEntityBlackHoleHorizonCompressor.ENERGY_STORAGE);
             builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
-            builder.withCustomShape(MACHINE_SHAPES);
             builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.MUFFLING);
             blackHoleHorizonCompressorType = builder.build();
         }
@@ -2084,7 +2070,6 @@ public final class MPPLRegistration {
             builder.withEnergyConfig(() -> TileEntityWhiteHoleHorizonDecompressor.ENERGY_USAGE,
                     () -> TileEntityWhiteHoleHorizonDecompressor.ENERGY_STORAGE);
             builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
-            builder.withCustomShape(MACHINE_SHAPES);
             builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.MUFFLING);
             whiteHoleHorizonDecompressorType = builder.build();
         }
@@ -2101,8 +2086,8 @@ public final class MPPLRegistration {
             builder.withSideConfig(TransmissionType.ITEM, TransmissionType.ENERGY);
             builder.withEnergyConfig(() -> TileEntityCasualityEnrichingFactory.ENERGY_USAGE,
                     () -> TileEntityCasualityEnrichingFactory.ENERGY_STORAGE);
+            builder.withCustomShape(mekanism.common.content.blocktype.BlockShapes.getShape(mekanism.common.tier.FactoryTier.BASIC, mekanism.common.content.blocktype.FactoryType.ENRICHING));
             builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
-            builder.withCustomShape(MACHINE_SHAPES);
             builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.MUFFLING);
             casualityEnrichingFactoryType = builder.build();
         }
@@ -2119,8 +2104,8 @@ public final class MPPLRegistration {
             builder.withSideConfig(TransmissionType.ITEM, TransmissionType.ENERGY);
             builder.withEnergyConfig(() -> TileEntityCasualitySmeltingFactory.ENERGY_USAGE,
                     () -> TileEntityCasualitySmeltingFactory.ENERGY_STORAGE);
+            builder.withCustomShape(mekanism.common.content.blocktype.BlockShapes.getShape(mekanism.common.tier.FactoryTier.BASIC, mekanism.common.content.blocktype.FactoryType.SMELTING));
             builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
-            builder.withCustomShape(MACHINE_SHAPES);
             builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.MUFFLING);
             casualitySmeltingFactoryType = builder.build();
         }
@@ -2138,7 +2123,6 @@ public final class MPPLRegistration {
             builder.withEnergyConfig(() -> TileEntityCasualityGrindingFactory.ENERGY_USAGE,
                     () -> TileEntityCasualityGrindingFactory.ENERGY_STORAGE);
             builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
-            builder.withCustomShape(MACHINE_SHAPES);
             builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.MUFFLING);
             casualityGrindingFactoryType = builder.build();
         }
@@ -2156,7 +2140,6 @@ public final class MPPLRegistration {
             builder.withEnergyConfig(() -> TileEntityCasualityReprocessingFactory.ENERGY_USAGE,
                     () -> TileEntityCasualityReprocessingFactory.ENERGY_STORAGE);
             builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
-            builder.withCustomShape(MACHINE_SHAPES);
             builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.CHEMICAL, Upgrade.MUFFLING);
             casualityReprocessingFactoryType = builder.build();
         }
@@ -2174,7 +2157,6 @@ public final class MPPLRegistration {
             builder.withEnergyConfig(() -> TileEntityCasualityCrackingFactory.ENERGY_USAGE,
                     () -> TileEntityCasualityCrackingFactory.ENERGY_STORAGE);
             builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
-            builder.withCustomShape(MACHINE_SHAPES);
             builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.CHEMICAL, Upgrade.MUFFLING);
             casualityCrackingFactoryType = builder.build();
         }
@@ -2191,8 +2173,8 @@ public final class MPPLRegistration {
             builder.withSideConfig(TransmissionType.ITEM, TransmissionType.ENERGY);
             builder.withEnergyConfig(() -> TileEntityCasualityCrashingFactory.ENERGY_USAGE,
                     () -> TileEntityCasualityCrashingFactory.ENERGY_STORAGE);
+            builder.withCustomShape(mekanism.common.content.blocktype.BlockShapes.getShape(mekanism.common.tier.FactoryTier.BASIC, mekanism.common.content.blocktype.FactoryType.CRUSHING));
             builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
-            builder.withCustomShape(MACHINE_SHAPES);
             builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.MUFFLING);
             casualityCrashingFactoryType = builder.build();
         }
@@ -2209,8 +2191,8 @@ public final class MPPLRegistration {
             builder.withSideConfig(TransmissionType.ITEM, TransmissionType.CHEMICAL, TransmissionType.ENERGY);
             builder.withEnergyConfig(() -> TileEntityCasualityPurifyingFactory.ENERGY_USAGE,
                     () -> TileEntityCasualityPurifyingFactory.ENERGY_STORAGE);
+            builder.withCustomShape(mekanism.common.content.blocktype.BlockShapes.getShape(mekanism.common.tier.FactoryTier.BASIC, mekanism.common.content.blocktype.FactoryType.PURIFYING));
             builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
-            builder.withCustomShape(MACHINE_SHAPES);
             builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.CHEMICAL, Upgrade.MUFFLING);
             casualityPurifyingFactoryType = builder.build();
         }
@@ -2227,8 +2209,8 @@ public final class MPPLRegistration {
             builder.withSideConfig(TransmissionType.ITEM, TransmissionType.CHEMICAL, TransmissionType.ENERGY);
             builder.withEnergyConfig(() -> TileEntityCasualityInjectingFactory.ENERGY_USAGE,
                     () -> TileEntityCasualityInjectingFactory.ENERGY_STORAGE);
+            builder.withCustomShape(mekanism.common.content.blocktype.BlockShapes.getShape(mekanism.common.tier.FactoryTier.BASIC, mekanism.common.content.blocktype.FactoryType.INJECTING));
             builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
-            builder.withCustomShape(MACHINE_SHAPES);
             builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.CHEMICAL, Upgrade.MUFFLING);
             casualityInjectingFactoryType = builder.build();
         }
@@ -2247,7 +2229,6 @@ public final class MPPLRegistration {
             builder.withEnergyConfig(() -> TileEntityCasualityLeachingFactory.ENERGY_USAGE,
                     () -> TileEntityCasualityLeachingFactory.ENERGY_STORAGE);
             builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
-            builder.withCustomShape(MACHINE_SHAPES);
             builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.CHEMICAL, Upgrade.MUFFLING);
             casualityLeachingFactoryType = builder.build();
         }
@@ -2264,8 +2245,8 @@ public final class MPPLRegistration {
             builder.withSideConfig(TransmissionType.ITEM, TransmissionType.CHEMICAL, TransmissionType.ENERGY);
             builder.withEnergyConfig(() -> TileEntityCasualityDissolvingFactory.ENERGY_USAGE,
                     () -> TileEntityCasualityDissolvingFactory.ENERGY_STORAGE);
+            builder.withCustomShape(com.jerry.mekaf.common.content.blocktype.AdvancedFactoryBlockShapes.getShape(com.jerry.mekaf.common.content.blocktype.AdvancedFactoryType.DISSOLVING));
             builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
-            builder.withCustomShape(MACHINE_SHAPES);
             builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.CHEMICAL, Upgrade.MUFFLING);
             casualityDissolvingFactoryType = builder.build();
         }
@@ -2283,8 +2264,8 @@ public final class MPPLRegistration {
                     TransmissionType.CHEMICAL, TransmissionType.ENERGY);
             builder.withEnergyConfig(() -> TileEntityCasualityWashingFactory.ENERGY_USAGE,
                     () -> TileEntityCasualityWashingFactory.ENERGY_STORAGE);
+            builder.withCustomShape(com.jerry.mekaf.common.content.blocktype.AdvancedFactoryBlockShapes.getShape(com.jerry.mekaf.common.content.blocktype.AdvancedFactoryType.WASHING));
             builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
-            builder.withCustomShape(MACHINE_SHAPES);
             builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.CHEMICAL, Upgrade.MUFFLING);
             casualityWashingFactoryType = builder.build();
         }
@@ -2301,8 +2282,8 @@ public final class MPPLRegistration {
             builder.withSideConfig(TransmissionType.ITEM, TransmissionType.CHEMICAL, TransmissionType.ENERGY);
             builder.withEnergyConfig(() -> TileEntityCasualityCrystallizingFactory.ENERGY_USAGE,
                     () -> TileEntityCasualityCrystallizingFactory.ENERGY_STORAGE);
+            builder.withCustomShape(com.jerry.mekaf.common.content.blocktype.AdvancedFactoryBlockShapes.getShape(com.jerry.mekaf.common.content.blocktype.AdvancedFactoryType.CRYSTALLIZING));
             builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
-            builder.withCustomShape(MACHINE_SHAPES);
             builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.CHEMICAL, Upgrade.MUFFLING);
             casualityCrystallizingFactoryType = builder.build();
         }
@@ -2319,7 +2300,6 @@ public final class MPPLRegistration {
             builder.withSideConfig(TransmissionType.ITEM, TransmissionType.FLUID, TransmissionType.ENERGY);
             builder.withEnergyConfig(() -> 50L, () -> 4_096_000L);
             builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
-            builder.withCustomShape(MACHINE_SHAPES);
             builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.MUFFLING);
             advancedSeawaterPumpType = builder.build();
         }
@@ -2337,8 +2317,8 @@ public final class MPPLRegistration {
                     TransmissionType.CHEMICAL, TransmissionType.ENERGY);
             // High placeholder values: 20 MFE/t usage, 200 MFE storage.
             builder.withEnergyConfig(() -> 50_000_000L, () -> 500_000_000L);
+            builder.withCustomShape(com.jerry.mekmm.common.content.blocktype.MoreMachineBlockShapes.AMBIENT_GAS_COLLECTOR);
             builder.with(Attributes.SECURITY, Attributes.ACTIVE, new AttributeStateFacing());
-            builder.withCustomShape(MACHINE_SHAPES);
             builder.withSupportedUpgrades(Upgrade.SPEED, Upgrade.ENERGY, Upgrade.MUFFLING);
             darkMatterDetectorType = builder.build();
         }

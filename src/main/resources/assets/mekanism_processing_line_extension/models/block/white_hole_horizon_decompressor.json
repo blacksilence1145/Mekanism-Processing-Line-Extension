@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "mekanism_processing_line_extension:block/machine/machine_white_hole_horizon_decompressor_side",
+    "down": "mekanism_processing_line_extension:block/machine/machine_white_hole_horizon_decompressor_bottom",
+    "up": "mekanism_processing_line_extension:block/machine/machine_white_hole_horizon_decompressor_top",
+    "north": "mekanism_processing_line_extension:block/machine/machine_white_hole_horizon_decompressor_front",
+    "south": "mekanism_processing_line_extension:block/machine/machine_white_hole_horizon_decompressor_back",
+    "west": "mekanism_processing_line_extension:block/machine/machine_white_hole_horizon_decompressor_side",
+    "east": "mekanism_processing_line_extension:block/machine/machine_white_hole_horizon_decompressor_side"
+  }
+}

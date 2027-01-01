@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "mekanism_processing_line_extension:block/machine/machine_black_hole_horizon_compressor_side",
+    "down": "mekanism_processing_line_extension:block/machine/machine_black_hole_horizon_compressor_bottom",
+    "up": "mekanism_processing_line_extension:block/machine/machine_black_hole_horizon_compressor_top",
+    "north": "mekanism_processing_line_extension:block/machine/machine_black_hole_horizon_compressor_front",
+    "south": "mekanism_processing_line_extension:block/machine/machine_black_hole_horizon_compressor_back",
+    "west": "mekanism_processing_line_extension:block/machine/machine_black_hole_horizon_compressor_side",
+    "east": "mekanism_processing_line_extension:block/machine/machine_black_hole_horizon_compressor_side"
+  }
+}

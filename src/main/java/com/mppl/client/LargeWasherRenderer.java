@@ -49,7 +49,7 @@ public final class LargeWasherRenderer implements BlockEntityRenderer<TileEntity
 
     private static ResourceLocation texture(String name) {
         return ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID,
-                "textures/block/" + name + ".png");
+                "textures/block/port/" + name + ".png");
     }
 
     private static List<Port> ports() {

@@ -1,0 +1,19 @@
+{
+  "loader": "neoforge:composite",
+  "parent": "block/block",
+  "textures": {
+    "particle": "mekanism_processing_line_extension:block/factory/factory_leaching_side"
+  },
+  "item_render_order": [
+    "base",
+    "front_led"
+  ],
+  "children": {
+    "base": {
+      "parent": "mekanism_processing_line_extension:block/factory/body"
+    },
+    "front_led": {
+      "parent": "mekanism_processing_line_extension:block/casuality_factory_led_lit"
+    }
+  }
+}

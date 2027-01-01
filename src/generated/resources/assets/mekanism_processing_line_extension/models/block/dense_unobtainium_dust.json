@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "mekanism_processing_line_extension:block/dense_unobtainium_dust"
+    "all": "mekanism_processing_line_extension:block/dense_dust/dense_unobtainium_dust"
   }
 }

@@ -35,7 +35,7 @@ public final class IntegratedOreRenderer implements BlockEntityRenderer<TileEnti
     private static final ResourceLocation ENERGY_LED = texture("port_led_energy");
 
     private static ResourceLocation texture(String name) {
-        return ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID, "textures/block/" + name + ".png");
+        return ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID, "textures/block/port/" + name + ".png");
     }
 
     @Override

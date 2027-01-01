@@ -22,3 +22,13 @@ _smelt_extract/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# ---- 开发/生成产物：保留在库外，不随源码入库 ----
+src/generated/resources/.cache/
+tools/
+docs/
+shots/
+blockbench/
+capture-gui.ps1
+run-smoke.ps1
+mirror.init.gradle

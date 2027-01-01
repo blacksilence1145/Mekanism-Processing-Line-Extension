@@ -2,10 +2,10 @@
   "parent": "block/block",
   "render_type": "cutout",
   "textures": {
-    "all": "mekanism_processing_line_extension:block/machine_top_simple",
-    "chemical": "mekanism_processing_line_extension:block/port_led_chemical",
-    "energy": "mekanism_processing_line_extension:block/port_led_energy",
-    "particle": "mekanism_processing_line_extension:block/machine_top_simple"
+    "all": "mekanism_processing_line_extension:block/machine/machine_top_simple",
+    "chemical": "mekanism_processing_line_extension:block/port/port_led_chemical",
+    "energy": "mekanism_processing_line_extension:block/port/port_led_energy",
+    "particle": "mekanism_processing_line_extension:block/machine/machine_top_simple"
   },
   "elements": [
     {

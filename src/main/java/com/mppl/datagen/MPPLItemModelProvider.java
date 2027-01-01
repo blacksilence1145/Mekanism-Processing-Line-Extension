@@ -51,7 +51,7 @@ public class MPPLItemModelProvider extends ItemModelProvider {
                 String name = tier.blockName(series);
                 ResourceLocation parent = series == FactorySeries.ADSORPTION
                         ? ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID,
-                        "block/factory/" + tier.id())
+                        "block/factory/adsorption/" + tier.id())
                         : ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID,
                         "block/factory/" + folder + "/" + tier.id());
                 getBuilder(name).parent(new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile(parent));
@@ -100,7 +100,7 @@ public class MPPLItemModelProvider extends ItemModelProvider {
         // 1.2.0 second-batch machines (external models are referenced unchecked for datagen)
         getBuilder("advanced_seawater_pump").parent(
                 new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile(
-                        ResourceLocation.fromNamespaceAndPath("mekanismelements", "block/seawater_pump")));
+                        ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID, "block/advanced_seawater_pump")));
         getBuilder("dark_matter_detector").parent(
                 new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile(
                         ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID, "block/dark_matter_detector")));
@@ -116,34 +116,12 @@ public class MPPLItemModelProvider extends ItemModelProvider {
                 new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile(
                         ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID,
                                 "block/white_hole_horizon_decompressor")));
-        getBuilder("casuality_enriching_factory").parent(
-                new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile(
-                        ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID,
-                                "block/casuality_enriching_factory")));
-        getBuilder("casuality_smelting_factory").parent(
-                new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile(
-                        ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID,
-                                "block/casuality_enriching_factory")));
-        getBuilder("casuality_grinding_factory").parent(
-                new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile(
-                        ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID,
-                                "block/casuality_enriching_factory")));
-        getBuilder("casuality_reprocessing_factory").parent(
-                new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile(
-                        ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID,
-                                "block/casuality_enriching_factory")));
-        getBuilder("casuality_cracking_factory").parent(
-                new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile(
-                        ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID,
-                                "block/casuality_enriching_factory")));
-        for (String name : new String[]{"casuality_crashing_factory", "casuality_purifying_factory",
-                "casuality_injecting_factory", "casuality_leaching_factory",
-                "casuality_dissolving_factory", "casuality_washing_factory",
-                "casuality_crystallizing_factory"}) {
-            getBuilder(name).parent(
+        for (String stage : new String[]{"cracking", "leaching", "dissolving", "washing", "crystallizing",
+                "injecting", "purifying", "crashing", "reprocessing", "grinding", "enriching", "smelting"}) {
+            getBuilder("casuality_" + stage + "_factory").parent(
                     new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile(
                             ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID,
-                                    "block/casuality_enriching_factory")));
+                                    "block/casuality_" + stage + "_factory")));
         }
 
         // 1.2.0：钨/富集钨/钨钢/砂叶物品模型

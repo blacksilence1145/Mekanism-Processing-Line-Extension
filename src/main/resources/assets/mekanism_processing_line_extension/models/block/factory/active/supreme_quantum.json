@@ -2,7 +2,7 @@
   "loader": "neoforge:composite",
   "parent": "block/block",
   "textures": {
-    "particle": "mekanism_processing_line_extension:block/factory_front"
+    "particle": "mekanism_processing_line_extension:block/factory/factory_leaching_side"
   },
   "item_render_order": [
     "base",

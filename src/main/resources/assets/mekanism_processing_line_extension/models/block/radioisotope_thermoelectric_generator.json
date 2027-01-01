@@ -2,86 +2,209 @@
   "parent": "block/block",
   "render_type": "cutout",
   "textures": {
-    "all": "mekanism_processing_line_extension:block/machine_top_simple",
-    "chemical": "mekanism_processing_line_extension:block/port_led_chemical",
-    "energy": "mekanism_processing_line_extension:block/port_led_energy",
-    "particle": "mekanism_processing_line_extension:block/machine_top_simple"
+    "all": "mekanism_processing_line_extension:block/machine/machine_top_simple",
+    "chemical": "mekanism_processing_line_extension:block/port/port_led_chemical",
+    "energy": "mekanism_processing_line_extension:block/port/port_led_energy",
+    "particle": "mekanism_processing_line_extension:block/machine/machine_top_simple"
   },
   "display": {
     "thirdperson_righthand": {
-      "rotation": [75, 45, 0],
-      "translation": [0, 2.5, 1.25],
-      "scale": [0.375, 0.375, 0.375]
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        2.5,
+        1.25
+      ],
+      "scale": [
+        0.375,
+        0.375,
+        0.375
+      ]
     },
     "thirdperson_lefthand": {
-      "rotation": [75, 45, 0],
-      "translation": [0, 2.5, 1.25],
-      "scale": [0.375, 0.375, 0.375]
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        2.5,
+        1.25
+      ],
+      "scale": [
+        0.375,
+        0.375,
+        0.375
+      ]
     },
     "firstperson_righthand": {
-      "rotation": [0, 45, 0],
-      "scale": [0.4, 0.4, 0.4]
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "scale": [
+        0.4,
+        0.4,
+        0.4
+      ]
     },
     "firstperson_lefthand": {
-      "rotation": [0, 225, 0],
-      "scale": [0.4, 0.4, 0.4]
+      "rotation": [
+        0,
+        225,
+        0
+      ],
+      "scale": [
+        0.4,
+        0.4,
+        0.4
+      ]
     },
     "ground": {
-      "translation": [0, 3, 0],
-      "scale": [0.25, 0.25, 0.25]
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "scale": [
+        0.25,
+        0.25,
+        0.25
+      ]
     },
     "gui": {
-      "rotation": [30, 225, 0],
-      "translation": [0, -2.5, 0],
-      "scale": [0.43, 0.43, 0.43]
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        -2.5,
+        0
+      ],
+      "scale": [
+        0.43,
+        0.43,
+        0.43
+      ]
     },
     "head": {
-      "translation": [0, 14, 0]
+      "translation": [
+        0,
+        14,
+        0
+      ]
     },
     "fixed": {
-      "translation": [0, -3.75, 0],
-      "scale": [0.5, 0.5, 0.5]
+      "translation": [
+        0,
+        -3.75,
+        0
+      ],
+      "scale": [
+        0.5,
+        0.5,
+        0.5
+      ]
     }
   },
   "elements": [
     {
       "name": "placeholder_cube",
-      "from": [0, 0, 0],
-      "to": [16, 32, 16],
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        32,
+        16
+      ],
       "faces": {
         "north": {
-          "uv": [0, 0, 16, 16],
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
           "texture": "#all"
         },
         "east": {
-          "uv": [0, 0, 16, 16],
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
           "texture": "#all"
         },
         "south": {
-          "uv": [0, 0, 16, 16],
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
           "texture": "#all"
         },
         "west": {
-          "uv": [0, 0, 16, 16],
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
           "texture": "#all"
         },
         "up": {
-          "uv": [0, 0, 16, 16],
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
           "texture": "#all"
         },
         "down": {
-          "uv": [0, 0, 16, 16],
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
           "texture": "#all"
         }
       }
     },
     {
       "name": "chemical_input_left",
-      "from": [-0.02, 4, 4],
-      "to": [0, 12, 12],
+      "from": [
+        -0.02,
+        4,
+        4
+      ],
+      "to": [
+        0,
+        12,
+        12
+      ],
       "faces": {
         "west": {
-          "uv": [0, 0, 16, 16],
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
           "texture": "#chemical",
           "neoforge_data": {
             "block_light": 15,
@@ -92,11 +215,24 @@
     },
     {
       "name": "chemical_output_right",
-      "from": [16, 4, 4],
-      "to": [16.02, 12, 12],
+      "from": [
+        16,
+        4,
+        4
+      ],
+      "to": [
+        16.02,
+        12,
+        12
+      ],
       "faces": {
         "east": {
-          "uv": [0, 0, 16, 16],
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
           "texture": "#chemical",
           "neoforge_data": {
             "block_light": 15,
@@ -107,11 +243,24 @@
     },
     {
       "name": "energy_output_front",
-      "from": [4, 4, -0.02],
-      "to": [12, 12, 0],
+      "from": [
+        4,
+        4,
+        -0.02
+      ],
+      "to": [
+        12,
+        12,
+        0
+      ],
       "faces": {
         "north": {
-          "uv": [0, 0, 16, 16],
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
           "texture": "#energy",
           "neoforge_data": {
             "block_light": 15,
@@ -122,11 +271,24 @@
     },
     {
       "name": "energy_output_back",
-      "from": [4, 4, 16],
-      "to": [12, 12, 16.02],
+      "from": [
+        4,
+        4,
+        16
+      ],
+      "to": [
+        12,
+        12,
+        16.02
+      ],
       "faces": {
         "south": {
-          "uv": [0, 0, 16, 16],
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
           "texture": "#energy",
           "neoforge_data": {
             "block_light": 15,

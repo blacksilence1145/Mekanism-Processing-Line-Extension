@@ -2,7 +2,7 @@
   "loader": "neoforge:composite",
   "parent": "block/block",
   "textures": {
-    "particle": "mekanism_processing_line_extension:block/machine_top_simple"
+    "particle": "mekanism:block/factory/factory_front_back"
   },
   "item_render_order": [
     "base",
@@ -10,7 +10,7 @@
   ],
   "children": {
     "base": {
-      "parent": "mekanism_processing_line_extension:block/casuality_factory_base"
+      "parent": "mekanism:block/factory/enriching/base"
     },
     "front_led": {
       "parent": "mekanism_processing_line_extension:block/casuality_factory_led"
