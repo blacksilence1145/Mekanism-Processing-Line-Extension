@@ -66,7 +66,7 @@ public class TileEntityPlasmaIonizer extends TileEntityConfigurableMachine imple
         // 只允许弹出输出罐（等离子体）：INPUT_OUTPUT 面上输入罐（反物质）也在槽位列表里，
         // 不做这层过滤就会被一起弹出去（Mek 同位素离心机同款写法）
         this.ejectorComponent.setOutputData(configComponent, TransmissionType.ITEM, TransmissionType.CHEMICAL)
-                .setCanTankEject(tank -> tank != inputTank);
+                .setCanChemicalTankEject((dataType, tank) -> tank != inputTank);
         applyDefaultItemSides(configComponent.setupItemIOConfig(java.util.List.of(itemInputSlot), java.util.List.of(), energySlot, true));
         // setupIOConfig(type, input, output, side, outputTankCanInput, inputTankCanOutput)
         //   false/false：输入罐只能注入、输出罐只能抽出（管道不能往等离子罐里灌，也抽不走反物质）

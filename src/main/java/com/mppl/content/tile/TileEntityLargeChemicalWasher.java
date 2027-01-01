@@ -122,7 +122,7 @@ public class TileEntityLargeChemicalWasher extends TileEntityRecipeMachine<Fluid
 
         this.ejectorComponent = new TileComponentEjector(this);
         this.ejectorComponent.setOutputData(configComponent, TransmissionType.CHEMICAL)
-                .setCanTankEject(tank -> tank == outputTank);
+                .setCanChemicalTankEject((dataType, tank) -> tank == outputTank);
 
         this.slurryInputHandler = InputHelper.getInputHandler(inputTank,
                 CachedRecipe.OperationTracker.RecipeError.NOT_ENOUGH_INPUT);

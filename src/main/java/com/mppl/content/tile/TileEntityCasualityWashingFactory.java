@@ -90,7 +90,7 @@ public class TileEntityCasualityWashingFactory extends TileEntityConfigurableMac
 
         this.ejectorComponent = new TileComponentEjector(this, () -> Long.MAX_VALUE, () -> Integer.MAX_VALUE);
         this.ejectorComponent.setOutputData(configComponent, TransmissionType.ITEM, TransmissionType.CHEMICAL)
-                .setCanTankEject(tank -> tank != inputTank);
+                .setCanChemicalTankEject((dataType, tank) -> tank != inputTank);
         configComponent.setupIOConfig(TransmissionType.CHEMICAL, inputTank, outputTank,
                 mekanism.api.RelativeSide.RIGHT);
         defaultSides(configComponent.setupInputConfig(TransmissionType.FLUID, fluidTank), DataType.INPUT);

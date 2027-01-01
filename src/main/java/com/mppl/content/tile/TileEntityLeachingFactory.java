@@ -154,10 +154,10 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
         this.ejectorComponent = new TileComponentEjector(this);
         if (series == FactorySeries.TOKAMAK) {
             this.ejectorComponent.setOutputData(configComponent, TransmissionType.ITEM, TransmissionType.CHEMICAL)
-                    .setCanTankEject(tank -> tank != inputTank);
+                    .setCanChemicalTankEject((dataType, tank) -> tank != inputTank);
         } else if (series == FactorySeries.ADSORPTION) {
             this.ejectorComponent.setOutputData(configComponent, TransmissionType.CHEMICAL)
-                    .setCanTankEject(tank -> tank != inputTank)
+                    .setCanChemicalTankEject((dataType, tank) -> tank != inputTank)
                     .setCanEject(type -> type == TransmissionType.CHEMICAL);
         } else {
             this.ejectorComponent.setOutputData(configComponent, TransmissionType.ITEM);

@@ -168,7 +168,7 @@ public class TileEntityChemicalAsyncProcessor extends TileEntityConfigurableMach
 
         this.ejectorComponent = new TileComponentEjector(this);
         this.ejectorComponent.setOutputData(configComponent, TransmissionType.CHEMICAL)
-                .setCanTankEject(tank -> tank == outputTank);
+                .setCanChemicalTankEject((dataType, tank) -> tank == outputTank);
 
         // 机器没有物品输入/输出；ITEM 配置只为能量槽和额外化学品储罐槽保留。
         var itemConfig = configComponent.setupItemIOConfig(List.of(), List.of(), energySlot, true);
