@@ -227,140 +227,199 @@ public final class MPPLConfig {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
         builder.comment("Common: compression size and ore blacklists.").push("common");
         COMPRESSION_AMOUNT = builder.comment("Intermediates compressed into one item and restored on decompression.")
+                .translation(MPPLMod.MODID + ".configuration.common.compressionAmount")
                 .defineInRange("compressionAmount", 10_000L, 1L, Integer.MAX_VALUE);
         ORE_BLACKLIST = builder.comment("Ore ids disabled from recipes; empty by default. Restart required.")
+                .translation(MPPLMod.MODID + ".configuration.common.oreBlacklist")
                 .defineList("oreBlacklist", List.of(), o -> o instanceof String);
         MOD_ORE_BLACKLIST = builder.comment("Ores are disabled when all their source mods are listed; default adastraplanets. Restart required.")
+                .translation(MPPLMod.MODID + ".configuration.common.modOreBlacklist")
                 .defineList("modOreBlacklist", DEFAULT_MOD_ORE_BLACKLIST, o -> o instanceof String);
         builder.pop();
 
         builder.comment("General: recipe ticks, output priority and integrated output rows.").push("general");
         RECIPE_OUTPUT_PRIORITY = builder.comment("Namespace priority for tagged recipe outputs; earlier entries win.")
+                .translation(MPPLMod.MODID + ".configuration.general.recipeOutputPriority")
                 .defineList("recipeOutputPriority", List.of("minecraft", "kubejs", "alltheores", "neoecoae", "modern_industrialization"), s -> s instanceof String);
         BASE_TICKS = builder.comment("Base ticks per operation; speed upgrades reduce it.")
+                .translation(MPPLMod.MODID + ".configuration.general.baseTicks")
                 .defineInRange("baseTicks", 200L, 1L, Long.MAX_VALUE);
         CHEMICAL_ASYNC_TICKS_PER_OPERATION = builder.comment("Base ticks per equivalent chemical infusing operation.")
+                .translation(MPPLMod.MODID + ".configuration.general.chemicalAsyncTicksPerOperation")
                 .defineInRange("chemicalAsyncTicksPerOperation", 1, 1, Integer.MAX_VALUE);
         INTEGRATED_ORE_OUTPUT_ROWS = builder.comment("Integrated machine output rows (9×n); re-enter the world after changing.")
+                .translation(MPPLMod.MODID + ".configuration.general.integratedOreOutputRows")
                 .defineInRange("integratedOreOutputRows", 6, 6, 1024);
         builder.pop();
 
         builder.comment("Machine energy storage (J) and tank capacities (mB).").push("machineStorage");
         GRINDER_STORAGE = builder.comment("Grinder energy storage (J).")
+                .translation(MPPLMod.MODID + ".configuration.machineStorage.grinderStorage")
                 .defineInRange("grinderStorage", 40_000L, 0L, Long.MAX_VALUE);
         MACHINE_STORAGE = builder.comment("Base storage for the leaching chamber and factories (J); factories scale by processes.")
+                .translation(MPPLMod.MODID + ".configuration.machineStorage.machineStorage")
                 .defineInRange("machineStorage", 320_000L, 0L, Long.MAX_VALUE);
         SINGLE_CHAMBER_TANK_CAPACITY = builder.comment("Single leaching chamber tank capacity (mB).")
+                .translation(MPPLMod.MODID + ".configuration.machineStorage.singleChamberTankCapacity")
                 .defineInRange("singleChamberTankCapacity", 10_000L, 1L, Long.MAX_VALUE);
         TOKAMAK_TANK_CAPACITY = builder.comment("Miniature tokamak tank capacity (mB).")
+                .translation(MPPLMod.MODID + ".configuration.machineStorage.tokamakTankCapacity")
                 .defineInRange("tokamakTankCapacity", 10_000L, 1L, Long.MAX_VALUE);
         STELLARATOR_TANK_CAPACITY = builder.comment("Miniature stellarator tank capacity (mB).")
+                .translation(MPPLMod.MODID + ".configuration.machineStorage.stellaratorTankCapacity")
                 .defineInRange("stellaratorTankCapacity", 10_000L, 1L, Long.MAX_VALUE);
         REACTOR_STORAGE = builder.comment("Miniature tokamak / stellarator energy storage (J).")
+                .translation(MPPLMod.MODID + ".configuration.machineStorage.reactorStorage")
                 .defineInRange("reactorStorage", 1_280_000L, 0L, Long.MAX_VALUE);
         REPROCESSING_STORAGE = builder.comment("Reprocessing factory base energy storage (J); factories scale by processes.")
+                .translation(MPPLMod.MODID + ".configuration.machineStorage.reprocessingStorage")
                 .defineInRange("reprocessingStorage", 40_000L, 0L, Long.MAX_VALUE);
         REPROCESSING_TANK_CAPACITY = builder.comment("Reprocessing factory base tank capacity (mB); factories scale by processes.")
+                .translation(MPPLMod.MODID + ".configuration.machineStorage.reprocessingTankCapacity")
                 .defineInRange("reprocessingTankCapacity", 10_000L, 1L, Long.MAX_VALUE);
         ADSORPTION_FACTORY_STORAGE = builder.comment("Adsorption factory base energy storage (J); factories scale by processes.")
+                .translation(MPPLMod.MODID + ".configuration.machineStorage.adsorptionFactoryStorage")
                 .defineInRange("adsorptionFactoryStorage", 40_000L, 0L, Long.MAX_VALUE);
         ADSORPTION_FACTORY_TANK_CAPACITY = builder.comment("Adsorption factory base tank capacity (mB); factories scale by processes.")
+                .translation(MPPLMod.MODID + ".configuration.machineStorage.adsorptionFactoryTankCapacity")
                 .defineInRange("adsorptionFactoryTankCapacity", 10_000L, 1L, Long.MAX_VALUE);
         CHEMICAL_ASYNC_STORAGE = builder.comment("Chemical async array energy storage (J).")
+                .translation(MPPLMod.MODID + ".configuration.machineStorage.chemicalAsyncStorage")
                 .defineInRange("chemicalAsyncStorage", 1_280_000L, 0L, Long.MAX_VALUE);
         CHEMICAL_ASYNC_TANK_CAPACITY = builder.comment("Chemical async array tank capacity (mB).")
+                .translation(MPPLMod.MODID + ".configuration.machineStorage.chemicalAsyncTankCapacity")
                 .defineInRange("chemicalAsyncTankCapacity", 10_000L, 1L, Long.MAX_VALUE);
         LARGE_CHEMICAL_ASYNC_STORAGE = builder.comment("Large chemical async array energy storage (J).")
+                .translation(MPPLMod.MODID + ".configuration.machineStorage.largeChemicalAsyncStorage")
                 .defineInRange("largeChemicalAsyncStorage", 4_096_000L, 0L, Long.MAX_VALUE);
         LARGE_CHEMICAL_ASYNC_INPUT_TANK_CAPACITY = builder.comment("Large chemical async input tank capacity (mB).")
+                .translation(MPPLMod.MODID + ".configuration.machineStorage.largeChemicalAsyncInputTankCapacity")
                 .defineInRange("largeChemicalAsyncInputTankCapacity", 5_000_000L, 1L, Long.MAX_VALUE);
         LARGE_CHEMICAL_ASYNC_OUTPUT_TANK_CAPACITY = builder.comment("Large chemical async output tank capacity (mB).")
+                .translation(MPPLMod.MODID + ".configuration.machineStorage.largeChemicalAsyncOutputTankCapacity")
                 .defineInRange("largeChemicalAsyncOutputTankCapacity", 10_000_000L, 1L, Long.MAX_VALUE);
         LARGE_CHEMICAL_WASHER_STORAGE = builder.comment("Large chemical washer energy storage (J).")
+                .translation(MPPLMod.MODID + ".configuration.machineStorage.largeChemicalWasherStorage")
                 .defineInRange("largeChemicalWasherStorage", 4_096_000L, 0L, Long.MAX_VALUE);
         LARGE_CHEMICAL_WASHER_FLUID_TANK_CAPACITY = builder.comment("Large chemical washer fluid tank capacity (mB).")
+                .translation(MPPLMod.MODID + ".configuration.machineStorage.largeChemicalWasherFluidTankCapacity")
                 .defineInRange("largeChemicalWasherFluidTankCapacity", 10_000_000L, 1L, Integer.MAX_VALUE);
         LARGE_CHEMICAL_WASHER_CHEMICAL_INPUT_TANK_CAPACITY = builder.comment("Large chemical washer chemical input tank capacity (mB).")
+                .translation(MPPLMod.MODID + ".configuration.machineStorage.largeChemicalWasherChemicalInputTankCapacity")
                 .defineInRange("largeChemicalWasherChemicalInputTankCapacity", 10_000_000L, 1L, Long.MAX_VALUE);
         LARGE_CHEMICAL_WASHER_OUTPUT_TANK_CAPACITY = builder.comment("Large chemical washer output tank capacity (mB).")
+                .translation(MPPLMod.MODID + ".configuration.machineStorage.largeChemicalWasherOutputTankCapacity")
                 .defineInRange("largeChemicalWasherOutputTankCapacity", 10_000_000L, 1L, Long.MAX_VALUE);
         INTEGRATED_ORE_TANK_BASE_CAPACITY = builder.comment("Integrated system base tank capacity (mB).")
+                .translation(MPPLMod.MODID + ".configuration.machineStorage.integratedOreTankBaseCapacity")
                 .defineInRange("integratedOreTankBaseCapacity", 10_000L, 1L, Long.MAX_VALUE);
         INTEGRATED_ORE_STORAGE = builder.comment("Integrated system energy storage (J).")
+                .translation(MPPLMod.MODID + ".configuration.machineStorage.integratedOreProcessingStorage")
                 .defineInRange("integratedOreProcessingStorage", 10_240_000_000L, 0L, Long.MAX_VALUE);
         builder.pop();
 
         builder.comment("Machine energy usage (J/t).").push("machineUsage");
         FACTORY_USAGE = builder.comment("Leaching factory energy usage (J/t).")
+                .translation(MPPLMod.MODID + ".configuration.machineUsage.factoryUsage")
                 .defineInRange("factoryUsage", 800L, 0L, Long.MAX_VALUE);
         SINGLE_CHAMBER_USAGE = builder.comment("Single leaching chamber energy usage (J/t).")
+                .translation(MPPLMod.MODID + ".configuration.machineUsage.singleChamberUsage")
                 .defineInRange("singleChamberUsage", 200L, 0L, Long.MAX_VALUE);
         GRINDER_USAGE = builder.comment("Grinder energy usage (J/t).")
+                .translation(MPPLMod.MODID + ".configuration.machineUsage.grinderUsage")
                 .defineInRange("grinderUsage", 50L, 0L, Long.MAX_VALUE);
         REACTOR_USAGE = builder.comment("Miniature tokamak / stellarator energy usage (J/t).")
+                .translation(MPPLMod.MODID + ".configuration.machineUsage.reactorUsage")
                 .defineInRange("reactorUsage", 800L, 0L, Long.MAX_VALUE);
         REPROCESSING_USAGE = builder.comment("Reprocessing factory energy usage (J/t).")
+                .translation(MPPLMod.MODID + ".configuration.machineUsage.reprocessingUsage")
                 .defineInRange("reprocessingUsage", 500L, 0L, Long.MAX_VALUE);
         ADSORPTION_FACTORY_USAGE = builder.comment("Adsorption factory energy usage (J/t).")
+                .translation(MPPLMod.MODID + ".configuration.machineUsage.adsorptionFactoryUsage")
                 .defineInRange("adsorptionFactoryUsage", 500L, 0L, Long.MAX_VALUE);
         CHEMICAL_ASYNC_USAGE = builder.comment("Chemical async array energy usage (J/t per active process).")
+                .translation(MPPLMod.MODID + ".configuration.machineUsage.chemicalAsyncUsage")
                 .defineInRange("chemicalAsyncUsage", 800L, 0L, Long.MAX_VALUE);
         LARGE_CHEMICAL_ASYNC_USAGE = builder.comment("Large chemical async array energy usage (J/t).")
+                .translation(MPPLMod.MODID + ".configuration.machineUsage.largeChemicalAsyncUsage")
                 .defineInRange("largeChemicalAsyncUsage", 100L, 0L, Long.MAX_VALUE);
         LARGE_CHEMICAL_WASHER_USAGE = builder.comment("Large chemical washer energy usage (J/t).")
+                .translation(MPPLMod.MODID + ".configuration.machineUsage.largeChemicalWasherUsage")
                 .defineInRange("largeChemicalWasherUsage", 100L, 0L, Long.MAX_VALUE);
         INTEGRATED_ORE_USAGE = builder.comment("Integrated system base energy usage (J/t).")
+                .translation(MPPLMod.MODID + ".configuration.machineUsage.integratedOreProcessingUsage")
                 .defineInRange("integratedOreProcessingUsage", 15_000L, 0L, Long.MAX_VALUE);
         builder.pop();
 
         builder.comment("Chemical async array planning, workers and budgets.").push("asyncConfiguration");
         LARGE_CHEMICAL_ASYNC_SPEED_MULTIPLIER = builder.comment("Large async speed base: speed = this × max(1, speed upgrades) × 2^speed upgrades.")
+                .translation(MPPLMod.MODID + ".configuration.asyncConfiguration.largeChemicalAsyncSpeedMultiplier")
                 .defineInRange("largeChemicalAsyncSpeedMultiplier", 4.0D, 0.1D, 64.0D);
         CHEMICAL_ASYNC_MAX_DEPTH = builder.comment("Maximum recipe depth; deeper plans are skipped.")
+                .translation(MPPLMod.MODID + ".configuration.asyncConfiguration.chemicalAsyncMaxDepth")
                 .defineInRange("chemicalAsyncMaxDepth", 16, 1, 256);
         CHEMICAL_ASYNC_MAX_OPS_PER_BATCH = builder.comment("Maximum operations per batch; also caps batch output in mB.")
+                .translation(MPPLMod.MODID + ".configuration.asyncConfiguration.chemicalAsyncMaxOpsPerBatch")
                 .defineInRange("chemicalAsyncMaxOpsPerBatch", 100_000L, 1L, Long.MAX_VALUE);
         CHEMICAL_ASYNC_MAX_INPUT_CHEMICALS = builder.comment("Maximum leaf input chemicals; the array has 10 input tanks.")
+                .translation(MPPLMod.MODID + ".configuration.asyncConfiguration.chemicalAsyncMaxInputChemicals")
                 .defineInRange("chemicalAsyncMaxInputChemicals", 10, 1, 64);
         CHEMICAL_ASYNC_VARIANT_LIMIT = builder.comment("Maximum plan variants per target.")
+                .translation(MPPLMod.MODID + ".configuration.asyncConfiguration.chemicalAsyncVariantLimit")
                 .defineInRange("chemicalAsyncVariantLimit", 16, 1, 256);
         CHEMICAL_ASYNC_MAX_NODES_PER_PLAN = builder.comment("Maximum nodes in one plan.")
+                .translation(MPPLMod.MODID + ".configuration.asyncConfiguration.chemicalAsyncMaxNodesPerPlan")
                 .defineInRange("chemicalAsyncMaxNodesPerPlan", 128, 1, 1024);
         CHEMICAL_ASYNC_WORKER_CAPACITY = builder.comment("Workers available per async array; reload/restart after changing.")
+                .translation(MPPLMod.MODID + ".configuration.asyncConfiguration.chemicalAsyncWorkerCapacity")
                 .defineInRange("chemicalAsyncWorkerCapacity", 64, 1, 1024);
         CHEMICAL_ASYNC_MAX_OPERATIONS_PER_TICK = builder.comment("Operation budget per tick for one async array.")
-                .defineInRange("chemicalAsyncMaxOperationsPerTick", 1_024, 1, 1_048_576);
+                .translation(MPPLMod.MODID + ".configuration.asyncConfiguration.chemicalAsyncMaxOperationsPerTick")
+                .defineInRange("chemicalAsyncMaxOperationsPerTick", 1_048_576, 1, 1_048_576);
         CHEMICAL_ASYNC_SERVER_MAX_OPERATIONS_PER_TICK = builder.comment("Server-wide operation budget per tick for all async arrays.")
-                .defineInRange("chemicalAsyncServerMaxOperationsPerTick", 4_096, 1, 16_777_216);
+                .translation(MPPLMod.MODID + ".configuration.asyncConfiguration.chemicalAsyncServerMaxOperationsPerTick")
+                .defineInRange("chemicalAsyncServerMaxOperationsPerTick", 16_777_216, 1, 16_777_216);
         builder.pop();
 
         builder.comment("General ore line; 0 disables only ore/raw/raw-block inputs. plasmaIonizingMultiplier and crackingRatio are linked at 0. Restart after changes.").push(GENERAL_ORE_LINE);
         PLASMA_IONIZING_MULTIPLIER = builder.comment("Plasma entry multiplier; final output = this × all R factors.")
+                .translation(MPPLMod.MODID + ".configuration.generalOreLine.plasmaIonizingMultiplier")
                 .defineInRange("plasmaIonizingMultiplier", 325L, 0L, Long.MAX_VALUE);
         CRACKING_RATIO = builder.comment("Fragments per pellet; either this or plasmaIonizingMultiplier at 0 zeroes both.")
+                .translation(MPPLMod.MODID + ".configuration.generalOreLine.crackingRatio")
                 .defineInRange("crackingRatio", 10L, 0L, Long.MAX_VALUE);
         LEACHING_MULTIPLIER = builder.comment("Dirty crystals per ore.")
+                .translation(MPPLMod.MODID + ".configuration.generalOreLine.leachingMultiplier")
                 .defineInRange("leachingMultiplier", 25L, 0L, Long.MAX_VALUE);
         DISSOLVING_MULTIPLIER = builder.comment("Dirty slurry units per ore (200 mB each).")
+                .translation(MPPLMod.MODID + ".configuration.generalOreLine.dissolvingMultiplier")
                 .defineInRange("dissolvingMultiplier", 5L, 0L, Long.MAX_VALUE);
         INJECTING_MULTIPLIER = builder.comment("Shards per ore.")
+                .translation(MPPLMod.MODID + ".configuration.generalOreLine.injectingMultiplier")
                 .defineInRange("injectingMultiplier", 4L, 0L, Long.MAX_VALUE);
         PURIFYING_MULTIPLIER = builder.comment("Clumps per ore.")
+                .translation(MPPLMod.MODID + ".configuration.generalOreLine.purifyingMultiplier")
                 .defineInRange("purifyingMultiplier", 3L, 0L, Long.MAX_VALUE);
         ENRICHING_MULTIPLIER = builder.comment("Dust per ore.")
+                .translation(MPPLMod.MODID + ".configuration.generalOreLine.enrichingMultiplier")
                 .defineInRange("enrichingMultiplier", 2L, 0L, Long.MAX_VALUE);
         builder.pop();
 
         builder.comment("Extra ore line; either ratio at 0 disables the whole line including dense dust -> dust. Restart after changes.").push(EXTRA_ORE_LINE);
         REPROCESSING_RATIO = builder.comment("Halogen-containing dust per dirty dust (1000 mB gaseous seawater catalyst).")
+                .translation(MPPLMod.MODID + ".configuration.extraOreLine.reprocessingRatio")
                 .defineInRange("reprocessingRatio", 10L, 0L, Long.MAX_VALUE);
         GRINDING_RATIO = builder.comment("Dense dust per halogen-containing dust + sandleaf dust.")
+                .translation(MPPLMod.MODID + ".configuration.extraOreLine.grindingRatio")
                 .defineInRange("grindingRatio", 2L, 0L, Long.MAX_VALUE);
         ADSORPTION_MULTIPLIER = builder.comment("Dirty slurry units per seawater adsorption (200 mB each).")
+                .translation(MPPLMod.MODID + ".configuration.extraOreLine.adsorptionMultiplier")
                 .defineInRange("adsorptionMultiplier", 4L, 0L, Long.MAX_VALUE);
         OLEUM_DISSOLVING_MULTIPLIER = builder.comment("Dirty slurry units per ore/raw ore/raw block dissolved with oleum (200 mB each).")
+                .translation(MPPLMod.MODID + ".configuration.extraOreLine.oleumDissolvingMultiplier")
                 .defineInRange("oleumDissolvingMultiplier", 10L, 0L, Long.MAX_VALUE);
         OLEUM_DISSOLVING_RATIO = builder.comment("Dirty slurry units per dirty crystal dissolved with oleum (200 mB each).")
+                .translation(MPPLMod.MODID + ".configuration.extraOreLine.oleumDissolvingRatio")
                 .defineInRange("oleumDissolvingRatio", 2L, 0L, Long.MAX_VALUE);
         builder.pop();
         SPEC = builder.build();
