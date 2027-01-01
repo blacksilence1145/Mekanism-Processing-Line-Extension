@@ -1,5 +1,6 @@
 package com.mppl.content.tile;
 
+import com.mppl.MPPLConfig;
 import com.mppl.content.OreKind;
 import com.mppl.content.compression.CompressedData;
 import com.mppl.content.compression.CompressionCatalog;
@@ -10,6 +11,8 @@ import mekanism.api.Action;
 import mekanism.api.AutomationType;
 import mekanism.api.IContentsListener;
 import mekanism.api.Upgrade;
+import mekanism.api.recipes.ItemStackToItemStackRecipe;
+import mekanism.api.recipes.MekanismRecipeTypes;
 import mekanism.common.capabilities.energy.MachineEnergyContainer;
 import mekanism.common.capabilities.holder.energy.EnergyContainerHelper;
 import mekanism.common.capabilities.holder.energy.IEnergyContainerHolder;
@@ -33,6 +36,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -41,10 +45,8 @@ import java.util.List;
 /**
  * First §3-3 casuality factory prototype: Enriching stage.
  *
- * <p>Only compressed intermediates are accepted. The prototype maps compressed dirty
- * dust and compressed dense dust to compressed dust with the same count and ore
- * metadata, mirroring the 1:1 intermediate recipes of the Enrichment Chamber. The
- * ore/raw-ore enrichment multiplier R is not part of this compressed prototype.</p>
+ * <p>Accepts compressed raw ore inputs for the M entry, and compressed dirty/dense dust
+ * for the two R ratios.</p>
  */
 public class TileEntityCasualityEnrichingFactory extends TileEntityConfigurableMachine {
 
@@ -106,7 +108,7 @@ public class TileEntityCasualityEnrichingFactory extends TileEntityConfigurableM
 
     private ItemStack outputFor(ItemStack input) {
         CompressionType type = CompressionCatalog.compressedType(input);
-        if (type != CompressionType.DIRTY_DUST && type != CompressionType.DENSE_DUST) {
+        if (type == null) {
             return ItemStack.EMPTY;
         }
         CompressedData data = input.get(MPPLRegistration.COMPRESSED_DATA.get());
@@ -114,14 +116,57 @@ public class TileEntityCasualityEnrichingFactory extends TileEntityConfigurableM
             return ItemStack.EMPTY;
         }
         OreKind ore = OreKind.byId(data.ore());
-        if (ore == null) {
+        if (ore == null || CompressionCatalog.decompress(input).isEmpty()) {
             return ItemStack.EMPTY;
         }
-        // The base component must still resolve to the same intermediate category/ore.
-        if (CompressionCatalog.decompress(input).isEmpty()) {
+        if (type == CompressionType.DIRTY_DUST || type == CompressionType.DENSE_DUST) {
+            long ratio = type == CompressionType.DIRTY_DUST
+                    ? MPPLConfig.dirtyDustEnrichingRatio() : MPPLConfig.denseDustEnrichingRatio();
+            if (ratio <= 0L) {
+                return ItemStack.EMPTY;
+            }
+            long count = (long) data.count() * ratio;
+            if (count <= 0L || count > Integer.MAX_VALUE) {
+                return ItemStack.EMPTY;
+            }
+            return CompressionCatalog.compressedStack(CompressionType.DUST, ore, (int) count);
+        }
+        if (!CompressionCatalog.isRawInput(type) || level == null) {
             return ItemStack.EMPTY;
         }
-        return CompressionCatalog.compressedStack(CompressionType.DUST, ore, data.count());
+        ItemStack base = CompressionCatalog.decompress(input);
+        ItemStackToItemStackRecipe recipe = findEnriching(base);
+        if (recipe == null) {
+            return ItemStack.EMPTY;
+        }
+        long neededItems = recipe.getInput().getNeededAmount(base);
+        if (neededItems <= 0L || data.count() < neededItems || data.count() % neededItems != 0L) {
+            return ItemStack.EMPTY;
+        }
+        long operations = data.count() / neededItems;
+        ItemStack recipeOutput = recipe.getOutput(base);
+        if (recipeOutput.isEmpty() || recipeOutput.getCount() <= 0) {
+            return ItemStack.EMPTY;
+        }
+        long count = operations * (long) recipeOutput.getCount();
+        if (count <= 0L || count > Integer.MAX_VALUE) {
+            return ItemStack.EMPTY;
+        }
+        CompressionCatalog.Target target = CompressionCatalog.target(recipeOutput);
+        if (target == null || target.type() != CompressionType.DUST || target.ore() != ore) {
+            return ItemStack.EMPTY;
+        }
+        return CompressionCatalog.compressedStack(CompressionType.DUST, ore, (int) count);
+    }
+
+    private ItemStackToItemStackRecipe findEnriching(ItemStack base) {
+        for (RecipeHolder<ItemStackToItemStackRecipe> holder :
+                level.getRecipeManager().getAllRecipesFor(MekanismRecipeTypes.TYPE_ENRICHING.get())) {
+            if (holder.value().test(base)) {
+                return holder.value();
+            }
+        }
+        return null;
     }
 
     private boolean canProcess() {

@@ -26,18 +26,14 @@ import java.util.Set;
  * attributes and machine tick logic read the values live, so most changes take effect
  * after reloading the config or re-entering the world.</p>
  *
- * <p>The two ore lines are kept in separate config sections so that the UI and the
- * on-disk TOML expose the two distinct groups:</p>
- * <ul>
- *   <li>{@code generalOreLine}: the ore/plasma/pellet/.../dirty-dust line;</li>
- *   <li>{@code extraOreLine}: the reprocessing/grinding extra line.</li>
- * </ul>
+ * <p>Ore-entry multipliers (M) and intermediate conversion ratios (R) are grouped
+ * into {@code oreMultiplier} and {@code intermediateRatio}.</p>
  */
 public final class MPPLConfig {
 
     public static final String CONFIG_FILE_NAME = "mekanism_processing_line_extension-common.toml";
-    private static final String GENERAL_ORE_LINE = "generalOreLine";
-    private static final String EXTRA_ORE_LINE = "extraOreLine";
+    private static final String ORE_MULTIPLIER = "oreMultiplier";
+    private static final String INTERMEDIATE_RATIO = "intermediateRatio";
 
     public static final ModConfigSpec SPEC;
 
@@ -113,33 +109,47 @@ public final class MPPLConfig {
     /** Server-wide operation budget shared by all chemical async arrays per tick. */
     public static final ModConfigSpec.IntValue CHEMICAL_ASYNC_SERVER_MAX_OPERATIONS_PER_TICK;
 
-    // ---- General ore line ----
-    /** Base plasma multiplier on the plasma entry; final ore output = this × all R factors in the line. */
+    // ---- Ore entry multipliers (M) ----
+    /** Base plasma mB per ore. */
     public static final ModConfigSpec.LongValue PLASMA_IONIZING_MULTIPLIER;
-    /** Fragments produced per pellet. */
-    public static final ModConfigSpec.LongValue CRACKING_RATIO;
-    /** Dirty crystals produced per ore (direct leaching). */
+    /** Base dirty crystals per ore (leaching entry). */
     public static final ModConfigSpec.LongValue LEACHING_MULTIPLIER;
-    /** Dirty slurry units produced per ore in the Mekanism dissolution chamber. */
+    /** Base dirty slurry units per ore (sulfuric acid entry). */
     public static final ModConfigSpec.LongValue DISSOLVING_MULTIPLIER;
-    /** Shards produced per ore in the Mekanism injection chamber. */
+    /** Base dirty slurry units per adsorption operation. */
+    public static final ModConfigSpec.LongValue ADSORPTION_MULTIPLIER;
+    /** Base shards per ore (injecting entry). */
     public static final ModConfigSpec.LongValue INJECTING_MULTIPLIER;
-    /** Clumps produced per ore in the Mekanism purification chamber. */
+    /** Base clumps per ore (purifying entry). */
     public static final ModConfigSpec.LongValue PURIFYING_MULTIPLIER;
-    /** Dust produced per ore in the Mekanism enrichment chamber. */
+    /** Base dust per ore (enriching entry). */
     public static final ModConfigSpec.LongValue ENRICHING_MULTIPLIER;
 
-    // ---- Extra ore line ----
-    /** Halogen-containing dust produced per dirty dust. */
+    // ---- Intermediate conversion ratios (R) ----
+    /** Pellets per plasma. */
+    public static final ModConfigSpec.LongValue PELLET_RATIO;
+    /** Fragments per pellet. */
+    public static final ModConfigSpec.LongValue CRACKING_RATIO;
+    /** Dirty crystals per fragment. */
+    public static final ModConfigSpec.LongValue LEACHING_RATIO;
+    /** Dirty slurry units per dirty crystal. */
+    public static final ModConfigSpec.LongValue DISSOLVING_RATIO;
+    /** Crystals per clean slurry unit. */
+    public static final ModConfigSpec.LongValue CRYSTALLIZING_RATIO;
+    /** Shards per crystal. */
+    public static final ModConfigSpec.LongValue INJECTING_RATIO;
+    /** Clumps per shard. */
+    public static final ModConfigSpec.LongValue PURIFYING_RATIO;
+    /** Dirty dust per clump. */
+    public static final ModConfigSpec.LongValue CRUSHING_RATIO;
+    /** Halogen dust per dirty dust. */
     public static final ModConfigSpec.LongValue REPROCESSING_RATIO;
-    /** Dense dust produced per halogen-containing dust + sandleaf dust. */
+    /** Dense dust per halogen dust + sandleaf. */
     public static final ModConfigSpec.LongValue GRINDING_RATIO;
-    /** Seawater adsorption multiplier: dirty slurry units per catalyst operation (200 mB each). */
-    public static final ModConfigSpec.LongValue ADSORPTION_MULTIPLIER;
-    /** Oleum entry multiplier: dirty slurry units per ore/raw ore/raw block. */
-    public static final ModConfigSpec.LongValue OLEUM_DISSOLVING_MULTIPLIER;
-    /** Oleum ratio: dirty slurry units per dirty crystal. */
-    public static final ModConfigSpec.LongValue OLEUM_DISSOLVING_RATIO;
+    /** Dust per dirty dust. */
+    public static final ModConfigSpec.LongValue DIRTY_DUST_ENRICHING_RATIO;
+    /** Dust per dense dust. */
+    public static final ModConfigSpec.LongValue DENSE_DUST_ENRICHING_RATIO;
 
     /** Ore ids disabled from this mod's processing lines. */
     public static final ModConfigSpec.ConfigValue<List<? extends String>> ORE_BLACKLIST;
@@ -157,19 +167,6 @@ public final class MPPLConfig {
     /** Early fallback values, read before the common config is loaded. */
     private static volatile long grindingRatioEarly = 2L;
     private static volatile long reprocessingRatioEarly = 10L;
-
-    /** Old key -> new key, used once to migrate configs created before the rename. */
-    private static final String[][] LEGACY_MULTIPLIER_KEYS = {
-            {"multipliers.tokamakMultiplier", "generalOreLine.plasmaIonizingMultiplier"},
-            {"multipliers.stellaratorRatio", "generalOreLine.crackingRatio"},
-            {"multipliers.leachingMultiplier", "generalOreLine.leachingMultiplier"},
-            {"multipliers.dissolutionMultiplier", "generalOreLine.dissolvingMultiplier"},
-            {"multipliers.injectionMultiplier", "generalOreLine.injectingMultiplier"},
-            {"multipliers.purificationMultiplier", "generalOreLine.purifyingMultiplier"},
-            {"multipliers.enrichmentMultiplier", "generalOreLine.enrichingMultiplier"},
-            {"multipliers.reprocessingMultiplier", "extraOreLine.reprocessingRatio"},
-            {"multipliers.grindingMultiplier", "extraOreLine.grindingRatio"}
-    };
 
     /** Old key -> new key, used once to migrate configs created before the section reclassification. */
     private static final String[][] LEGACY_RELOCATED_KEYS = {
@@ -381,46 +378,67 @@ public final class MPPLConfig {
                 .defineInRange("chemicalAsyncServerMaxOperationsPerTick", 16_777_216, 1, 16_777_216);
         builder.pop();
 
-        builder.comment("General ore line; 0 disables only ore/raw/raw-block inputs. plasmaIonizingMultiplier and crackingRatio are linked at 0. Restart after changes.").push(GENERAL_ORE_LINE);
-        PLASMA_IONIZING_MULTIPLIER = builder.comment("Plasma entry multiplier; final output = this × all R factors.")
-                .translation(MPPLMod.MODID + ".configuration.generalOreLine.plasmaIonizingMultiplier")
+        builder.comment("Ore entry multipliers (M).").push("oreMultiplier");
+        PLASMA_IONIZING_MULTIPLIER = builder.comment("Base plasma mB per ore.")
+                .translation(MPPLMod.MODID + ".configuration.oreMultiplier.plasmaIonizingMultiplier")
                 .defineInRange("plasmaIonizingMultiplier", 325L, 0L, Long.MAX_VALUE);
-        CRACKING_RATIO = builder.comment("Fragments per pellet; either this or plasmaIonizingMultiplier at 0 zeroes both.")
-                .translation(MPPLMod.MODID + ".configuration.generalOreLine.crackingRatio")
-                .defineInRange("crackingRatio", 10L, 0L, Long.MAX_VALUE);
-        LEACHING_MULTIPLIER = builder.comment("Dirty crystals per ore.")
-                .translation(MPPLMod.MODID + ".configuration.generalOreLine.leachingMultiplier")
+        LEACHING_MULTIPLIER = builder.comment("Base dirty crystals per ore.")
+                .translation(MPPLMod.MODID + ".configuration.oreMultiplier.leachingMultiplier")
                 .defineInRange("leachingMultiplier", 25L, 0L, Long.MAX_VALUE);
-        DISSOLVING_MULTIPLIER = builder.comment("Dirty slurry units per ore (200 mB each).")
-                .translation(MPPLMod.MODID + ".configuration.generalOreLine.dissolvingMultiplier")
+        DISSOLVING_MULTIPLIER = builder.comment("Base dirty slurry units per ore (sulfuric acid).")
+                .translation(MPPLMod.MODID + ".configuration.oreMultiplier.dissolvingMultiplier")
                 .defineInRange("dissolvingMultiplier", 5L, 0L, Long.MAX_VALUE);
-        INJECTING_MULTIPLIER = builder.comment("Shards per ore.")
-                .translation(MPPLMod.MODID + ".configuration.generalOreLine.injectingMultiplier")
+        ADSORPTION_MULTIPLIER = builder.comment("Base dirty slurry units per adsorption operation.")
+                .translation(MPPLMod.MODID + ".configuration.oreMultiplier.adsorptionMultiplier")
+                .defineInRange("adsorptionMultiplier", 4L, 0L, Long.MAX_VALUE);
+        INJECTING_MULTIPLIER = builder.comment("Base shards per ore.")
+                .translation(MPPLMod.MODID + ".configuration.oreMultiplier.injectingMultiplier")
                 .defineInRange("injectingMultiplier", 4L, 0L, Long.MAX_VALUE);
-        PURIFYING_MULTIPLIER = builder.comment("Clumps per ore.")
-                .translation(MPPLMod.MODID + ".configuration.generalOreLine.purifyingMultiplier")
+        PURIFYING_MULTIPLIER = builder.comment("Base clumps per ore.")
+                .translation(MPPLMod.MODID + ".configuration.oreMultiplier.purifyingMultiplier")
                 .defineInRange("purifyingMultiplier", 3L, 0L, Long.MAX_VALUE);
-        ENRICHING_MULTIPLIER = builder.comment("Dust per ore.")
-                .translation(MPPLMod.MODID + ".configuration.generalOreLine.enrichingMultiplier")
+        ENRICHING_MULTIPLIER = builder.comment("Base dust per ore.")
+                .translation(MPPLMod.MODID + ".configuration.oreMultiplier.enrichingMultiplier")
                 .defineInRange("enrichingMultiplier", 2L, 0L, Long.MAX_VALUE);
         builder.pop();
 
-        builder.comment("Extra ore line; either ratio at 0 disables the whole line including dense dust -> dust. Restart after changes.").push(EXTRA_ORE_LINE);
-        REPROCESSING_RATIO = builder.comment("Halogen-containing dust per dirty dust (1000 mB gaseous seawater catalyst).")
-                .translation(MPPLMod.MODID + ".configuration.extraOreLine.reprocessingRatio")
+        builder.comment("Intermediate conversion ratios (R).").push("intermediateRatio");
+        PELLET_RATIO = builder.comment("Pellets per plasma.")
+                .translation(MPPLMod.MODID + ".configuration.intermediateRatio.pelletRatio")
+                .defineInRange("pelletRatio", 1L, 0L, Long.MAX_VALUE);
+        CRACKING_RATIO = builder.comment("Fragments per pellet.")
+                .translation(MPPLMod.MODID + ".configuration.intermediateRatio.crackingRatio")
+                .defineInRange("crackingRatio", 10L, 0L, Long.MAX_VALUE);
+        LEACHING_RATIO = builder.comment("Dirty crystals per fragment.")
+                .translation(MPPLMod.MODID + ".configuration.intermediateRatio.leachingRatio")
+                .defineInRange("leachingRatio", 1L, 0L, Long.MAX_VALUE);
+        DISSOLVING_RATIO = builder.comment("Dirty slurry units per dirty crystal.")
+                .translation(MPPLMod.MODID + ".configuration.intermediateRatio.dissolvingRatio")
+                .defineInRange("dissolvingRatio", 2L, 0L, Long.MAX_VALUE);
+        CRYSTALLIZING_RATIO = builder.comment("Crystals per clean slurry unit.")
+                .translation(MPPLMod.MODID + ".configuration.intermediateRatio.crystallizingRatio")
+                .defineInRange("crystallizingRatio", 1L, 0L, Long.MAX_VALUE);
+        INJECTING_RATIO = builder.comment("Shards per crystal.")
+                .translation(MPPLMod.MODID + ".configuration.intermediateRatio.injectingRatio")
+                .defineInRange("injectingRatio", 1L, 0L, Long.MAX_VALUE);
+        PURIFYING_RATIO = builder.comment("Clumps per shard.")
+                .translation(MPPLMod.MODID + ".configuration.intermediateRatio.purifyingRatio")
+                .defineInRange("purifyingRatio", 1L, 0L, Long.MAX_VALUE);
+        CRUSHING_RATIO = builder.comment("Dirty dust per clump.")
+                .translation(MPPLMod.MODID + ".configuration.intermediateRatio.crushingRatio")
+                .defineInRange("crushingRatio", 1L, 0L, Long.MAX_VALUE);
+        REPROCESSING_RATIO = builder.comment("Halogen dust per dirty dust.")
+                .translation(MPPLMod.MODID + ".configuration.intermediateRatio.reprocessingRatio")
                 .defineInRange("reprocessingRatio", 10L, 0L, Long.MAX_VALUE);
-        GRINDING_RATIO = builder.comment("Dense dust per halogen-containing dust + sandleaf dust.")
-                .translation(MPPLMod.MODID + ".configuration.extraOreLine.grindingRatio")
+        GRINDING_RATIO = builder.comment("Dense dust per halogen dust + sandleaf.")
+                .translation(MPPLMod.MODID + ".configuration.intermediateRatio.grindingRatio")
                 .defineInRange("grindingRatio", 2L, 0L, Long.MAX_VALUE);
-        ADSORPTION_MULTIPLIER = builder.comment("Dirty slurry units per seawater adsorption (200 mB each).")
-                .translation(MPPLMod.MODID + ".configuration.extraOreLine.adsorptionMultiplier")
-                .defineInRange("adsorptionMultiplier", 4L, 0L, Long.MAX_VALUE);
-        OLEUM_DISSOLVING_MULTIPLIER = builder.comment("Dirty slurry units per ore/raw ore/raw block dissolved with oleum (200 mB each).")
-                .translation(MPPLMod.MODID + ".configuration.extraOreLine.oleumDissolvingMultiplier")
-                .defineInRange("oleumDissolvingMultiplier", 10L, 0L, Long.MAX_VALUE);
-        OLEUM_DISSOLVING_RATIO = builder.comment("Dirty slurry units per dirty crystal dissolved with oleum (200 mB each).")
-                .translation(MPPLMod.MODID + ".configuration.extraOreLine.oleumDissolvingRatio")
-                .defineInRange("oleumDissolvingRatio", 2L, 0L, Long.MAX_VALUE);
+        DIRTY_DUST_ENRICHING_RATIO = builder.comment("Dust per dirty dust.")
+                .translation(MPPLMod.MODID + ".configuration.intermediateRatio.dirtyDustEnrichingRatio")
+                .defineInRange("dirtyDustEnrichingRatio", 1L, 0L, Long.MAX_VALUE);
+        DENSE_DUST_ENRICHING_RATIO = builder.comment("Dust per dense dust.")
+                .translation(MPPLMod.MODID + ".configuration.intermediateRatio.denseDustEnrichingRatio")
+                .defineInRange("denseDustEnrichingRatio", 1L, 0L, Long.MAX_VALUE);
         builder.pop();
         SPEC = builder.build();
     }
@@ -461,9 +479,7 @@ public final class MPPLConfig {
     }
 
     /**
-     * Migrate legacy {@code [multipliers]}, {@code [machines]} and old general blacklist keys
-     * into the current section layout. Runs before the common config is registered.
-     * Runs before the common config is registered so old values are not lost.
+     * Migrate legacy machine keys and old general blacklist keys into their current sections.
      */
     private static void migrateLegacyConfigKeys() {
         Path file = FMLPaths.CONFIGDIR.get().resolve(CONFIG_FILE_NAME);
@@ -475,24 +491,6 @@ public final class MPPLConfig {
         CommentedConfig config;
         try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             config = new TomlParser().parse(reader);
-            for (String[] mapping : LEGACY_MULTIPLIER_KEYS) {
-                Object oldValue = config.get(mapping[0]);
-                if (oldValue == null) {
-                    continue;
-                }
-                if (config.get(mapping[1]) == null) {
-                    config.set(mapping[1], oldValue);
-                    moved++;
-                }
-                config.remove(mapping[0]);
-                changed = true;
-            }
-            Object remaining = config.get("multipliers");
-            if (remaining instanceof CommentedConfig section && section.isEmpty()) {
-                config.remove("multipliers");
-                config.removeComment("multipliers");
-                changed = true;
-            }
             for (String[] mapping : LEGACY_RELOCATED_KEYS) {
                 Object oldValue = config.get(mapping[0]);
                 if (oldValue == null) {
@@ -512,7 +510,7 @@ public final class MPPLConfig {
                 changed = true;
             }
         } catch (Throwable throwable) {
-            MPPLMod.LOGGER.warn("[mppl] Failed to migrate legacy multiplier config: {}", throwable.toString());
+            MPPLMod.LOGGER.warn("[mppl] Failed to migrate legacy config: {}", throwable.toString());
             return;
         }
         if (!changed) {
@@ -569,11 +567,11 @@ public final class MPPLConfig {
                     }
                     modBlacklist = List.copyOf(parsed);
                 }
-                Object grindingRaw = config.get(EXTRA_ORE_LINE + ".grindingRatio");
+                Object grindingRaw = config.get(INTERMEDIATE_RATIO + ".grindingRatio");
                 if (grindingRaw instanceof Number number) {
                     grindingRatioEarly = Math.max(0L, number.longValue());
                 }
-                Object reprocessingRaw = config.get(EXTRA_ORE_LINE + ".reprocessingRatio");
+                Object reprocessingRaw = config.get(INTERMEDIATE_RATIO + ".reprocessingRatio");
                 if (reprocessingRaw instanceof Number number) {
                     reprocessingRatioEarly = Math.max(0L, number.longValue());
                 }
@@ -681,17 +679,24 @@ public final class MPPLConfig {
         }
         return switch (scale) {
             case "plasma_ionizing", "plasmaIonizing", "tokamak" -> plasmaPerOre();
-            case "cracking", "stellarator" -> crackingRatio();
             case "leaching" -> leachingMultiplier();
             case "dissolving", "dissolution" -> dissolvingMultiplier();
             case "injecting", "injection" -> injectingMultiplier();
             case "purifying", "purification" -> purifyingMultiplier();
             case "enriching", "enrichment" -> enrichingMultiplier();
+            case "adsorption" -> adsorptionMultiplier();
+            case "pellet" -> pelletRatio();
+            case "cracking", "stellarator" -> crackingRatio();
+            case "leaching_ratio", "leachingRatio" -> leachingRatio();
+            case "dissolving_ratio", "dissolvingRatio" -> dissolvingRatio();
+            case "crystallizing" -> crystallizingRatio();
+            case "injecting_ratio", "injectingRatio" -> injectingRatio();
+            case "purifying_ratio", "purifyingRatio" -> purifyingRatio();
+            case "crushing" -> crushingRatio();
             case "reprocessing" -> reprocessingRatio();
             case "grinding" -> grindingRatio();
-            case "adsorption" -> adsorptionMultiplier();
-            case "oleum_dissolving", "oleumDissolving" -> oleumDissolvingMultiplier();
-            case "oleum_ratio", "oleumRatio" -> oleumDissolvingRatio();
+            case "dirty_dust_enriching", "dirtyDustEnriching" -> dirtyDustEnrichingRatio();
+            case "dense_dust_enriching", "denseDustEnriching" -> denseDustEnrichingRatio();
             case "none", "" -> 1L;
             default -> 1L;
         };
@@ -701,11 +706,30 @@ public final class MPPLConfig {
         return scaleMultiplier(scale) > 0L;
     }
 
-    /** Effective grinding ratio; if either extra-line ratio is 0, the whole line is disabled. */
+    private static long rawRatio(ModConfigSpec.LongValue value, long fallback) {
+        return Math.max(0L, get(value, fallback));
+    }
+
+    /** Effective extra-line ratios; any one at 0 disables the whole extra line. */
+    public static long reprocessingRatio() {
+        long value = rawRatio(REPROCESSING_RATIO, reprocessingRatioEarly);
+        return extraLineEnabled() ? value : 0L;
+    }
+
     public static long grindingRatio() {
-        long reprocessing = get(REPROCESSING_RATIO, reprocessingRatioEarly);
-        long grinding = get(GRINDING_RATIO, grindingRatioEarly);
-        return reprocessing <= 0L || grinding <= 0L ? 0L : Math.max(0L, grinding);
+        long value = rawRatio(GRINDING_RATIO, grindingRatioEarly);
+        return extraLineEnabled() ? value : 0L;
+    }
+
+    public static long denseDustEnrichingRatio() {
+        long value = rawRatio(DENSE_DUST_ENRICHING_RATIO, 1L);
+        return extraLineEnabled() ? value : 0L;
+    }
+
+    private static boolean extraLineEnabled() {
+        return rawRatio(REPROCESSING_RATIO, reprocessingRatioEarly) > 0L
+                && rawRatio(GRINDING_RATIO, grindingRatioEarly) > 0L
+                && rawRatio(DENSE_DUST_ENRICHING_RATIO, 1L) > 0L;
     }
 
     /** Early fallback for grinding ratio (before the common config loads). */
@@ -713,16 +737,41 @@ public final class MPPLConfig {
         return Math.max(0L, grindingRatioEarly);
     }
 
-    /** Effective reprocessing ratio; if either extra-line ratio is 0, the whole line is disabled. */
-    public static long reprocessingRatio() {
-        long reprocessing = get(REPROCESSING_RATIO, reprocessingRatioEarly);
-        long grinding = get(GRINDING_RATIO, grindingRatioEarly);
-        return reprocessing <= 0L || grinding <= 0L ? 0L : Math.max(0L, reprocessing);
-    }
-
     /** Early fallback for reprocessing ratio (before the common config loads). */
     public static long reprocessingRatioEarly() {
         return Math.max(0L, reprocessingRatioEarly);
+    }
+
+    public static long pelletRatio() {
+        return rawRatio(PELLET_RATIO, 1L);
+    }
+
+    public static long leachingRatio() {
+        return rawRatio(LEACHING_RATIO, 1L);
+    }
+
+    public static long dissolvingRatio() {
+        return rawRatio(DISSOLVING_RATIO, 2L);
+    }
+
+    public static long crystallizingRatio() {
+        return rawRatio(CRYSTALLIZING_RATIO, 1L);
+    }
+
+    public static long injectingRatio() {
+        return rawRatio(INJECTING_RATIO, 1L);
+    }
+
+    public static long purifyingRatio() {
+        return rawRatio(PURIFYING_RATIO, 1L);
+    }
+
+    public static long crushingRatio() {
+        return rawRatio(CRUSHING_RATIO, 1L);
+    }
+
+    public static long dirtyDustEnrichingRatio() {
+        return rawRatio(DIRTY_DUST_ENRICHING_RATIO, 1L);
     }
 
     /** Leaching multiplier (1 ore -> N dirty crystals); 0 disables ore-start recipes. */
@@ -751,20 +800,9 @@ public final class MPPLConfig {
         return Math.max(0L, get(ADSORPTION_MULTIPLIER, 4L));
     }
 
-    /** Oleum entry multiplier (M_o); independent from the other ratios. */
-    public static long oleumDissolvingMultiplier() {
-        return Math.max(0L, get(OLEUM_DISSOLVING_MULTIPLIER, 10L));
-    }
-
-    /** Oleum dirty-crystal ratio (R_o); independent from the other ratios. */
-    public static long oleumDissolvingRatio() {
-        return Math.max(0L, get(OLEUM_DISSOLVING_RATIO, 2L));
-    }
-
     /**
-     * Normalize the zero-value multiplier interlocks (plasma/cracking and reprocessing/grinding),
-     * writing corrected zero values into the loaded config. Returns true if anything changed.
-     * Non-zero values are never rounded or migrated.
+     * Normalize entry-route shutdowns and the extra-line lock. An R is forced to 0 when no
+     * active entry covers it; the extra line requires all three of its ratios to stay positive.
      */
     public static boolean normalizeLoadedConfig() {
         if (!SPEC.isLoaded()) {
@@ -783,21 +821,64 @@ public final class MPPLConfig {
         changed |= setIfChanged(PLASMA_IONIZING_MULTIPLIER, plasmaRaw, plasma);
         changed |= setIfChanged(CRACKING_RATIO, crackingRaw, cracking);
 
+        long leachingM = getRaw(LEACHING_MULTIPLIER, 25L);
+        long dissolving = getRaw(DISSOLVING_MULTIPLIER, 5L);
+        long adsorption = getRaw(ADSORPTION_MULTIPLIER, 4L);
+        long injecting = getRaw(INJECTING_MULTIPLIER, 4L);
+        long purifying = getRaw(PURIFYING_MULTIPLIER, 3L);
+        long enriching = getRaw(ENRICHING_MULTIPLIER, 2L);
+
+        boolean p = plasma > 0L;
+        boolean l = leachingM > 0L;
+        boolean d = dissolving > 0L;
+        boolean a = adsorption > 0L;
+        boolean i = injecting > 0L;
+        boolean u = purifying > 0L;
+        boolean e = enriching > 0L;
+
+        long pelletRaw = getRaw(PELLET_RATIO, 1L);
+        long leachingRaw = getRaw(LEACHING_RATIO, 1L);
+        long dissolvingRaw = getRaw(DISSOLVING_RATIO, 2L);
+        long crystallizingRaw = getRaw(CRYSTALLIZING_RATIO, 1L);
+        long injectingRaw = getRaw(INJECTING_RATIO, 1L);
+        long purifyingRaw = getRaw(PURIFYING_RATIO, 1L);
+        long crushingRaw = getRaw(CRUSHING_RATIO, 1L);
+        long dirtyEnrichingRaw = getRaw(DIRTY_DUST_ENRICHING_RATIO, 1L);
+
+        long pellet = p ? pelletRaw : 0L;
+        long leaching = (p || l) ? leachingRaw : 0L;
+        long dissolvingRatio = (p || l || d) ? dissolvingRaw : 0L;
+        long crystallizing = (p || l || d || a) ? crystallizingRaw : 0L;
+        long injectingRatio = (p || l || d || a || i) ? injectingRaw : 0L;
+        long purifyingRatio = (p || l || d || a || i || u) ? purifyingRaw : 0L;
+        long crushing = (p || l || d || a || i || u) ? crushingRaw : 0L;
+        long dirtyEnriching = (p || l || d || a || i || u || e) ? dirtyEnrichingRaw : 0L;
+
+        changed |= setIfChanged(PELLET_RATIO, pelletRaw, pellet);
+        changed |= setIfChanged(LEACHING_RATIO, leachingRaw, leaching);
+        changed |= setIfChanged(DISSOLVING_RATIO, dissolvingRaw, dissolvingRatio);
+        changed |= setIfChanged(CRYSTALLIZING_RATIO, crystallizingRaw, crystallizing);
+        changed |= setIfChanged(INJECTING_RATIO, injectingRaw, injectingRatio);
+        changed |= setIfChanged(PURIFYING_RATIO, purifyingRaw, purifyingRatio);
+        changed |= setIfChanged(CRUSHING_RATIO, crushingRaw, crushing);
+        changed |= setIfChanged(DIRTY_DUST_ENRICHING_RATIO, dirtyEnrichingRaw, dirtyEnriching);
+
         long reprocessingRaw = getRaw(REPROCESSING_RATIO, 10L);
         long grindingRaw = getRaw(GRINDING_RATIO, 2L);
-        long reprocessing = reprocessingRaw;
-        long grinding = grindingRaw;
-        if (reprocessingRaw <= 0L || grindingRaw <= 0L) {
-            reprocessing = 0L;
-            grinding = 0L;
-        }
+        long denseRaw = getRaw(DENSE_DUST_ENRICHING_RATIO, 1L);
+        boolean extra = reprocessingRaw > 0L && grindingRaw > 0L && denseRaw > 0L;
+        long reprocessing = extra ? reprocessingRaw : 0L;
+        long grinding = extra ? grindingRaw : 0L;
+        long dense = extra ? denseRaw : 0L;
         changed |= setIfChanged(REPROCESSING_RATIO, reprocessingRaw, reprocessing);
         changed |= setIfChanged(GRINDING_RATIO, grindingRaw, grinding);
+        changed |= setIfChanged(DENSE_DUST_ENRICHING_RATIO, denseRaw, dense);
 
         if (changed) {
             SPEC.afterReload();
-            MPPLMod.LOGGER.info("[mppl] Normalized ore multipliers: plasmaIonizing={} crackingRatio={} reprocessingRatio={} grindingRatio={}",
-                    plasma, cracking, reprocessing, grinding);
+            MPPLMod.LOGGER.info("[mppl] Normalized ore ratios: plasma={} pellet={} cracking={} leaching={} dissolving={} crystallizing={} injecting={} purifying={} crushing={} dirtyEnriching={} | extra={}/{}/{}",
+                    plasma, pellet, cracking, leaching, dissolvingRatio, crystallizing, injectingRatio,
+                    purifyingRatio, crushing, dirtyEnriching, reprocessing, grinding, dense);
         }
         return changed;
     }

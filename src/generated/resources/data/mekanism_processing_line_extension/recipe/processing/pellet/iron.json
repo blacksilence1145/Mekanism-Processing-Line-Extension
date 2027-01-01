@@ -6,6 +6,10 @@
     },
     {
       "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "pellet"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
       "scale": "cracking"
     }
   ],

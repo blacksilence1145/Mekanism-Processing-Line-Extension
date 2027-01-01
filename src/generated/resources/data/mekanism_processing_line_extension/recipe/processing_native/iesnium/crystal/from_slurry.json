@@ -7,6 +7,10 @@
     {
       "type": "neoforge:mod_loaded",
       "modid": "occultism"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "crystallizing"
     }
   ],
   "type": "mekanism_processing_line_extension:tag_crystallizing",
@@ -18,5 +22,5 @@
     "count": 1,
     "tag": "c:crystals/iesnium"
   },
-  "scale": "none"
+  "scale": "crystallizing"
 }

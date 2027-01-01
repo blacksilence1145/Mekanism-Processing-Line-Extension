@@ -1,7 +1,10 @@
 package com.mppl.content.compression;
 
-/** One generic compressed-item type per intermediate category (not per ore). */
+/** One generic compressed-item type per category (not per ore). */
 public enum CompressionType {
+    ORE("compressed_ore"),
+    RAW_ORE("compressed_raw_ore"),
+    RAW_ORE_BLOCK("compressed_raw_block"),
     PELLET("compressed_pellet"),
     FRAGMENT("compressed_fragment"),
     DIRTY_CRYSTAL("compressed_dirty_crystal"),

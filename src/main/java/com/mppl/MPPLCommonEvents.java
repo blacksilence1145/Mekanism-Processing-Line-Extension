@@ -1089,7 +1089,7 @@ public final class MPPLCommonEvents {
                 }
             }
 
-            // 内部缓存：index 7 = dirty slurry；无方向列表换成可抽出、不可注入的滴管视图。
+            // 内部缓存：index 8 = dirty slurry；无方向列表换成可抽出、不可注入的滴管视图。
             var dirtyTank = tile.getDirtySlurryTank();
             ChemicalStack dirtyOriginal = dirtyTank.getStack().copy();
             dirtyTank.setStackUnchecked(new ChemicalStack(dirtyCopper, 1000));
@@ -1122,7 +1122,7 @@ public final class MPPLCommonEvents {
             }
             dirtyTank.setStackUnchecked(dirtyOriginal);
 
-            // 内部缓存不在带方向的外壳侧配置里（只走 6 个外部化学品罐），因此 sideFound=false
+            // 内部缓存不在带方向的外壳侧配置里（只走 7 个外部化学品罐），因此 sideFound=false
             // 本身就表示方向自动化看不到内部罐；若将来暴露，则必须仍是只读视图。
             boolean sideProtected = !sideFound || sideReadOnly;
             boolean pass = externalExtractOk && drainOnly && internalExtractOk && insertBlocked && sideProtected;
@@ -1397,7 +1397,7 @@ public final class MPPLCommonEvents {
             var manager = event.getServer().getRecipeManager();
             long customRecipeCount = manager.getRecipeIds()
                     .filter(id -> id.getNamespace().equals(MPPLRegistration.MODID)
-                            && id.getPath().matches("processing/(crystal_from_fragment|crystal_from_ore|crystal_raw|crystal_raw_block|fragment|pellet|plasma|plasma_raw|plasma_raw_block|slurry)/[^/]+"))
+                            && (id.getPath().matches("processing/(crystal_from_fragment|crystal_from_ore|crystal_raw|crystal_raw_block|fragment|pellet|plasma|plasma_raw|plasma_raw_block)/[^/]+") || id.getPath().matches("processing_oleum/[^/]+/from_dirty_crystal")))
                     .count();
             MPPLMod.LOGGER.info("[selftest] ore pipeline custom recipes loaded={} (registered ores={}, expected={})",
                     customRecipeCount, MPPLRegistration.ORE_CRYSTAL.size(), MPPLRegistration.ORE_CRYSTAL.size() * 10L);
@@ -1436,7 +1436,7 @@ public final class MPPLCommonEvents {
             MPPLMod.LOGGER.info("[selftest] factory recipes loaded={} missing={}",
                     recipeCount, missing.isEmpty() ? "none" : missing.toString());
 
-            // R1 溶解配方齐套检查：每种已注册矿都应存在 processing/slurry/<ore>
+            // R1 溶解配方齐套检查：每种已注册矿都应存在 processing_oleum/<ore>/from_dirty_crystal
             int r1 = 0;
             StringBuilder r1Missing = new StringBuilder();
             for (OreKind ore : OreKind.values()) {
@@ -1444,7 +1444,7 @@ public final class MPPLCommonEvents {
                     continue;
                 }
                 ResourceLocation id = ResourceLocation.fromNamespaceAndPath(
-                        MPPLRegistration.MODID, "processing/slurry/" + ore.id());
+                        MPPLRegistration.MODID, "processing_oleum/" + ore.id() + "/from_dirty_crystal");
                 if (manager.byKey(id).isPresent()) {
                     r1++;
                 } else {
@@ -1456,7 +1456,7 @@ public final class MPPLCommonEvents {
 
             // 各系列配方齐套检查
             String[] series = {"plasma", "pellet", "fragment", "crystal_from_fragment", "crystal_from_ore",
-                    "slurry", "plasma_raw", "plasma_raw_block", "crystal_raw", "crystal_raw_block"};
+                    "plasma_raw", "plasma_raw_block", "crystal_raw", "crystal_raw_block"};
             for (String s : series) {
                 int loaded = 0;
                 StringBuilder seriesMissing = new StringBuilder();

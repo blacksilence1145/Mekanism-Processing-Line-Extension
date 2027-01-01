@@ -117,7 +117,9 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
             new CatalystSpec(true, 4, 0, ARROW_X[3] - 1,
                     TileEntityIntegratedOreProcessor.TOP_CATALYST_STACKED_BOTTOM_Y, false),
             new CatalystSpec(false, 5, 3, ARROW_X[4] - 1,
-                    TileEntityIntegratedOreProcessor.TOP_CATALYST_Y, false),
+                    TileEntityIntegratedOreProcessor.TOP_CATALYST_STACKED_TOP_Y, false),
+            new CatalystSpec(false, 5, 6, ARROW_X[4] - 1,
+                    TileEntityIntegratedOreProcessor.TOP_CATALYST_STACKED_BOTTOM_Y, false),
             new CatalystSpec(true, 6, 1, WATER_BAR_X, WATER_BAR_Y, true),
             new CatalystSpec(false, 8, 4, ARROW_X[7] - 1,
                     TileEntityIntegratedOreProcessor.BOTTOM_CATALYST_Y, false),
@@ -283,7 +285,7 @@ public class GuiIntegratedOreProcessor extends GuiMekanismTile<TileEntityIntegra
     }
 
     /**
-     * 客户端本地罐列表，顺序必须与服务端化学能力一致：6 个外部罐 + 3 个内部缓存罐。
+     * 客户端本地罐列表，顺序必须与服务端化学能力一致：7 个外部罐 + 3 个内部缓存罐。
      * gauge 的 TankInfoProvider 用 indexOf(主罐) 计算滴管包里的罐索引；不能用
      * {@code tile.getChemicalTanks(null)}，因为服务端空方向列表里内部罐已被换成滴管专用视图。
      */

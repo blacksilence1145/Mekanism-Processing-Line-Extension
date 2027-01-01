@@ -10,6 +10,7 @@ import com.mppl.content.module.IntegratedModuleSpec;
 import com.mppl.content.module.IntegratedSpeedProfile;
 import com.mppl.inventory.slot.IntegratedSlot;
 import com.mppl.recipe.integrated.IntegratedOrePlan;
+import com.mppl.registration.MPPLRegistration;
 import com.mppl.util.MPPLUpgradeHelper;
 import mekanism.api.Action;
 import mekanism.api.AutomationType;
@@ -100,7 +101,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
 
     public static final int MODULE_COUNT = 10;
     public static final int STAGE_COUNT = 10;
-    public static final int EXTERNAL_CHEMICAL_COUNT = 6;
+    public static final int EXTERNAL_CHEMICAL_COUNT = 7;
     public static final int EXTERNAL_FLUID_COUNT = 2;
     public static final int INTERMEDIATE_ITEM_COUNT = 6;
     /** 9×n 输出缓存区的列数。 */
@@ -182,7 +183,8 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
             ResourceLocation.fromNamespaceAndPath("mekanismelements", "aqua_regia"),
             ResourceLocation.fromNamespaceAndPath("mekanism", "sulfuric_acid"),
             ResourceLocation.fromNamespaceAndPath("mekanism", "hydrogen_chloride"),
-            ResourceLocation.fromNamespaceAndPath("mekanism", "oxygen")
+            ResourceLocation.fromNamespaceAndPath("mekanism", "oxygen"),
+            ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID, "oleum")
     };
 
     private IntegratedSlot[] moduleSlots;
@@ -442,7 +444,7 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
      * 量筒滴管使用 {@code PacketDropperUse}，它在服务端通过
      * {@code tile.getChemicalTank(index, null)} 取罐。这里只对空方向把内部缓存的只读视图
      * 换成「可抽出、不可注入」的视图，让玩家可以吸出卡住的中间产物；带方向的外部自动化
-     * 仍从化学能力拿到完全只读的 {@link DisplayTanks.Chemical}。索引顺序保持 6 个外部罐 +
+     * 仍从化学能力拿到完全只读的 {@link DisplayTanks.Chemical}。索引顺序保持 7 个外部罐 +
      * 3 个内部罐不变。
      */
     @Override
@@ -705,6 +707,45 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
         };
     }
 
+    /** Product of the R stages that the current integrated route still runs through. */
+    private long downstreamRatioProduct() {
+        long r = 1L;
+        switch (routeStart) {
+            case 1 -> {
+                r = saturatingMultiply(r, MPPLConfig.pelletRatio());
+                r = saturatingMultiply(r, MPPLConfig.crackingRatio());
+                r = saturatingMultiply(r, MPPLConfig.leachingRatio());
+                r = saturatingMultiply(r, MPPLConfig.dissolvingRatio());
+                r = saturatingMultiply(r, MPPLConfig.crystallizingRatio());
+                r = saturatingMultiply(r, MPPLConfig.injectingRatio());
+                r = saturatingMultiply(r, MPPLConfig.purifyingRatio());
+                r = saturatingMultiply(r, MPPLConfig.crushingRatio());
+            }
+            case 4 -> {
+                r = saturatingMultiply(r, MPPLConfig.dissolvingRatio());
+                r = saturatingMultiply(r, MPPLConfig.crystallizingRatio());
+                r = saturatingMultiply(r, MPPLConfig.injectingRatio());
+                r = saturatingMultiply(r, MPPLConfig.purifyingRatio());
+                r = saturatingMultiply(r, MPPLConfig.crushingRatio());
+            }
+            case 5 -> {
+                r = saturatingMultiply(r, MPPLConfig.crystallizingRatio());
+                r = saturatingMultiply(r, MPPLConfig.injectingRatio());
+                r = saturatingMultiply(r, MPPLConfig.purifyingRatio());
+                r = saturatingMultiply(r, MPPLConfig.crushingRatio());
+            }
+            case 8 -> {
+                r = saturatingMultiply(r, MPPLConfig.purifyingRatio());
+                r = saturatingMultiply(r, MPPLConfig.crushingRatio());
+            }
+            case 9 -> r = saturatingMultiply(r, MPPLConfig.crushingRatio());
+            default -> {
+                return 0L;
+            }
+        }
+        return r;
+    }
+
     public int getStatus() {
         return status;
     }
@@ -846,11 +887,10 @@ public class TileEntityIntegratedOreProcessor extends TileEntityConfigurableMach
                 ? Component.translatable("gui." + modid + ".integrated.none")
                 : target.getHoverName();
         long multiplier = getCurrentOreMultiplier();
-        long expected = routeStart == 1
-                ? saturatingMultiply(multiplier, MPPLConfig.crackingRatio())
-                : multiplier;
-        Component ratio = routeStart == 1
-                ? Component.literal(Long.toString(MPPLConfig.crackingRatio()))
+        long ratioProduct = downstreamRatioProduct();
+        long expected = saturatingMultiply(multiplier, ratioProduct);
+        Component ratio = routeStart > 0
+                ? Component.literal(Long.toString(ratioProduct))
                 : Component.translatable("gui." + modid + ".integrated.none");
         lines.add(Component.translatable("gui." + modid + ".integrated.diag.header",
                 routeStart <= 0 ? "?" : Integer.toString(routeStart), targetName,

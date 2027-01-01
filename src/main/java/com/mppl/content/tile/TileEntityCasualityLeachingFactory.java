@@ -134,7 +134,8 @@ public class TileEntityCasualityLeachingFactory extends TileEntityConfigurableMa
     }
 
     private boolean acceptsInput(ItemStack stack) {
-        return CompressionCatalog.compressedType(stack) == CompressionType.FRAGMENT
+        CompressionType type = CompressionCatalog.compressedType(stack);
+        return (type == CompressionType.FRAGMENT || CompressionCatalog.isRawInput(type))
                 && !CompressionCatalog.decompress(stack).isEmpty();
     }
 
@@ -143,7 +144,9 @@ public class TileEntityCasualityLeachingFactory extends TileEntityConfigurableMa
 
     private Plan plan() {
         ItemStack input = inputSlot.getStack();
-        if (input.isEmpty() || CompressionCatalog.compressedType(input) != CompressionType.FRAGMENT) {
+        CompressionType inputType = CompressionCatalog.compressedType(input);
+        if (input.isEmpty() || (inputType != CompressionType.FRAGMENT
+                && !CompressionCatalog.isRawInput(inputType))) {
             return null;
         }
         CompressedData data = input.get(MPPLRegistration.COMPRESSED_DATA.get());

@@ -120,7 +120,8 @@ public class TileEntityCasualityDissolvingFactory extends TileEntityConfigurable
     }
 
     private boolean acceptsInput(ItemStack stack) {
-        return CompressionCatalog.compressedType(stack) == CompressionType.DIRTY_CRYSTAL
+        CompressionType type = CompressionCatalog.compressedType(stack);
+        return (type == CompressionType.DIRTY_CRYSTAL || CompressionCatalog.isRawInput(type))
                 && !CompressionCatalog.decompress(stack).isEmpty();
     }
 
@@ -129,7 +130,9 @@ public class TileEntityCasualityDissolvingFactory extends TileEntityConfigurable
 
     private Plan plan() {
         ItemStack input = inputSlot.getStack();
-        if (input.isEmpty() || CompressionCatalog.compressedType(input) != CompressionType.DIRTY_CRYSTAL) {
+        CompressionType inputType = CompressionCatalog.compressedType(input);
+        if (input.isEmpty() || (inputType != CompressionType.DIRTY_CRYSTAL
+                && !CompressionCatalog.isRawInput(inputType))) {
             return null;
         }
         CompressedData data = input.get(MPPLRegistration.COMPRESSED_DATA.get());

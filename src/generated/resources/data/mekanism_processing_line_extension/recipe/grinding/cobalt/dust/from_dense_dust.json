@@ -6,6 +6,10 @@
     },
     {
       "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "dense_dust_enriching"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
       "scale": "grinding"
     }
   ],
@@ -18,5 +22,5 @@
     "count": 1,
     "tag": "c:dusts/cobalt"
   },
-  "scale": "none"
+  "scale": "dense_dust_enriching"
 }

@@ -3,7 +3,9 @@ package com.mppl.content.compression;
 import com.mppl.content.OreKind;
 import com.mppl.registration.MPPLRegistration;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -11,6 +13,7 @@ import net.minecraft.world.item.Items;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Maps concrete ore intermediate items to compressed categories and builds compressed stacks. */
 public final class CompressionCatalog {
@@ -23,6 +26,7 @@ public final class CompressionCatalog {
 
     private static Map<Item, Target> byBase;
     private static Map<CompressionType, Target> firstByType;
+    private static final Map<Item, Target> RAW_TARGETS = new ConcurrentHashMap<>();
 
     private static void ensureBuilt() {
         if (byBase != null) {
@@ -77,11 +81,50 @@ public final class CompressionCatalog {
 
     public static Target target(Item item) {
         ensureBuilt();
-        return byBase.get(item);
+        Target known = byBase.get(item);
+        if (known != null) {
+            return known;
+        }
+        return rawTarget(new ItemStack(item));
     }
 
     public static Target target(ItemStack stack) {
-        return stack.isEmpty() ? null : target(stack.getItem());
+        if (stack.isEmpty()) {
+            return null;
+        }
+        ensureBuilt();
+        Target known = byBase.get(stack.getItem());
+        return known != null ? known : rawTarget(stack);
+    }
+
+    /** Resolve raw ore, raw material and raw block items by their conventional tags. */
+    private static Target rawTarget(ItemStack stack) {
+        Target cached = RAW_TARGETS.get(stack.getItem());
+        if (cached != null) {
+            return cached;
+        }
+        for (OreKind ore : OreKind.values()) {
+            if (stack.is(TagKey.create(Registries.ITEM, ResourceLocation.parse("c:storage_blocks/raw_" + ore.id())))) {
+                return cacheRaw(stack, new Target(CompressionType.RAW_ORE_BLOCK, ore));
+            }
+            if (stack.is(TagKey.create(Registries.ITEM, ResourceLocation.parse("c:raw_materials/" + ore.id())))) {
+                return cacheRaw(stack, new Target(CompressionType.RAW_ORE, ore));
+            }
+            if (stack.is(TagKey.create(Registries.ITEM, ResourceLocation.parse("c:ores/" + ore.id())))) {
+                return cacheRaw(stack, new Target(CompressionType.ORE, ore));
+            }
+        }
+        return null;
+    }
+
+    private static Target cacheRaw(ItemStack stack, Target target) {
+        RAW_TARGETS.put(stack.getItem(), target);
+        return target;
+    }
+
+    public static boolean isRawInput(CompressionType type) {
+        return type == CompressionType.ORE || type == CompressionType.RAW_ORE
+                || type == CompressionType.RAW_ORE_BLOCK;
     }
 
     public static Target firstTarget(CompressionType type) {
@@ -128,10 +171,19 @@ public final class CompressionCatalog {
         return out;
     }
 
+    /** Raw ore recipes consume 3 items per operation, so keep compressed raw-ore counts compatible. */
+    public static int compressionCount(CompressionType type, int amount) {
+        if (type == CompressionType.RAW_ORE) {
+            return Math.max(0, (amount / 3) * 3);
+        }
+        return Math.max(0, amount);
+    }
+
     public static ItemStack displayStack(CompressionType type) {
         // Main-tab entries use a stable iron representative regardless of internal enum order.
         if (itemFor(type, OreKind.IRON) != Items.AIR) {
-            return compressedStack(type, OreKind.IRON, com.mppl.MPPLConfig.compressionAmount());
+            return compressedStack(type, OreKind.IRON,
+                    compressionCount(type, com.mppl.MPPLConfig.compressionAmount()));
         }
         Target target = firstTarget(type);
         if (target == null) {
@@ -141,7 +193,17 @@ public final class CompressionCatalog {
     }
 
     public static Item itemFor(CompressionType type, OreKind ore) {
+        if (type == CompressionType.ORE) {
+            return Items.IRON_ORE;
+        }
+        if (type == CompressionType.RAW_ORE) {
+            return Items.RAW_IRON;
+        }
+        if (type == CompressionType.RAW_ORE_BLOCK) {
+            return Items.RAW_IRON_BLOCK;
+        }
         mekanism.common.registration.impl.ItemRegistryObject<Item> holder = switch (type) {
+            case ORE, RAW_ORE, RAW_ORE_BLOCK -> null;
             case PELLET -> MPPLRegistration.ORE_PELLET.get(ore.id());
             case FRAGMENT -> MPPLRegistration.ORE_FRAGMENT.get(ore.id());
             case DIRTY_CRYSTAL -> MPPLRegistration.ORE_CRYSTAL.get(ore.id());
