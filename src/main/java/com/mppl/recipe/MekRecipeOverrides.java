@@ -122,6 +122,7 @@ public final class MekRecipeOverrides {
         }
         int reprocessed = overrideReprocessing(result);
         int adsorptionChanged = overrideAdsorption(result);
+        int pelletChanged = overridePellet(result);
         if (changed > 0) {
             lastSummary = summary.toString().trim();
             MPPLMod.LOGGER.info("[mppl] 已覆写 {} 条 Mekanism 倍矿配方并移除 {} 条重复配方（来源改为 {}；enrich={} purify={} inject={} dissolve={}）",
@@ -226,6 +227,38 @@ public final class MekRecipeOverrides {
             {"umbrite", "mekanism_processing_line_extension:dust_umbrite", "adastraplanets"},
             {"vesperine", "mekanism_processing_line_extension:dust_vesperine", "adastraplanets"},
     };
+
+    /** Apply the pellet ratio to this mod's nucleosynthesizing recipes at recipe load. */
+    private static int overridePellet(Map<ResourceLocation, JsonElement> result) {
+        long ratio = MPPLConfig.pelletRatio();
+        int changed = 0;
+        for (Map.Entry<ResourceLocation, JsonElement> entry : new ArrayList<>(result.entrySet())) {
+            ResourceLocation id = entry.getKey();
+            if (!OUR_NAMESPACE.equals(id.getNamespace()) || !id.getPath().startsWith("processing/pellet/")) {
+                continue;
+            }
+            JsonElement element = entry.getValue();
+            if (!element.isJsonObject()) {
+                continue;
+            }
+            JsonObject json = element.getAsJsonObject();
+            if (!json.has("type") || !"mekanism:nucleosynthesizing".equals(json.get("type").getAsString())) {
+                continue;
+            }
+            JsonObject output = json.getAsJsonObject("output");
+            if (output == null) {
+                continue;
+            }
+            long count = Math.max(0L, Math.min(Integer.MAX_VALUE, ratio));
+            if (count <= 0L) {
+                result.remove(id);
+            } else {
+                output.addProperty("count", count);
+            }
+            changed++;
+        }
+        return changed;
+    }
 
     /**
      * 无限矿石再处理（mekanismelements:infinity_ore_reprocessing）：共 56 种矿（污浊粉 → 粉；其中 Ad Astra 3 种、其余新适配 36 种，含钴）。

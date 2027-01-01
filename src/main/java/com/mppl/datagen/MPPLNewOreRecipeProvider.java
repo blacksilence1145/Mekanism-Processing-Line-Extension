@@ -42,7 +42,7 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
                     leaching(ore, "c:raw_materials/" + id, 3, 200, 50, "leaching")));
             futures.add(write(cache, recipePath, "processing/crystal_raw_block/" + id,
                     leaching(ore, "c:storage_blocks/raw_" + id, 1, 400, 150, "leaching")));
-            JsonObject fragmentCrystal = leaching(ore, MPPLRegistration.MODID + ":fragments/" + id, 1, 200, 1, null);
+            JsonObject fragmentCrystal = leaching(ore, MPPLRegistration.MODID + ":fragments/" + id, 1, 200, 1, "leaching_ratio");
             addScaleCondition(fragmentCrystal, "cracking");
             futures.add(write(cache, recipePath, "processing/crystal_from_fragment/" + id, fragmentCrystal));
             futures.add(write(cache, recipePath, "processing/pellet/" + id, pellet(ore)));
@@ -58,17 +58,9 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
             futures.add(write(cache, recipePath, "processing/plasma_raw_block/" + id,
                     plasmaIonizing(ore, "c:storage_blocks/raw_" + id, 1, "mekanism:antimatter", 10,
                             ore.plasmaName(), 1950, "plasma_ionizing")));
-            futures.add(write(cache, recipePath, "processing/slurry/" + id, ourSlurry(ore)));
-
-            // ---- Oleum (smoking sulfuric acid) routes ----
-            futures.add(write(cache, recipePath, "processing_oleum/" + id + "/from_ore",
-                    oleumDissolution(ore, ore.sourceTag(), 1, 1, 200, true)));
-            futures.add(write(cache, recipePath, "processing_oleum/" + id + "/from_raw_ore",
-                    oleumDissolution(ore, "c:raw_materials/" + id, 3, 1, 400, true)));
-            futures.add(write(cache, recipePath, "processing_oleum/" + id + "/from_raw_block",
-                    oleumDissolution(ore, "c:storage_blocks/raw_" + id, 1, 2, 1200, true)));
+            // ---- Oleum dissolves dirty crystals only ----
             futures.add(write(cache, recipePath, "processing_oleum/" + id + "/from_dirty_crystal",
-                    oleumDissolution(ore, "c:dirty_crystals/" + id, 1, 200, 200, false)));
+                    oleumDissolution(ore, "c:dirty_crystals/" + id, 1, 200, 200)));
 
             // ---- Seawater adsorption and adsorbent construction ----
             futures.add(write(cache, recipePath, "adsorbent/" + id, adsorbentCombining(ore)));
@@ -83,12 +75,12 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/clump/from_raw_block",
                         tagPurifying(ore, "c:storage_blocks/raw_" + id, 1, "c:clumps/" + id, 6, "purifying", 2)));
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/clump/from_shard",
-                        tagPurifying(ore, "c:shards/" + id, 1, "c:clumps/" + id, 1, "none", 1)));
+                        tagPurifying(ore, "c:shards/" + id, 1, "c:clumps/" + id, 1, "purifying_ratio", 1)));
 
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/dirty_dust/from_clump",
-                        tagCrushing(ore, "c:clumps/" + id, "c:dirty_dusts/" + id)));
+                        tagCrushing(ore, "c:clumps/" + id, "c:dirty_dusts/" + id, "crushing")));
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/dust/from_dirty_dust",
-                        tagEnriching(ore, "c:dirty_dusts/" + id, 1, "c:dusts/" + id, 1, "none")));
+                        tagEnriching(ore, "c:dirty_dusts/" + id, 1, "c:dusts/" + id, 1, "dirty_dust_enriching")));
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/dust/from_ore",
                         tagEnriching(ore, "c:ores/" + id, 1, "c:dusts/" + id, 1, "enriching")));
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/dust/from_raw_ore",
@@ -96,10 +88,10 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/dust/from_raw_block",
                         tagEnriching(ore, "c:storage_blocks/raw_" + id, 1, "c:dusts/" + id, 6, "enriching")));
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/dust/from_ingot",
-                        tagCrushing(ore, "c:ingots/" + id, "c:dusts/" + id)));
+                        tagCrushing(ore, "c:ingots/" + id, "c:dusts/" + id, "none")));
 
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/shard/from_crystal",
-                        tagInjecting(ore, "c:crystals/" + id, 1, "c:shards/" + id, 1, "none", 1)));
+                        tagInjecting(ore, "c:crystals/" + id, 1, "c:shards/" + id, 1, "injecting_ratio", 1)));
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/shard/from_ore",
                         tagInjecting(ore, "c:ores/" + id, 1, "c:shards/" + id, 1, "injecting", 1)));
                 futures.add(write(cache, recipePath, "processing_native/" + id + "/shard/from_raw_ore",
@@ -241,20 +233,20 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
         json.addProperty("duration", 200);
         json.add("output", itemOutput(MPPLRegistration.MODID, ore.pelletName(), 1));
         json.addProperty("per_tick_usage", false);
+        addScaleCondition(json, "pellet");
         addScaleCondition(json, "cracking");
         return json;
     }
 
     private static JsonObject oleumDissolution(OreKind ore, String inputTag, int inputCount,
-                                               int oleumAmount, int baseOutput, boolean perTick) {
+                                               int oleumAmount, int baseOutput) {
         JsonObject json = condition(ore, "mekanism_processing_line_extension:tag_dissolution");
         json.add("item_input", tagIngredient(inputTag, inputCount));
-        json.add("chemical_input", chemicalInput(MPPLRegistration.MODID + ":oleum", oleumAmount));
+        json.add("chemical_input", chemicalInput("mekanism_processing_line_extension:oleum", oleumAmount));
         json.add("output", chemicalOutputById(ore.dirtySlurryId(), baseOutput));
-        json.addProperty("per_tick_usage", perTick);
-        String scale = perTick ? "oleum_dissolving" : "oleum_ratio";
-        json.addProperty("scale", scale);
-        addScaleCondition(json, scale);
+        json.addProperty("per_tick_usage", false);
+        json.addProperty("scale", "dissolving_ratio");
+        addScaleCondition(json, "dissolving_ratio");
         return json;
     }
 
@@ -313,22 +305,6 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
         return json;
     }
 
-    private static JsonObject ourSlurry(OreKind ore) {
-        JsonObject json = condition(ore, "mekanism:dissolution");
-        json.add("chemical_input", chemicalInput("mekanism:sulfuric_acid", 200));
-        json.add("item_input", tagIngredient("c:dirty_crystals/" + ore.id(), 1));
-        String slurryId = ore.dirtySlurryId();
-        json.add("output", chemicalOutputById(slurryId, 200));
-        json.addProperty("per_tick_usage", false);
-        // 银的污浊浆液由 mekmm 提供（矿本身在 alltheores），原有的手写配方同时要求两个模组。
-        String namespace = slurryId.contains(":") ? slurryId.substring(0, slurryId.indexOf(':')) : "mekanism";
-        if (!namespace.equals(MPPLRegistration.MODID) && !namespace.equals(ore.requiredMod())
-                && !(ore.requiredMod() == null && namespace.equals("mekanism"))) {
-            addModCondition(json, namespace);
-        }
-        return json;
-    }
-
     private static void addModCondition(JsonObject json, String modid) {
         JsonArray conditions = json.has("neoforge:conditions")
                 ? json.getAsJsonArray("neoforge:conditions") : new JsonArray();
@@ -373,11 +349,12 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
         return json;
     }
 
-    private static JsonObject tagCrushing(OreKind ore, String inputTag, String outputTag) {
+    private static JsonObject tagCrushing(OreKind ore, String inputTag, String outputTag, String scale) {
         JsonObject json = condition(ore, "mekanism_processing_line_extension:tag_crushing");
         json.add("input", tagIngredient(inputTag, 1));
         json.add("output", tagIngredient(outputTag, 1));
-        json.addProperty("scale", "none");
+        json.addProperty("scale", scale);
+        addScaleCondition(json, scale);
         return json;
     }
 
@@ -385,7 +362,8 @@ public final class MPPLNewOreRecipeProvider implements DataProvider {
         JsonObject json = condition(ore, "mekanism_processing_line_extension:tag_crystallizing");
         json.add("input", chemicalInput(MPPLRegistration.MODID + ":" + chemicalId, amount));
         json.add("output", tagIngredient(outputTag, 1));
-        json.addProperty("scale", "none");
+        json.addProperty("scale", "crystallizing");
+        addScaleCondition(json, "crystallizing");
         return json;
     }
 

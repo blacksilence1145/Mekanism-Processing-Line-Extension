@@ -54,17 +54,27 @@ public final class MPPLRecipeCatalog {
 
     /** Stable hash of all recipe-affecting config values. */
     public static String snapshotId() {
-        StringBuilder source = new StringBuilder("mppl-recipe-v1|")
+        StringBuilder source = new StringBuilder("mppl-recipe-v2|")
                 .append(MPPLApi.API_VERSION).append('|')
-                .append(MPPLConfig.leachingMultiplier()).append('|')
-                .append(MPPLConfig.crackingRatio()).append('|')
                 .append(MPPLConfig.plasmaIonizingMultiplier()).append('|')
-                .append(MPPLConfig.enrichingMultiplier()).append('|')
-                .append(MPPLConfig.purifyingMultiplier()).append('|')
-                .append(MPPLConfig.injectingMultiplier()).append('|')
+                .append(MPPLConfig.leachingMultiplier()).append('|')
                 .append(MPPLConfig.dissolvingMultiplier()).append('|')
+                .append(MPPLConfig.adsorptionMultiplier()).append('|')
+                .append(MPPLConfig.injectingMultiplier()).append('|')
+                .append(MPPLConfig.purifyingMultiplier()).append('|')
+                .append(MPPLConfig.enrichingMultiplier()).append('|')
+                .append(MPPLConfig.pelletRatio()).append('|')
+                .append(MPPLConfig.crackingRatio()).append('|')
+                .append(MPPLConfig.leachingRatio()).append('|')
+                .append(MPPLConfig.dissolvingRatio()).append('|')
+                .append(MPPLConfig.crystallizingRatio()).append('|')
+                .append(MPPLConfig.injectingRatio()).append('|')
+                .append(MPPLConfig.purifyingRatio()).append('|')
+                .append(MPPLConfig.crushingRatio()).append('|')
                 .append(MPPLConfig.reprocessingRatio()).append('|')
                 .append(MPPLConfig.grindingRatio()).append('|')
+                .append(MPPLConfig.dirtyDustEnrichingRatio()).append('|')
+                .append(MPPLConfig.denseDustEnrichingRatio()).append('|')
                 .append(String.join(",", MPPLConfig.recipeOutputPriority())).append('|')
                 .append(String.join(",", MPPLConfig.oreDictionary().stream().sorted().toList()));
         try {

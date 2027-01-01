@@ -31,8 +31,12 @@ public class TileEntityBlackHoleHorizonCompressor extends TileEntityCompressionM
     @Override
     protected boolean canProcess() {
         ItemStack input = inputSlot.getStack();
-        int amount = MPPLConfig.compressionAmount();
-        if (input.getCount() < amount) {
+        CompressionCatalog.Target target = CompressionCatalog.target(input);
+        if (target == null) {
+            return false;
+        }
+        int amount = CompressionCatalog.compressionCount(target.type(), MPPLConfig.compressionAmount());
+        if (amount <= 0 || input.getCount() < amount) {
             return false;
         }
         ItemStack output = CompressionCatalog.compressedStack(input, amount);
@@ -42,9 +46,13 @@ public class TileEntityBlackHoleHorizonCompressor extends TileEntityCompressionM
     @Override
     protected void processOnce() {
         ItemStack input = inputSlot.getStack();
-        int amount = MPPLConfig.compressionAmount();
+        CompressionCatalog.Target target = CompressionCatalog.target(input);
+        if (target == null) {
+            return;
+        }
+        int amount = CompressionCatalog.compressionCount(target.type(), MPPLConfig.compressionAmount());
         ItemStack output = CompressionCatalog.compressedStack(input, amount);
-        if (output.isEmpty() || input.getCount() < amount) {
+        if (amount <= 0 || output.isEmpty() || input.getCount() < amount) {
             return;
         }
         consumeInput(amount);

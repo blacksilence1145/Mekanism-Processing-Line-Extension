@@ -322,7 +322,9 @@ public final class IntegratedOrePlan {
         if (item.isEmpty()) {
             return null;
         }
-        ChemicalStack acid = chemical("mekanism", "sulfuric_acid", LOOKUP_AMOUNT);
+        ChemicalStack acid = entry
+                ? chemical("mekanism", "sulfuric_acid", LOOKUP_AMOUNT)
+                : chemical(MPPLRegistration.MODID, "oleum", LOOKUP_AMOUNT);
         if (acid.isEmpty()) {
             return null;
         }

@@ -123,6 +123,9 @@ public class MPPLLanguageProvider extends LanguageProvider {
                 chinese ? "强化幽匿锭" : "Refined Sculk Ingot");
         for (CompressionType type : CompressionType.values()) {
             String zh = switch (type) {
+                case ORE -> "压缩原矿";
+                case RAW_ORE -> "压缩粗矿";
+                case RAW_ORE_BLOCK -> "压缩粗矿块";
                 case PELLET -> "压缩矿球";
                 case FRAGMENT -> "压缩残片";
                 case DIRTY_CRYSTAL -> "压缩污浊晶体";
@@ -136,6 +139,9 @@ public class MPPLLanguageProvider extends LanguageProvider {
                 case INGOT -> "压缩锭";
             };
             String en = switch (type) {
+                case ORE -> "Compressed Ore";
+                case RAW_ORE -> "Compressed Raw Ore";
+                case RAW_ORE_BLOCK -> "Compressed Raw Block";
                 case PELLET -> "Compressed Pellet";
                 case FRAGMENT -> "Compressed Fragment";
                 case DIRTY_CRYSTAL -> "Compressed Dirty Crystal";
@@ -152,6 +158,8 @@ public class MPPLLanguageProvider extends LanguageProvider {
         }
         add("block." + MPPLRegistration.MODID + ".compressed_dense_dust",
                 chinese ? "压缩致密粉" : "Compressed Dense Dust");
+        add("block." + MPPLRegistration.MODID + ".compressed_ore",
+                chinese ? "压缩原矿" : "Compressed Ore");
         add("tooltip." + MPPLRegistration.MODID + ".compressed_ore",
                 chinese ? "矿辞: %s" : "Ore: %s");
         add("tooltip." + MPPLRegistration.MODID + ".compressed_item.invalid",
@@ -225,6 +233,9 @@ public class MPPLLanguageProvider extends LanguageProvider {
         add("description." + MPPLRegistration.MODID + ".white_hole_horizon_decompressor", chinese
                 ? "一台神秘的机器，能对物品进行解压。"
                 : "A mysterious machine that decompresses items.");
+        add("block." + MPPLRegistration.MODID + ".casuality_plasma_ionizing_factory",
+                chinese ? "因果律等离子化工厂" : "Casuality Plasma Ionizing Factory");
+        add("description." + MPPLRegistration.MODID + ".casuality_plasma_ionizing_factory", causalDescription);
         add("block." + MPPLRegistration.MODID + ".casuality_enriching_factory",
                 chinese ? "因果律富集工厂" : "Casuality Enriching Factory");
         add("description." + MPPLRegistration.MODID + ".casuality_enriching_factory", causalDescription);
@@ -337,6 +348,8 @@ public class MPPLLanguageProvider extends LanguageProvider {
                 : "A sturdier, more durable casing capable of withstanding harsher working environments.");
         add("item." + MPPLRegistration.MODID + ".sandleaf_dust",
                 chinese ? "砂叶粉" : "Sandleaf Dust");
+        add("item." + MPPLRegistration.MODID + ".eternal_sandleaf_dust",
+                chinese ? "永恒砂叶粉" : "Eternal Sandleaf Dust");
         // 可选神秘农业作物（由 MA 注册在 mysticalagriculture 命名空间；未安装 MA 时这些键无害存在）
         add("crop." + MPPLRegistration.MODID + ".sandleaf", chinese ? "砂叶" : "Sandleaf");
         add("block.mysticalagriculture.sandleaf_crop", chinese ? "砂叶作物" : "Sandleaf Crop");
@@ -597,34 +610,48 @@ public class MPPLLanguageProvider extends LanguageProvider {
                 "单台异步阵列所有 worker 共享的预算", "Operation budget shared by all workers of one async array");
         addConfig("asyncConfiguration.chemicalAsyncServerMaxOperationsPerTick", "异步阵列服务器总预算", "Async Server Ops per Tick",
                 "服务器内所有异步阵列共享的预算", "Operation budget shared by all async arrays on the server");
-        addConfigSection("generalOreLine", "一般倍矿线", "General Ore Line",
-                "一般倍矿线；系数 0 仅关闭原矿/粗矿/粗矿块输入，改后需重启", "General ore line; 0 disables only ore/raw/raw-block inputs; restart after changing");
-        addConfig("generalOreLine.plasmaIonizingMultiplier", "等离子化基础倍率 (x)", "Plasma Ionizing Base (x)",
-                "等离子入口的基础倍率；最终产出 = 本值 × 线上所有 R 值", "Plasma entry base; final output = this × all R factors on the line");
-        addConfig("generalOreLine.crackingRatio", "高能反应系数 (残片/矿球)", "Cracking Ratio (fragments/pellet)",
-                "1 矿球→多少残片；与等离子倍率任一方为 0 时两者均按 0", "Fragments per pellet; either this or the plasma multiplier at 0 zeroes both");
-        addConfig("generalOreLine.leachingMultiplier", "浸出倍矿系数 (x)", "Leaching Multiplier (x)",
-                "1 原矿→多少污浊晶体", "Dirty crystals per ore");
-        addConfig("generalOreLine.dissolvingMultiplier", "化学溶解倍矿系数 (x)", "Dissolving Multiplier (x)",
-                "1 原矿→多少份污浊浆液（每份 200 mB）", "Dirty slurry units per ore (200 mB each)");
-        addConfig("generalOreLine.injectingMultiplier", "化学压射倍矿系数 (x)", "Injecting Multiplier (x)",
-                "1 原矿→多少碎片", "Shards per ore");
-        addConfig("generalOreLine.purifyingMultiplier", "提纯倍矿系数 (x)", "Purifying Multiplier (x)",
-                "1 原矿→多少碎块", "Clumps per ore");
-        addConfig("generalOreLine.enrichingMultiplier", "富集倍矿系数 (x)", "Enriching Multiplier (x)",
-                "1 原矿→多少粉", "Dust per ore");
-        addConfigSection("extraOreLine", "额外倍矿线", "Extra Ore Line",
-                "额外倍矿线；两个 Ratio 任一为 0 时整条线关闭，改后需重启", "Extra ore line; either ratio at 0 disables the whole line; restart after changing");
-        addConfig("extraOreLine.reprocessingRatio", "再处理系数 (含卤粉/污浊粉)", "Reprocessing Ratio (halogen/dirty dust)",
-                "1 污浊粉→多少含卤粉（1000 mB 气态海水）", "Halogen dust per dirty dust (1000 mB gaseous seawater)");
-        addConfig("extraOreLine.grindingRatio", "研磨系数 (致密粉/含卤粉)", "Grinding Ratio (dense dust/halogen dust)",
-                "1 含卤粉 + 1 砂叶粉→多少致密粉", "Dense dust per halogen dust + sandleaf dust");
-        addConfig("extraOreLine.adsorptionMultiplier", "海水吸附系数 (M_s)", "Adsorption Multiplier (M_s)",
-                "每次海水吸附的污浊浆液份数（每份 200 mB）", "Dirty slurry units per seawater adsorption (200 mB each)");
-        addConfig("extraOreLine.oleumDissolvingMultiplier", "发烟硫酸原矿系数 (M_o)", "Oleum Entry Multiplier (M_o)",
-                "原矿/粗矿/粗矿块溶解的污浊浆液份数（每份 200 mB）", "Dirty slurry units per ore/raw/raw block dissolved with oleum (200 mB each)");
-        addConfig("extraOreLine.oleumDissolvingRatio", "发烟硫酸晶体系数 (R_o)", "Oleum Dirty-Crystal Ratio (R_o)",
-                "污浊晶体溶解的污浊浆液份数（每份 200 mB）", "Dirty slurry units per dirty crystal dissolved with oleum (200 mB each)");
+        addConfigSection("oreMultiplier", "入口倍率", "Entry Multipliers",
+                "矿物入口基础值", "Ore entry base values");
+        addConfig("oreMultiplier.plasmaIonizingMultiplier", "等离子化基础值", "Plasma Ionizing Base",
+                "每矿产出的等离子", "Plasma per ore");
+        addConfig("oreMultiplier.leachingMultiplier", "浸出基础值", "Leaching Base",
+                "每矿产出的污浊晶体", "Dirty crystals per ore");
+        addConfig("oreMultiplier.dissolvingMultiplier", "溶解基础值", "Dissolving Base",
+                "每矿以硫酸溶解产出的污浊浆液份数", "Dirty slurry units per ore with sulfuric acid");
+        addConfig("oreMultiplier.adsorptionMultiplier", "吸附分离基础值", "Adsorption Base",
+                "每次吸附产出的污浊浆液份数", "Dirty slurry units per adsorption");
+        addConfig("oreMultiplier.injectingMultiplier", "压射基础值", "Injecting Base",
+                "每矿压射产出的碎片", "Shards per ore");
+        addConfig("oreMultiplier.purifyingMultiplier", "提纯基础值", "Purifying Base",
+                "每矿提纯产出的碎块", "Clumps per ore");
+        addConfig("oreMultiplier.enrichingMultiplier", "富集基础值", "Enriching Base",
+                "每矿富集产出的粉", "Dust per ore");
+        addConfigSection("intermediateRatio", "中间倍率", "Intermediate Ratios",
+                "后续转换的倍增系数", "Downstream conversion ratios");
+        addConfig("intermediateRatio.pelletRatio", "成球系数", "Pellet Ratio",
+                "每个等离子产出的球", "Pellets per plasma");
+        addConfig("intermediateRatio.crackingRatio", "高能反应系数", "Cracking Ratio",
+                "每个球产出的残片", "Fragments per pellet");
+        addConfig("intermediateRatio.leachingRatio", "浸出系数", "Leaching Ratio",
+                "每个残片产出的污浊晶体", "Dirty crystals per fragment");
+        addConfig("intermediateRatio.dissolvingRatio", "溶解系数", "Dissolving Ratio",
+                "每个污浊晶体溶解产出的污浊浆液份数", "Dirty slurry units per dirty crystal");
+        addConfig("intermediateRatio.crystallizingRatio", "结晶系数", "Crystallizing Ratio",
+                "每份纯净浆液产出的晶体", "Crystals per clean slurry unit");
+        addConfig("intermediateRatio.injectingRatio", "压射系数", "Injecting Ratio",
+                "每个晶体产出的碎片", "Shards per crystal");
+        addConfig("intermediateRatio.purifyingRatio", "提纯系数", "Purifying Ratio",
+                "每个碎片产出的碎块", "Clumps per shard");
+        addConfig("intermediateRatio.crushingRatio", "粉碎系数", "Crushing Ratio",
+                "每个碎块产出的污浊粉", "Dirty dust per clump");
+        addConfig("intermediateRatio.reprocessingRatio", "再处理系数", "Reprocessing Ratio",
+                "每个污浊粉产出的含卤粉", "Halogen dust per dirty dust");
+        addConfig("intermediateRatio.grindingRatio", "研磨系数", "Grinding Ratio",
+                "每个含卤粉加砂叶粉产出的致密粉", "Dense dust per halogen dust and sandleaf");
+        addConfig("intermediateRatio.dirtyDustEnrichingRatio", "污浊粉富集系数", "Dirty Dust Enriching Ratio",
+                "每个污浊粉产出的粉", "Dust per dirty dust");
+        addConfig("intermediateRatio.denseDustEnrichingRatio", "致密粉富集系数", "Dense Dust Enriching Ratio",
+                "每个致密粉产出的粉", "Dust per dense dust");
     }
 
     private void addConfigSection(String path, String zhName, String enName, String zhTooltip, String enTooltip) {

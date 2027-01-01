@@ -6,6 +6,10 @@
     },
     {
       "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "leaching_ratio"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
       "scale": "cracking"
     }
   ],
@@ -25,5 +29,6 @@
   "output": {
     "count": 1,
     "id": "mekanism_processing_line_extension:dirty_iron_crystal"
-  }
+  },
+  "scale": "leaching_ratio"
 }

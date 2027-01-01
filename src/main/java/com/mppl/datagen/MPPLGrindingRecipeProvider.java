@@ -65,8 +65,9 @@ public final class MPPLGrindingRecipeProvider implements DataProvider {
         json.addProperty("type", MPPLRegistration.MODID + ":tag_enriching");
         json.add("input", tagIngredient("c:dense_dusts/" + ore.id(), 1));
         json.add("output", tagIngredient("c:dusts/" + ore.id(), 1));
-        json.addProperty("scale", "none");
+        json.addProperty("scale", "dense_dust_enriching");
         JsonArray conditions = oreConditions(ore);
+        conditions.add(scaleCondition("dense_dust_enriching"));
         conditions.add(scaleCondition("grinding"));
         json.add("neoforge:conditions", conditions);
         return json;

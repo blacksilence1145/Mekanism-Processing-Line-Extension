@@ -139,15 +139,19 @@ public class TileEntityCasualityCrystallizingFactory extends TileEntityConfigura
             return null;
         }
         ItemStack recipeOutput = recipe.getOutput(chemical);
-        if (recipeOutput.isEmpty() || recipeOutput.getCount() != 1) {
+        if (recipeOutput.isEmpty() || recipeOutput.getCount() <= 0) {
             return null;
         }
         CompressionCatalog.Target target = CompressionCatalog.target(recipeOutput);
         if (target == null || target.type() != CompressionType.CRYSTAL) {
             return null;
         }
+        long outputCount = count * (long) recipeOutput.getCount();
+        if (outputCount <= 0L || outputCount > Integer.MAX_VALUE) {
+            return null;
+        }
         ItemStack compressed = CompressionCatalog.compressedStack(
-                CompressionType.CRYSTAL, target.ore(), (int) count);
+                CompressionType.CRYSTAL, target.ore(), (int) outputCount);
         if (compressed.isEmpty()) {
             return null;
         }

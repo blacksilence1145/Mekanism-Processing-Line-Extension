@@ -51,12 +51,25 @@ public final class GrindingRecipeCache {
         if (main == null || main.isEmpty() || extra == null || extra.isEmpty()) {
             return null;
         }
+        if (isEternalCatalyst(extra)) {
+            ItemStack sandleaf = new ItemStack(MPPLRegistration.SANDLEAF_DUST.get());
+            for (GrindingRecipe recipe : recipes) {
+                if (recipe.mainInput().test(main) && recipe.extraInput().test(sandleaf)) {
+                    return recipe;
+                }
+            }
+            return null;
+        }
         for (GrindingRecipe recipe : recipes) {
             if (recipe.test(main, extra)) {
                 return recipe;
             }
         }
         return null;
+    }
+
+    public static boolean isEternalCatalyst(ItemStack stack) {
+        return stack != null && stack.is(MPPLRegistration.ETERNAL_SANDLEAF_DUST.get());
     }
 
     public static boolean isMainInput(ItemStack stack) {
@@ -74,6 +87,9 @@ public final class GrindingRecipeCache {
     public static boolean isExtraInput(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return false;
+        }
+        if (isEternalCatalyst(stack)) {
+            return true;
         }
         for (GrindingRecipe recipe : recipes) {
             if (recipe.extraInput().testType(stack)) {

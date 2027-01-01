@@ -119,6 +119,7 @@ public class MPPLBlockStateProvider extends BlockStateProvider {
         machine(MPPLRegistration.BLACK_HOLE_HORIZON_COMPRESSOR.get(), blackHoleModel, blackHoleModel);
         ResourceLocation whiteHoleModel = modLoc("block/white_hole_horizon_decompressor");
         machine(MPPLRegistration.WHITE_HOLE_HORIZON_DECOMPRESSOR.get(), whiteHoleModel, whiteHoleModel);
+        casualityFactory(MPPLRegistration.CASUALITY_PLASMA_IONIZING_FACTORY.get(), "plasma_ionizing");
         casualityFactory(MPPLRegistration.CASUALITY_ENRICHING_FACTORY.get(), "enriching");
         casualityFactory(MPPLRegistration.CASUALITY_SMELTING_FACTORY.get(), "smelting");
         casualityFactory(MPPLRegistration.CASUALITY_GRINDING_FACTORY.get(), "grinding");
@@ -133,6 +134,8 @@ public class MPPLBlockStateProvider extends BlockStateProvider {
         casualityFactory(MPPLRegistration.CASUALITY_CRYSTALLIZING_FACTORY.get(), "crystallizing");
         simpleBlock(MPPLRegistration.COMPRESSED_DENSE_DUST_BLOCK.get(),
                 models().cubeAll("compressed_dense_dust", modLoc("block/dense_dust/compressed_dense_dust")));
+        simpleBlock(MPPLRegistration.COMPRESSED_ORE_BLOCK.get(),
+                models().cubeAll("compressed_ore", modLoc("block/compressed_ore")));
 
         // 单体研磨机：使用独立 machine/ 贴图；研磨工厂使用 factory/ 系列贴图。
         ResourceLocation grinderModel = ResourceLocation.fromNamespaceAndPath(

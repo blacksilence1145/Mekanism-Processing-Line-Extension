@@ -7,6 +7,10 @@
     {
       "type": "neoforge:mod_loaded",
       "modid": "adastraplanets"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "dirty_dust_enriching"
     }
   ],
   "type": "mekanism_processing_line_extension:tag_enriching",
@@ -18,5 +22,5 @@
     "count": 1,
     "tag": "c:dusts/obscurex"
   },
-  "scale": "none"
+  "scale": "dirty_dust_enriching"
 }

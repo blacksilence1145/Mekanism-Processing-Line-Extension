@@ -1258,6 +1258,7 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
         }
         ItemStack input = itemInputs[i].getStack();
         ItemStack extra = grindingExtraSlot.getStack();
+        boolean eternalCatalyst = GrindingRecipeCache.isEternalCatalyst(extra);
         GrindingRecipe recipe = GrindingRecipeCache.find(input, extra);
         if (recipe == null) {
             progresses[i] = 0;
@@ -1282,7 +1283,9 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
         }
         int operations = operationsPerTick();
         operations = limitBy(operations, input.getCount(), neededMain);
-        operations = limitBy(operations, extra.getCount(), neededExtra);
+        if (!eternalCatalyst) {
+            operations = limitBy(operations, extra.getCount(), neededExtra);
+        }
         operations = itemOutputCapacity(itemOutputs[i], output, operations);
         operations = beginOperations(i, operations);
         if (operations <= 0) {
@@ -1294,13 +1297,17 @@ public class TileEntityLeachingFactory extends TileEntityConfigurableMachine imp
             progresses[i] = 0;
             // 共享砂叶粉槽可能被同一 tick 的其他列先消耗，完成时按真实剩余量封顶。
             int actual = operations;
-            actual = limitBy(actual, extra.getCount(), neededExtra);
+            if (!eternalCatalyst) {
+                actual = limitBy(actual, extra.getCount(), neededExtra);
+            }
             actual = limitBy(actual, input.getCount(), neededMain);
             actual = itemOutputCapacity(itemOutputs[i], output, actual);
             if (actual <= 0) {
                 return false;
             }
-            grindingExtraSlot.shrinkStack((int) (neededExtra * actual), Action.EXECUTE);
+            if (!eternalCatalyst) {
+                grindingExtraSlot.shrinkStack((int) (neededExtra * actual), Action.EXECUTE);
+            }
             itemInputs[i].shrinkStack((int) (neededMain * actual), Action.EXECUTE);
             itemOutputs[i].insertItem(output.copyWithCount((int) perOperation * actual),
                     Action.EXECUTE, AutomationType.INTERNAL);

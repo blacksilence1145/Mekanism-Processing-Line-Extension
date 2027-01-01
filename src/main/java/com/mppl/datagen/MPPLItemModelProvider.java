@@ -116,7 +116,7 @@ public class MPPLItemModelProvider extends ItemModelProvider {
                 new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile(
                         ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID,
                                 "block/white_hole_horizon_decompressor")));
-        for (String stage : new String[]{"cracking", "leaching", "dissolving", "washing", "crystallizing",
+        for (String stage : new String[]{"plasma_ionizing", "cracking", "leaching", "dissolving", "washing", "crystallizing",
                 "injecting", "purifying", "crashing", "reprocessing", "grinding", "enriching", "smelting"}) {
             getBuilder("casuality_" + stage + "_factory").parent(
                     new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile(
@@ -139,6 +139,7 @@ public class MPPLItemModelProvider extends ItemModelProvider {
         generated("tungstensteel_nugget", "item/tungstensteel_nugget");
         generated("sandleaf", "item/sandleaf");
         generated("sandleaf_dust", "item/sandleaf_dust");
+        generated("eternal_sandleaf_dust", "item/eternal_sandleaf_dust");
 
         // 1.2.0 second/third batch items
         generated("cryogenic_adsorbent", "item/cryogenic_adsorbent");
@@ -148,11 +149,17 @@ public class MPPLItemModelProvider extends ItemModelProvider {
         generated("refined_sculk_ingot", "item/refined_sculk_ingot");
         for (com.mppl.content.compression.CompressionType type :
                 com.mppl.content.compression.CompressionType.values()) {
-            if (type == com.mppl.content.compression.CompressionType.DENSE_DUST) {
+            if (type == com.mppl.content.compression.CompressionType.DENSE_DUST
+                    || type == com.mppl.content.compression.CompressionType.RAW_ORE_BLOCK) {
                 getBuilder(type.itemId()).parent(
                         new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile(
                                 ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID,
                                         "block/compressed_dense_dust")));
+            } else if (type == com.mppl.content.compression.CompressionType.ORE) {
+                getBuilder(type.itemId()).parent(
+                        new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile(
+                                ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID,
+                                        "block/compressed_ore")));
             } else {
                 generated(type.itemId(), "item/" + type.itemId());
             }

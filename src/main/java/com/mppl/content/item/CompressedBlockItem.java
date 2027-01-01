@@ -8,7 +8,7 @@ import net.minecraft.world.level.block.Block;
 
 import java.util.List;
 
-/** Block item for compressed dense dust; keeps the compressed data-component tooltip. */
+/** Block item for placeable compressed blocks; keeps the compressed data-component tooltip. */
 public class CompressedBlockItem extends BlockItem {
 
     public CompressedBlockItem(Block block, Properties properties) {

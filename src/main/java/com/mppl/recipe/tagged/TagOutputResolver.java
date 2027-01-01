@@ -55,15 +55,7 @@ public final class TagOutputResolver {
         if (scale == null) {
             return 1L;
         }
-        return switch (scale) {
-            case "enriching", "enrichment" -> MPPLConfig.enrichingMultiplier();
-            case "purifying", "purification" -> MPPLConfig.purifyingMultiplier();
-            case "injecting", "injection" -> MPPLConfig.injectingMultiplier();
-            case "dissolving", "dissolution" -> MPPLConfig.dissolvingMultiplier();
-            case "oleum_dissolving", "oleumDissolving" -> MPPLConfig.oleumDissolvingMultiplier();
-            case "oleum_ratio", "oleumRatio" -> MPPLConfig.oleumDissolvingRatio();
-            default -> 1L;
-        };
+        return MPPLConfig.scaleMultiplier(scale);
     }
 
     public static long scaledLong(long base, String scale) {

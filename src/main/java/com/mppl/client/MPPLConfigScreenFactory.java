@@ -20,9 +20,9 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
  *   <li>general：配方 tick、标签输出优先级与集成机输出行；</li>
  *   <li>machineStorage / machineUsage：机器储能、储罐容量与能耗；</li>
  *   <li>asyncConfiguration：异步阵列的计划、并行与预算；</li>
- *   <li>generalOreLine / extraOreLine：两条倍矿产线的系数。</li>
+ *   <li>oreMultiplier / intermediateRatio：入口倍率与中间倍率。</li>
  * </ul>
- * 保存后机器数值与自研配方倍率立即生效；覆写 Mek 配方的四个系数需要 {@code /reload}
+ * 保存后机器数值与自研配方倍率立即生效；覆写 Mek 配方及成球系数需要 {@code /reload}
  * （或重进世界）才会重算配方。</p>
  */
 public class MPPLConfigScreenFactory implements IConfigScreenFactory {

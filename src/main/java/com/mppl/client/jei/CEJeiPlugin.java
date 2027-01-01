@@ -90,9 +90,11 @@ public class CEJeiPlugin implements IModPlugin {
         }
         Set<Item> desired = new LinkedHashSet<>();
         Set<mekanism.api.chemical.Chemical> desiredChemicals = new LinkedHashSet<>();
-        if (MPPLConfig.crackingRatio() <= 0L) {
+        if (MPPLConfig.crackingRatio() <= 0L || MPPLConfig.pelletRatio() <= 0L) {
             MPPLRegistration.ORE_FRAGMENT.values().forEach(item -> desired.add(item.get()));
             MPPLRegistration.ORE_PELLET.values().forEach(item -> desired.add(item.get()));
+        }
+        if (MPPLConfig.crackingRatio() <= 0L) {
             MPPLRegistration.ORE_PLASMA.values().forEach(item -> desiredChemicals.add(item.get()));
         }
         if (MPPLConfig.grindingRatio() <= 0L) {

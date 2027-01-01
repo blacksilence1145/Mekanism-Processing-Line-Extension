@@ -34,9 +34,7 @@ public final class RecipeScaling {
             case "cracking", "stellarator" ->
                     base * MPPLConfig.crackingRatio() / BASE_FRAGMENTS_PER_PELLET;
             case "leaching" -> base * MPPLConfig.leachingMultiplier() / BASE_LEACHING_PER_ORE;
-            case "oleum_dissolving", "oleumDissolving" -> base * MPPLConfig.oleumDissolvingMultiplier();
-            case "oleum_ratio", "oleumRatio" -> base * MPPLConfig.oleumDissolvingRatio();
-            default -> base;
+            default -> base * MPPLConfig.scaleMultiplier(kind);
         };
     }
 

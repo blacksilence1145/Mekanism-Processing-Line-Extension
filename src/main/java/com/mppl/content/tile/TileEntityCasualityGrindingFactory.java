@@ -109,7 +109,8 @@ public class TileEntityCasualityGrindingFactory extends TileEntityConfigurableMa
     }
 
     private boolean acceptsExtraInput(ItemStack stack) {
-        return stack.is(MPPLRegistration.SANDLEAF_DUST.get());
+        return stack.is(MPPLRegistration.SANDLEAF_DUST.get())
+                || stack.is(MPPLRegistration.ETERNAL_SANDLEAF_DUST.get());
     }
 
     private ItemStack outputFor(ItemStack input) {
@@ -150,7 +151,11 @@ public class TileEntityCasualityGrindingFactory extends TileEntityConfigurableMa
             return false;
         }
         int needed = neededExtra(input);
-        if (needed <= 0 || extraInputSlot.getCount() < needed) {
+        if (needed <= 0) {
+            return false;
+        }
+        if (!extraInputSlot.getStack().is(MPPLRegistration.ETERNAL_SANDLEAF_DUST.get())
+                && extraInputSlot.getCount() < needed) {
             return false;
         }
         return canAcceptOutput(output);
@@ -160,12 +165,16 @@ public class TileEntityCasualityGrindingFactory extends TileEntityConfigurableMa
         ItemStack input = mainInputSlot.getStack();
         ItemStack output = outputFor(input);
         int needed = neededExtra(input);
-        if (output.isEmpty() || needed <= 0 || extraInputSlot.getCount() < needed
+        boolean eternalCatalyst = extraInputSlot.getStack().is(MPPLRegistration.ETERNAL_SANDLEAF_DUST.get());
+        if (output.isEmpty() || needed <= 0
+                || (!eternalCatalyst && extraInputSlot.getCount() < needed)
                 || !canAcceptOutput(output)) {
             return;
         }
         consumeMainInput();
-        consumeExtra(needed);
+        if (!eternalCatalyst) {
+            consumeExtra(needed);
+        }
         setOutput(output);
     }
 

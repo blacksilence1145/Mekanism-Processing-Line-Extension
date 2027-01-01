@@ -3,6 +3,10 @@
     {
       "type": "mekanism_processing_line_extension:ore_enabled",
       "ore": "cobalt"
+    },
+    {
+      "type": "mekanism_processing_line_extension:scale_enabled",
+      "scale": "injecting_ratio"
     }
   ],
   "type": "mekanism_processing_line_extension:tag_injecting",
@@ -19,5 +23,5 @@
     "tag": "c:shards/cobalt"
   },
   "per_tick_usage": true,
-  "scale": "none"
+  "scale": "injecting_ratio"
 }
