@@ -12,6 +12,8 @@ import com.mppl.content.compression.CompressionType;
 import com.mppl.content.item.CompressedBlockItem;
 import com.mppl.content.item.CompressedItem;
 import com.mppl.content.item.IntegratedModuleItem;
+import com.mppl.content.item.MPPLAnimatedNameBlockItem;
+import com.mppl.content.item.MPPLAnimatedNameItem;
 import com.mppl.content.item.GuideItem;
 import com.mppl.content.item.VoidGaugeDropperItem;
 import com.mppl.content.module.IntegratedModuleSpec;
@@ -986,7 +988,7 @@ public final class MPPLRegistration {
                 () -> new BlockTile.BlockTileModel<>(blackHoleHorizonCompressorBlockType(), PROPS));
         BLACK_HOLE_HORIZON_COMPRESSOR_ITEM = addMachineContainers(
                 ITEMS.register("black_hole_horizon_compressor",
-                        (Supplier<BlockItem>) () -> createPlainMachineItem(BLACK_HOLE_HORIZON_COMPRESSOR.get())),
+                        (Supplier<BlockItem>) () -> createBreathingMachineItem(BLACK_HOLE_HORIZON_COMPRESSOR.get())),
                 3, 0, () -> 0, 0, () -> 0L);
         BLACK_HOLE_HORIZON_COMPRESSOR_TILE = TILES.mekBuilder(BLACK_HOLE_HORIZON_COMPRESSOR,
                         TileEntityBlackHoleHorizonCompressor::new)
@@ -999,7 +1001,7 @@ public final class MPPLRegistration {
                 () -> new BlockTile.BlockTileModel<>(whiteHoleHorizonDecompressorBlockType(), PROPS));
         WHITE_HOLE_HORIZON_DECOMPRESSOR_ITEM = addMachineContainers(
                 ITEMS.register("white_hole_horizon_decompressor",
-                        (Supplier<BlockItem>) () -> createPlainMachineItem(WHITE_HOLE_HORIZON_DECOMPRESSOR.get())),
+                        (Supplier<BlockItem>) () -> createBreathingMachineItem(WHITE_HOLE_HORIZON_DECOMPRESSOR.get())),
                 3, 0, () -> 0, 0, () -> 0L);
         WHITE_HOLE_HORIZON_DECOMPRESSOR_TILE = TILES.mekBuilder(WHITE_HOLE_HORIZON_DECOMPRESSOR,
                         TileEntityWhiteHoleHorizonDecompressor::new)
@@ -1012,7 +1014,7 @@ public final class MPPLRegistration {
                 () -> new BlockTile.BlockTileModel<>(casualityPlasmaIonizingFactoryBlockType(), PROPS));
         CASUALITY_PLASMA_IONIZING_FACTORY_ITEM = addMachineContainers(
                 ITEMS.register("casuality_plasma_ionizing_factory",
-                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_PLASMA_IONIZING_FACTORY.get())),
+                        (Supplier<BlockItem>) () -> createBreathingMachineItem(CASUALITY_PLASMA_IONIZING_FACTORY.get())),
                 2, 0, () -> 0, 2, () -> TileEntityCasualityPlasmaIonizingFactory.TANK_CAPACITY);
         CASUALITY_PLASMA_IONIZING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_PLASMA_IONIZING_FACTORY,
                         TileEntityCasualityPlasmaIonizingFactory::new)
@@ -1026,7 +1028,7 @@ public final class MPPLRegistration {
                 () -> new BlockTile.BlockTileModel<>(casualityEnrichingFactoryBlockType(), PROPS));
         CASUALITY_ENRICHING_FACTORY_ITEM = addMachineContainers(
                 ITEMS.register("casuality_enriching_factory",
-                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_ENRICHING_FACTORY.get())),
+                        (Supplier<BlockItem>) () -> createBreathingMachineItem(CASUALITY_ENRICHING_FACTORY.get())),
                 3, 0, () -> 0, 0, () -> 0L);
         CASUALITY_ENRICHING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_ENRICHING_FACTORY,
                         TileEntityCasualityEnrichingFactory::new)
@@ -1039,7 +1041,7 @@ public final class MPPLRegistration {
                 () -> new BlockTile.BlockTileModel<>(casualitySmeltingFactoryBlockType(), PROPS));
         CASUALITY_SMELTING_FACTORY_ITEM = addMachineContainers(
                 ITEMS.register("casuality_smelting_factory",
-                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_SMELTING_FACTORY.get())),
+                        (Supplier<BlockItem>) () -> createBreathingMachineItem(CASUALITY_SMELTING_FACTORY.get())),
                 3, 0, () -> 0, 0, () -> 0L);
         CASUALITY_SMELTING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_SMELTING_FACTORY,
                         TileEntityCasualitySmeltingFactory::new)
@@ -1052,7 +1054,7 @@ public final class MPPLRegistration {
                 () -> new BlockTile.BlockTileModel<>(casualityGrindingFactoryBlockType(), PROPS));
         CASUALITY_GRINDING_FACTORY_ITEM = addMachineContainers(
                 ITEMS.register("casuality_grinding_factory",
-                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_GRINDING_FACTORY.get())),
+                        (Supplier<BlockItem>) () -> createBreathingMachineItem(CASUALITY_GRINDING_FACTORY.get())),
                 4, 0, () -> 0, 0, () -> 0L);
         CASUALITY_GRINDING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_GRINDING_FACTORY,
                         TileEntityCasualityGrindingFactory::new)
@@ -1065,7 +1067,7 @@ public final class MPPLRegistration {
                 () -> new BlockTile.BlockTileModel<>(casualityReprocessingFactoryBlockType(), PROPS));
         CASUALITY_REPROCESSING_FACTORY_ITEM = addMachineContainers(
                 ITEMS.register("casuality_reprocessing_factory",
-                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_REPROCESSING_FACTORY.get())),
+                        (Supplier<BlockItem>) () -> createBreathingMachineItem(CASUALITY_REPROCESSING_FACTORY.get())),
                 4, 0, () -> 0, 1, () -> TileEntityCasualityReprocessingFactory.TANK_CAPACITY);
         CASUALITY_REPROCESSING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_REPROCESSING_FACTORY,
                         TileEntityCasualityReprocessingFactory::new)
@@ -1078,7 +1080,7 @@ public final class MPPLRegistration {
                 () -> new BlockTile.BlockTileModel<>(casualityCrackingFactoryBlockType(), PROPS));
         CASUALITY_CRACKING_FACTORY_ITEM = addMachineContainers(
                 ITEMS.register("casuality_cracking_factory",
-                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_CRACKING_FACTORY.get())),
+                        (Supplier<BlockItem>) () -> createBreathingMachineItem(CASUALITY_CRACKING_FACTORY.get())),
                 4, 0, () -> 0, 1, () -> TileEntityCasualityCrackingFactory.TANK_CAPACITY);
         CASUALITY_CRACKING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_CRACKING_FACTORY,
                         TileEntityCasualityCrackingFactory::new)
@@ -1091,7 +1093,7 @@ public final class MPPLRegistration {
                 () -> new BlockTile.BlockTileModel<>(casualityCrashingFactoryBlockType(), PROPS));
         CASUALITY_CRASHING_FACTORY_ITEM = addMachineContainers(
                 ITEMS.register("casuality_crashing_factory",
-                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_CRASHING_FACTORY.get())),
+                        (Supplier<BlockItem>) () -> createBreathingMachineItem(CASUALITY_CRASHING_FACTORY.get())),
                 3, 0, () -> 0, 0, () -> 0L);
         CASUALITY_CRASHING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_CRASHING_FACTORY,
                         TileEntityCasualityCrashingFactory::new)
@@ -1104,7 +1106,7 @@ public final class MPPLRegistration {
                 () -> new BlockTile.BlockTileModel<>(casualityPurifyingFactoryBlockType(), PROPS));
         CASUALITY_PURIFYING_FACTORY_ITEM = addMachineContainers(
                 ITEMS.register("casuality_purifying_factory",
-                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_PURIFYING_FACTORY.get())),
+                        (Supplier<BlockItem>) () -> createBreathingMachineItem(CASUALITY_PURIFYING_FACTORY.get())),
                 4, 0, () -> 0, 1, () -> TileEntityCasualityPurifyingFactory.TANK_CAPACITY);
         CASUALITY_PURIFYING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_PURIFYING_FACTORY,
                         TileEntityCasualityPurifyingFactory::new)
@@ -1117,7 +1119,7 @@ public final class MPPLRegistration {
                 () -> new BlockTile.BlockTileModel<>(casualityInjectingFactoryBlockType(), PROPS));
         CASUALITY_INJECTING_FACTORY_ITEM = addMachineContainers(
                 ITEMS.register("casuality_injecting_factory",
-                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_INJECTING_FACTORY.get())),
+                        (Supplier<BlockItem>) () -> createBreathingMachineItem(CASUALITY_INJECTING_FACTORY.get())),
                 4, 0, () -> 0, 1, () -> TileEntityCasualityInjectingFactory.TANK_CAPACITY);
         CASUALITY_INJECTING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_INJECTING_FACTORY,
                         TileEntityCasualityInjectingFactory::new)
@@ -1130,7 +1132,7 @@ public final class MPPLRegistration {
                 () -> new BlockTile.BlockTileModel<>(casualityLeachingFactoryBlockType(), PROPS));
         CASUALITY_LEACHING_FACTORY_ITEM = addMachineContainers(
                 ITEMS.register("casuality_leaching_factory",
-                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_LEACHING_FACTORY.get())),
+                        (Supplier<BlockItem>) () -> createBreathingMachineItem(CASUALITY_LEACHING_FACTORY.get())),
                 5, 1, () -> TileEntityCasualityLeachingFactory.FLUID_CAPACITY,
                 1, () -> TileEntityCasualityLeachingFactory.TANK_CAPACITY);
         CASUALITY_LEACHING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_LEACHING_FACTORY,
@@ -1144,7 +1146,7 @@ public final class MPPLRegistration {
                 () -> new BlockTile.BlockTileModel<>(casualityDissolvingFactoryBlockType(), PROPS));
         CASUALITY_DISSOLVING_FACTORY_ITEM = addMachineContainers(
                 ITEMS.register("casuality_dissolving_factory",
-                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_DISSOLVING_FACTORY.get())),
+                        (Supplier<BlockItem>) () -> createBreathingMachineItem(CASUALITY_DISSOLVING_FACTORY.get())),
                 4, 0, () -> 0, 2, () -> TileEntityCasualityDissolvingFactory.TANK_CAPACITY);
         CASUALITY_DISSOLVING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_DISSOLVING_FACTORY,
                         TileEntityCasualityDissolvingFactory::new)
@@ -1157,7 +1159,7 @@ public final class MPPLRegistration {
                 () -> new BlockTile.BlockTileModel<>(casualityWashingFactoryBlockType(), PROPS));
         CASUALITY_WASHING_FACTORY_ITEM = addMachineContainers(
                 ITEMS.register("casuality_washing_factory",
-                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_WASHING_FACTORY.get())),
+                        (Supplier<BlockItem>) () -> createBreathingMachineItem(CASUALITY_WASHING_FACTORY.get())),
                 4, 1, () -> TileEntityCasualityWashingFactory.FLUID_CAPACITY,
                 2, () -> TileEntityCasualityWashingFactory.TANK_CAPACITY);
         CASUALITY_WASHING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_WASHING_FACTORY,
@@ -1171,7 +1173,7 @@ public final class MPPLRegistration {
                 () -> new BlockTile.BlockTileModel<>(casualityCrystallizingFactoryBlockType(), PROPS));
         CASUALITY_CRYSTALLIZING_FACTORY_ITEM = addMachineContainers(
                 ITEMS.register("casuality_crystallizing_factory",
-                        (Supplier<BlockItem>) () -> createPlainMachineItem(CASUALITY_CRYSTALLIZING_FACTORY.get())),
+                        (Supplier<BlockItem>) () -> createBreathingMachineItem(CASUALITY_CRYSTALLIZING_FACTORY.get())),
                 3, 0, () -> 0, 1, () -> TileEntityCasualityCrystallizingFactory.TANK_CAPACITY);
         CASUALITY_CRYSTALLIZING_FACTORY_TILE = TILES.mekBuilder(CASUALITY_CRYSTALLIZING_FACTORY,
                         TileEntityCasualityCrystallizingFactory::new)
@@ -1314,9 +1316,9 @@ public final class MPPLRegistration {
         AMERICIUM_241 = CHEMICALS.register("americium_241", 0xFFC08BE8);
         SCULK_MATTER = CHEMICALS.register("sculk_matter", 0xFF2F8F78);
         CRYOGENIC_ADSORBENT = ITEMS.register("cryogenic_adsorbent", () -> new Item(new Item.Properties()));
-        GRAVITY_ALLOY = ITEMS.register("gravity_alloy", () -> new Item(new Item.Properties()));
+        GRAVITY_ALLOY = ITEMS.register("gravity_alloy", () -> new MPPLAnimatedNameItem(new Item.Properties()));
         EVENT_HORIZON_CONTROL_CIRCUIT = ITEMS.register("event_horizon_control_circuit",
-                () -> new Item(new Item.Properties()));
+                () -> new MPPLAnimatedNameItem(new Item.Properties()));
         ENRICHED_SCULK_CLUSTER = ITEMS.register("enriched_sculk_cluster", () -> new Item(new Item.Properties()));
         REFINED_SCULK_INGOT = ITEMS.register("refined_sculk_ingot", () -> new Item(new Item.Properties()));
         COMPRESSED_DENSE_DUST_BLOCK = BLOCKS.register("compressed_dense_dust",
@@ -1441,6 +1443,14 @@ public final class MPPLRegistration {
     private static BlockItem createPlainMachineItem(Block block) {
         if (block instanceof BlockTile.BlockTileModel model) {
             return new mekanism.common.item.block.ItemBlockTooltip(model, true, new Item.Properties());
+        }
+        return new BlockItem(block, new Item.Properties());
+    }
+
+    /** 无等级机器，物品名使用黑白呼吸色。 */
+    private static BlockItem createBreathingMachineItem(Block block) {
+        if (block instanceof BlockTile.BlockTileModel model) {
+            return new MPPLAnimatedNameBlockItem(model);
         }
         return new BlockItem(block, new Item.Properties());
     }
