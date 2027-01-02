@@ -21,9 +21,9 @@ import java.util.function.IntSupplier;
  *   - 物品用 Mekanism 的 ItemDeferredRegister 注册，ItemRegistryObject 会自动调用
  *     attachAttachments / attachCapabilities，因此 Shift 详情（储能、安全、升级等）与原生机器一致；
  *   - 描述来自 BlockType 的 description（Machine 构造时传入的 ILangEntry），SHIFT+N 显示。
- * 这里额外做等级名称上色：普通等级取静态色；EME 等级与 EMExtras 同名物品一致，
- * 每次取名字时读取 EMExtraTier.getRgbSupplier() 的实时值，因此颜色会像 EMExtras 原生物品一样闪烁。
- * 反射仅用于保持 EMExtras 为可选依赖；EMExtras 不存在或旧版本没有该供应器时退回静态色。
+ * 这里额外做等级名称上色：普通等级取静态色；EME 等级读取 EMExtraTier.getRgbSupplier()
+ * 的实时值；MEKE 的 COSMIC/INFINITE 等级读取 MEKE TierColor 的实时动态色。
+ * 反射仅用于保持可选依赖；对应模组不存在或旧版本没有动态接口时退回静态色。
  */
 public class MPPLBlockItem extends ItemBlockTooltip<BlockTile.BlockTileModel<TileEntityLeachingFactory,
         Machine<TileEntityLeachingFactory>>> {
@@ -53,7 +53,9 @@ public class MPPLBlockItem extends ItemBlockTooltip<BlockTile.BlockTileModel<Til
      * 其它等级维持原来的静态等级色。
      */
     private TextColor nameColor() {
-        if (tier.family() == ExtractingTier.Family.EME) {
+        if (tier.family() == ExtractingTier.Family.EME
+                || (tier.family() == ExtractingTier.Family.MEKE
+                && (tier == ExtractingTier.COSMIC || tier == ExtractingTier.INFINITE))) {
             IntSupplier supplier = DYNAMIC_COLOR_SUPPLIERS.get(tier);
             if (supplier == null) {
                 supplier = resolveDynamicColorSupplier(tier);
@@ -73,10 +75,38 @@ public class MPPLBlockItem extends ItemBlockTooltip<BlockTile.BlockTileModel<Til
     }
 
     /**
+     * MEKE TierColor.getPackedColor(IAdvancedTier)：COSMIC 与 INFINITE 的原生动态颜色。
+     */
+    private static IntSupplier resolveMekeDynamicColorSupplier(ExtractingTier tier) {
+        Object rawTier = tier.rawTier();
+        if (rawTier == null) {
+            return null;
+        }
+        try {
+            Class<?> tierColorClass = Class.forName("com.jerry.mekextras.common.tier.TierColor");
+            Class<?> advancedTierInterface = Class.forName("com.jerry.mekextras.api.tier.IAdvancedTier");
+            Method packedColor = tierColorClass.getMethod("getPackedColor", advancedTierInterface);
+            return () -> {
+                try {
+                    return (int) packedColor.invoke(null, rawTier);
+                } catch (ReflectiveOperationException | RuntimeException error) {
+                    throw new IllegalStateException(error);
+                }
+            };
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    /**
      * EMExtraFactoryTier#getEMExtraTier() → EMExtraTier#getRgbSupplier()。
      * 使用反射避免把 EMExtras 变成编译期必需依赖。
      */
     private static IntSupplier resolveDynamicColorSupplier(ExtractingTier tier) {
+        if (tier.family() == ExtractingTier.Family.MEKE
+                && (tier == ExtractingTier.COSMIC || tier == ExtractingTier.INFINITE)) {
+            return resolveMekeDynamicColorSupplier(tier);
+        }
         Object rawTier = tier.rawTier();
         if (rawTier == null) {
             return null;

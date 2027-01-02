@@ -149,12 +149,16 @@ public class MPPLItemModelProvider extends ItemModelProvider {
         generated("refined_sculk_ingot", "item/refined_sculk_ingot");
         for (com.mppl.content.compression.CompressionType type :
                 com.mppl.content.compression.CompressionType.values()) {
-            if (type == com.mppl.content.compression.CompressionType.DENSE_DUST
-                    || type == com.mppl.content.compression.CompressionType.RAW_ORE_BLOCK) {
+            if (type == com.mppl.content.compression.CompressionType.DENSE_DUST) {
                 getBuilder(type.itemId()).parent(
                         new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile(
                                 ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID,
                                         "block/compressed_dense_dust")));
+            } else if (type == com.mppl.content.compression.CompressionType.RAW_ORE_BLOCK) {
+                getBuilder(type.itemId()).parent(
+                        new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile(
+                                ResourceLocation.fromNamespaceAndPath(MPPLRegistration.MODID,
+                                        "block/compressed_raw_block")));
             } else if (type == com.mppl.content.compression.CompressionType.ORE) {
                 getBuilder(type.itemId()).parent(
                         new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile(
